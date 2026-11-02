@@ -54,7 +54,7 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  displayName: 'Mario',
+  displayName: '',
   ftp: 250,
   riderWeightKg: 75,
   bikeWeightKg: 9,
@@ -90,6 +90,11 @@ export function normalizeSettings(stored: Partial<Settings> | undefined): Settin
   s.buttonMapping = { ...DEFAULT_SETTINGS.buttonMapping, ...(stored?.buttonMapping ?? {}) };
   s.trainerDifficultyPct = Math.min(100, Math.max(0, s.trainerDifficultyPct));
   return s;
+}
+
+/** Name to show for the local rider: the one set in settings, else the Strava account name. */
+export function resolveDisplayName(local: string, accountName?: string | null): string {
+  return local.trim() || accountName?.trim() || '';
 }
 
 export function totalMassKg(s: Pick<Settings, 'riderWeightKg' | 'bikeWeightKg'>): number {

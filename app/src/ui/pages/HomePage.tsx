@@ -4,6 +4,8 @@ import { discardRecovered, getRecoverable, saveRecovered } from '@/ride/manager'
 import { resumeRide } from '@/ride/launch';
 import { getCourse } from '@/routes/library';
 import { useSettings } from '@/store/settings';
+import { useAccount } from '@/store/account';
+import { resolveDisplayName } from '@/store/settingsModel';
 import { fmtDuration, fmtNumber, useT } from '@/ui/i18n';
 import { useAsync } from '@/ui/useAsync';
 import { TodayCard } from '@/ui/components/TodayCard';
@@ -12,7 +14,9 @@ import { FirstStepsCard } from '@/ui/components/FirstStepsCard';
 export function HomePage() {
   const t = useT();
   const nav = useNavigate();
-  const name = useSettings((s) => s.settings.displayName);
+  const localName = useSettings((s) => s.settings.displayName);
+  const accountName = useAccount((s) => s.me?.name);
+  const name = resolveDisplayName(localName, accountName);
   const { data: recoverable, reload } = useAsync(() => getRecoverable(), []);
   const { data: rides } = useAsync(
     async () =>

@@ -1,4 +1,5 @@
 import { useSettings } from '@/store/settings';
+import { useAccount } from '@/store/account';
 import type { QualityPreset, RideMode, Settings, UploadPolicy, VsStrategy } from '@/store/settingsModel';
 import { defaultGear, gearRatios, physicalRatio } from '@/physics/gearing';
 import { fmtNumber, useT, type Language } from '@/ui/i18n';
@@ -43,6 +44,7 @@ function NumberField({
 export function SettingsPage() {
   const t = useT();
   const s = useSettings((x) => x.settings);
+  const accountName = useAccount((x) => x.me?.name);
   const update = useSettings((x) => x.update);
   const set = (patch: Partial<Settings>) => void update(patch);
   const ratios = gearRatios(s.gears);
@@ -59,6 +61,7 @@ export function SettingsPage() {
             {t('settings.displayName')}
             <input
               value={s.displayName}
+              placeholder={accountName ?? ''}
               onChange={(e) => set({ displayName: e.target.value })}
               data-testid="set-name"
             />
