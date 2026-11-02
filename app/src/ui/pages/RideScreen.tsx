@@ -9,6 +9,7 @@ import { useT } from '@/ui/i18n';
 import { RideHud } from '@/ui/hud/RideHud';
 import { SimPanel } from '@/ui/components/SimPanel';
 import { RideStage } from '@/ui/hud/RideStage';
+import { WorkoutPanel } from '@/ui/hud/WorkoutPanel';
 import type { RideMode } from '@/store/settingsModel';
 
 export function RideScreen() {
@@ -17,17 +18,20 @@ export function RideScreen() {
   const view = useRide((s) => s.view);
   const trainer = useDevices((s) => s.trainer);
   const settings = useSettings((s) => s.settings);
+  const stage = useRide((s) => s.stage);
   const [menu, setMenu] = useState(false);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
       if (e.key === 'Escape') {
+        // Esc always toggles the menu, even while a slider/input has focus.
+        (document.activeElement as HTMLElement | null)?.blur?.();
         setMenu((m) => !m);
         e.preventDefault();
         return;
       }
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
       const a = keyToAction(e);
       if (a) {
         e.preventDefault();
@@ -59,6 +63,13 @@ export function RideScreen() {
     <div className="ride-screen" data-testid="ride-screen">
       <RideStage />
       <RideHud />
+      {view.workout && stage === '3d' && (
+        <div className="ride-bottom">
+          <div style={{ flex: '0 1 760px' }}>
+            <WorkoutPanel />
+          </div>
+        </div>
+      )}
       <div className="ride-topbar">
         <span className="badge" data-testid="ride-mode">
           {t(`mode.${view.effectiveMode}` as 'mode.erg')}

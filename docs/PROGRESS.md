@@ -9,7 +9,7 @@ Status legend: ✅ done & tested · 🟡 done, **unverified on real hardware** �
 | P0    | Scaffold: pnpm workspace, app + worker, lint/test/CI, i18n, routing, dark theme                         | ✅     |
 | P1    | Device layer: FTMS, CPS, HR, Wahoo legacy, write queue, reconnect, simulator, BLE debug page, basic HUD | ✅ 🟡  |
 | P2    | Ride session, recorder, crash recovery, metrics, summary, FIT export                                    | ✅     |
-| P3    | Workouts: model, runner, editor, templates (both FTP tests), .zwo, planner                              | ⬜     |
+| P3    | Workouts: model, runner, editor, templates (both FTP tests), .zwo, planner                              | ✅     |
 | P4    | Routes + physics + world: GPX/swisstopo, demo route, Three.js, landmarks, minimap, profile, SIM         | ⬜     |
 | P5    | Virtual shifting A + B, estimator, Click (flag), button mapping, keyboard                               | ⬜     |
 | P6    | Backend: Strava auth, D1/R2 sync, Strava upload + webhook, elevation proxy                              | ⬜     |
@@ -64,6 +64,25 @@ Status legend: ✅ done & tested · 🟡 done, **unverified on real hardware** �
   summary page (metrics, zones, bests, uPlot charts, **.fit herunterladen**); ride history; home page.
 - Tests: +16 unit (metrics on known series, physics steady state vs numeric solve, FIT round-trip, session
   recording/auto-pause/laps/finish/recovery), +2 E2E (ride → summary → FIT decode; reload → recovery).
+
+### P3 — Workouts & planning ✅
+
+- `workouts/`: model (SPEC §7.1), flattening with nested repeats, per-second power profile, IF/TSS estimate,
+  runner (ERG target updated every second, ramps interpolate, skip, +1 min, intensity ±1 %, ±5 W nudges,
+  ERG on/off → VS with target shown, auto-laps at boundaries), templates (ramp test, 20-min FTP test,
+  Endurance 60', Sweet Spot 3×12', Threshold 2×20', VO2max 5×3', Recovery 30', Openers), `.zwo`
+  import/export (Warmup, Cooldown, SteadyState, IntervalsT, Ramp, FreeRide/Freeride; others warned).
+- FTP tests: ramp test ends at cadence < 50 rpm for 5 s (after warm-up), FTP = 0.75 × best 1 min;
+  20-min test block runs in **VS with flat trainer grade**, FTP = 0.95 × block average. Proposal shown on the
+  summary page, user confirms → settings FTP.
+- Planner: week/month calendar, drag workouts from the palette onto days, drag plans between days, mark
+  done/skipped (rides auto-mark their plan done), home page "today's workout" with one-click start.
+- UI: workout library (+ .zwo import with warnings), editor (palette, drag to reorder, %FTP or W per block,
+  live zone-coloured preview with time/TSS/IF, duplicate/delete/export), interval panel on the ride screen
+  and the minimal "workout view" without 3D.
+- Tests: +16 unit (flatten/ramps/runner/ramp-test termination through a session, FTP proposals, `.zwo`
+  round-trip under jsdom), +2 E2E (plan → start from home → 3-min workout → summary/FIT/laps → plan done;
+  ramp test → FTP proposal → accept).
 
 ## Decisions
 

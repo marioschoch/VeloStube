@@ -1,6 +1,8 @@
 import { Link, useNavigate } from 'react-router';
 import { db } from '@/db/db';
-import { discardRecovered, getRecoverable, saveRecovered, startRide } from '@/ride/manager';
+import { discardRecovered, getRecoverable, saveRecovered } from '@/ride/manager';
+import { resumeRide } from '@/ride/launch';
+import { getCourse } from '@/routes/library';
 import { useSettings } from '@/store/settings';
 import { fmtDuration, fmtNumber, useT } from '@/ui/i18n';
 import { useAsync } from '@/ui/useAsync';
@@ -31,8 +33,8 @@ export function HomePage() {
           <div className="row">
             <button
               className="primary"
-              onClick={() => {
-                startRide({ mode: useSettings.getState().settings.defaultFreeRideMode, resume: recoverable });
+              onClick={async () => {
+                await resumeRide(recoverable, await getCourse(recoverable.routeId));
                 nav('/fahren/live');
               }}
               data-testid="recovery-resume"

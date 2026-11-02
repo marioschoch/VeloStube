@@ -51,4 +51,22 @@ Run them in order; each step says what to look for and what to send back (usuall
 1. **Geräte → Herzfrequenz → Koppeln**, pick the strap. Expected: **Verbunden**, battery % (if the strap reports
    it), and the HR number updates every second.
 
+## 4. ERG workout on the KICKR CORE
+
+1. Pair the KICKR (§2). **Workouts → Sweet Spot 3×12' → Fahren**, view "Workout-Ansicht", **Losfahren**.
+2. Expected: the badge shows **ERG · <target> W**; the power settles at the target; at each interval change
+   the target changes within ~1–2 s and a lap is added.
+3. Shift buttons / ←→ and ↑↓ change the target by ±5 W; **+1 %/−1 %** scales all targets.
+4. Low-cadence protection: drop below 50 rpm for > 3 s → badge **Kadenz tief – ERG reduziert**, resistance
+   eases to ~50 %. Pedal > 70 rpm → target returns over ~10 s.
+5. **ERG aus**: the trainer switches to virtual shifting; the target stays visible.
+6. Stop after a few minutes (Esc → Fahrt beenden) and check the summary + `.fit herunterladen`. Import the FIT
+   into e.g. GoldenCheetah or fitfiletools.com to confirm it opens; laps should match the intervals.
+
+## 5. Ramp test (optional, it hurts)
+
+1. **Fahren → Rampentest**, Workout-Ansicht. After the warm-up, 1-min steps +20 W.
+2. Stop pedalling hard (cadence < 50 rpm for 5 s) at exhaustion → "Workout beendet (Kadenz < 50 rpm)".
+3. Finish → the summary shows **Neue FTP: … W** = 0.75 × best 1-min power. Accept or ignore.
+
 _Further sections are added phase by phase._

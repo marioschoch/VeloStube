@@ -265,6 +265,15 @@ owner_id, subscription_id, event_time`; deauthorization has `updates.authorized 
   with 200 within 2 s. Subscription: `POST /api/v3/push_subscriptions` (form data: client_id, client_secret,
   callback_url, verify_token).
 
+## 9a. .zwo workout files 🟡 (community reference `h4l/zwift-workout-file-reference`)
+
+Root `workout_file` → `name`, `description`, `tags/tag@name`, `workout`. Supported children:
+`Warmup`/`Cooldown`/`Ramp` (`Duration`, **`PowerLow` = start, `PowerHigh` = end** — the reference's Cooldown
+example goes 1.0 → 0.25), `SteadyState` (`Duration`, `Power`, `Cadence`), `IntervalsT` (`Repeat`,
+`OnDuration`, `OffDuration`, `OnPower`, `OffPower`, `Cadence`, `CadenceResting`), `FreeRide`/`Freeride`
+(`Duration`). Powers are FTP fractions; values ≥ 5 are treated as watts (files with `ftpOverride`).
+Everything else (`MaxEffort`, `SolidState`, `textevent`, …) is ignored and listed in a warning.
+
 ## 9. FIT
 
 Encoded with `@garmin/fitsdk` Encoder. `file_id.manufacturer = development (255)` — **never Garmin**.

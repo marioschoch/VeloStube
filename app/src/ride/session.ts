@@ -15,6 +15,7 @@ import type { SimParams } from '@/trainer/types';
 import { newId, type Workout } from '@/workouts/model';
 import type { ActiveRideSnapshot, Lap, RideSample } from './model';
 import { Recorder } from './recorder';
+import type { RunnerView } from '@/workouts/runner';
 
 export const PHYSICS_DT_MS = 50;
 export const CONTROL_PERIOD_MS = 250;
@@ -33,6 +34,8 @@ export interface WorkoutDirective {
   forceVs: boolean;
   /** Step boundary crossed during this tick → auto-lap with this label. */
   lapLabel?: string;
+  /** Trainer feel forced flat (20-min FTP test block). */
+  flatGrade?: boolean;
   done: boolean;
 }
 
@@ -41,6 +44,7 @@ export interface WorkoutHook {
   tick(dtSec: number, ctx: { cadenceRpm: number; powerW: number; paused: boolean }): WorkoutDirective;
   /** Elapsed workout time (s) for crash recovery. */
   readonly elapsedSec: number;
+  view?(): RunnerView;
 }
 
 export interface VsInput {
@@ -109,6 +113,9 @@ export interface SessionSnapshotView {
   routeFinished: boolean;
   direction: 1 | -1;
   sample: CourseSample;
+  workout?: RunnerView;
+  workoutName?: string;
+  workoutErg: boolean;
 }
 
 export class RideSession {
@@ -351,7 +358,7 @@ export class RideSession {
   private applyControl(dt: number, s: Settings): void {
     const c = hub.controller;
     const mode = this.effectiveMode;
-    const roadGrade = this.sample.gradePct * this.direction;
+    const roadGrade = this.workoutDirective?.flatGrade ? 0 : this.sample.gradePct * this.direction;
     const rho = airDensity(this.sample.y);
     const cwEff = 0.5 * rho * s.cda * (1 - this.draft);
     const vsAvailable = !!this.vs;
@@ -472,7 +479,13 @@ export class RideSession {
       routeFinished: this.routeFinished,
       direction: this.direction,
       sample: this.sample,
+      workoutErg: this.workoutErgEnabled,
     };
+    if (this.workout) {
+      v.workoutName = this.workout.workout.name;
+      const wv = this.workout.view?.();
+      if (wv) v.workout = wv;
+    }
     if (this.lastVs?.gSend !== undefined) v.gSend = this.lastVs.gSend;
     if (this.lastVs?.pReq !== undefined) v.pReq = this.lastVs.pReq;
     return v;

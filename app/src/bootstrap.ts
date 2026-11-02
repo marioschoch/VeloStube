@@ -1,5 +1,6 @@
 import { useSettings } from './store/settings';
 import { hub } from './devices/hub';
+import { registerRideHooks } from './ride/launch';
 
 let started = false;
 
@@ -7,6 +8,7 @@ let started = false;
 export async function bootstrap(): Promise<void> {
   if (started) return;
   started = true;
+  registerRideHooks();
   await useSettings.getState().load();
   void hub.autoReconnectAll();
 }
