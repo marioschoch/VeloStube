@@ -7,7 +7,7 @@ Status legend: ✅ done & tested · 🟡 done, **unverified on real hardware** �
 | Phase | Content                                                                                                 | Status |
 | ----- | ------------------------------------------------------------------------------------------------------- | ------ |
 | P0    | Scaffold: pnpm workspace, app + worker, lint/test/CI, i18n, routing, dark theme                         | ✅     |
-| P1    | Device layer: FTMS, CPS, HR, Wahoo legacy, write queue, reconnect, simulator, BLE debug page, basic HUD | ⬜     |
+| P1    | Device layer: FTMS, CPS, HR, Wahoo legacy, write queue, reconnect, simulator, BLE debug page, basic HUD | ✅ 🟡  |
 | P2    | Ride session, recorder, crash recovery, metrics, summary, FIT export                                    | ⬜     |
 | P3    | Workouts: model, runner, editor, templates (both FTP tests), .zwo, planner                              | ⬜     |
 | P4    | Routes + physics + world: GPX/swisstopo, demo route, Three.js, landmarks, minimap, profile, SIM         | ⬜     |
@@ -26,6 +26,27 @@ Status legend: ✅ done & tested · 🟡 done, **unverified on real hardware** �
   (`app/e2e`), ESLint flat config, Prettier, GitHub Actions CI.
 - German (de-CH) UI strings with an English partial fallback file; routing for all pages in SPEC §14.1; dark theme.
 
+### P1 — Device layer ✅ (🟡 real devices unverified)
+
+- `ble/`: structural GATT types (real Web Bluetooth and fakes both fit), UUIDs, hex helpers, **write queue**
+  (one outstanding control write, per-key coalescing + rate limits, priorities, response-before-write race
+  handled), **reconnect** backoff 1/2/4/8/10 s, remembered-device registry (`getDevices()` when the flag is on).
+- `devices/`: FTMS trainer (feature/range read, IBD merge, request-control-first, re-request on
+  "control not permitted" and on status `0xFF`, CPS crank cadence fallback after 3 s without IBD cadence),
+  Wahoo legacy trainer, CPS power meter, HR strap, **FE-C** codec + trainer (done early; tests in P1),
+  detection order FTMS → FE-C → Wahoo.
+- `devices/sim/`: fake GATT server; **simulated KICKR** speaking real FTMS + CPS bytes with hidden mass `m_tr`
+  (default 78 kg) and τ = 1 s lag; simulated rider (constant power or constant cadence, keys W/S/E/D/Q/X);
+  simulated HR strap.
+- `devices/hub.ts`: pairing, data merge (power/cadence trainer → power meter; HR strap → trainer), staleness,
+  auto-reconnect that keeps the ride running and re-applies the last ERG/SIM command (`TrainerController`).
+- UI: Geräte page (pair/unpair/reconnect, battery, manual ERG/SIM), basic HUD, simulator panel,
+  **BLE debug page** (services/characteristics/props, subscribe, read, write hex, advertisement watch,
+  JSON export).
+- Tests: 62 unit tests (byte fixtures written by hand from the spec tables; queue/backoff with fake timers;
+  FTMS ↔ simulator end-to-end incl. reconnect) + 2 Playwright tests (sim pairing + ERG; debug page).
+- **Unverified on hardware**: everything touching real BLE (HARDWARE_TESTS §1–3).
+
 ## Decisions
 
 | #   | Decision                                               | Why                                                                          |
@@ -37,6 +58,10 @@ Status legend: ✅ done & tested · 🟡 done, **unverified on real hardware** �
 | D5  | Extra app folders `store/` (Zustand) and `db/` (Dexie) | Not in SPEC §3 layout but needed; everything else follows §3.                |
 | D6  | English is a partial dictionary falling back to German | SPEC asks for "a simple i18n file so English can be added".                  |
 | D7  | Routes use German paths (`/geraete`, `/fahren`, …)     | Matches the German UI; `/debug/ble` and `/join/<code>` as in the SPEC.       |
+| D8  | Simulator = fake GATT devices speaking real bytes      | Exercises the real FTMS/CPS/HR code paths; the debug page works on them.     |
+| D9  | FE-C implemented in P1 (not P8)                        | Needed by the detection order; formats were already verified.                |
+| D10 | FE-C reserved bytes sent as `0xFF`                     | ANT+ FE-C profile; Auuki uses `0x00`. 🔬 confirm on a Tacx.                  |
+| D11 | FTMS sends Request Control, then Start/Resume once     | Harmless on KICKR; some Tacx need Start before targets.                      |
 
 ## Open issues
 

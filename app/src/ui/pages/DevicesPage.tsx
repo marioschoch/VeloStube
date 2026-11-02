@@ -1,6 +1,89 @@
+import { useState } from 'react';
+import { Link } from 'react-router';
+import { hub } from '@/devices/hub';
+import { useDevices } from '@/store/devices';
+import { useSettings } from '@/store/settings';
 import { useT } from '@/ui/i18n';
+import { DeviceCard } from '@/ui/components/DeviceCard';
+import { BasicHud } from '@/ui/hud/BasicHud';
+import { SimPanel } from '@/ui/components/SimPanel';
+import { ButtonMapping } from '@/ui/components/ButtonMapping';
+import { SIM_MODE, hasWebBluetooth } from '@/env';
+import { canGetDevices } from '@/ble/registry';
+
+/** Manual trainer control for checking ERG / SIM by hand. */
+function ManualControl() {
+  const trainer = useDevices((s) => s.trainer);
+  const [erg, setErg] = useState(150);
+  const [grade, setGrade] = useState(0);
+  if (trainer.state !== 'connected') return null;
+  return (
+    <div className="grid cols-2" style={{ marginTop: 12 }}>
+      <label className="field">
+        ERG {erg} W
+        <input
+          type="range"
+          min={0}
+          max={500}
+          step={5}
+          value={erg}
+          onChange={(e) => setErg(Number(e.target.value))}
+          onMouseUp={() => hub.controller.setErg(erg)}
+          onKeyUp={() => hub.controller.setErg(erg)}
+          data-testid="manual-erg"
+        />
+        <button onClick={() => hub.controller.setErg(erg)} data-testid="manual-erg-apply">
+          ERG {erg} W setzen
+        </button>
+      </label>
+      <label className="field">
+        SIM Steigung {grade.toFixed(1)} %
+        <input
+          type="range"
+          min={-10}
+          max={20}
+          step={0.5}
+          value={grade}
+          onChange={(e) => setGrade(Number(e.target.value))}
+          data-testid="manual-grade"
+        />
+        <button
+          onClick={() => hub.controller.setSim({ gradePct: grade, crr: 0.004, cwKgPerM: 0.51, windMps: 0 })}
+          data-testid="manual-grade-apply"
+        >
+          Steigung {grade.toFixed(1)} % setzen
+        </button>
+      </label>
+    </div>
+  );
+}
 
 export function DevicesPage() {
   const t = useT();
-  return <h1>{t('nav.devices')}</h1>;
+  const clickEnabled = useSettings((s) => s.settings.clickEnabled);
+  return (
+    <div className="grid">
+      <div className="spread">
+        <h1>{t('devices.title')}</h1>
+        <Link to="/debug/ble" className="btn ghost">
+          {t('nav.debug')}
+        </Link>
+      </div>
+      {!SIM_MODE && !hasWebBluetooth() && <p className="notice err">{t('devices.noBluetooth')}</p>}
+      {!SIM_MODE && !canGetDevices() && <p className="notice small">{t('devices.rememberedHint')}</p>}
+      <BasicHud />
+      <SimPanel />
+      <div className="grid cols-2">
+        <DeviceCard role="trainer" title={t('devices.trainer')}>
+          <ManualControl />
+        </DeviceCard>
+        <DeviceCard role="hr" title={t('devices.hr')} />
+        <DeviceCard role="power" title={t('devices.power')} />
+        <DeviceCard role="click" title={t('devices.click')} disabled={!clickEnabled}>
+          {!clickEnabled && <p className="notice warn small">{t('devices.clickFlagOff')}</p>}
+          <ButtonMapping />
+        </DeviceCard>
+      </div>
+    </div>
+  );
 }
