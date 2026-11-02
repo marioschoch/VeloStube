@@ -11,7 +11,7 @@ import { computeFtpProposal } from '@/workouts/ftpTest';
 import { getWorkout } from '@/workouts/repo';
 import { localDate, plansForDay, setPlanStatus } from '@/plan/repo';
 import { actionHooks } from './actions';
-import { onRideSaved, startRide } from './manager';
+import { getSession, onRideSaved, startRide } from './manager';
 import type { ActiveRideSnapshot } from './model';
 import type { RideSession, VsHook } from './session';
 
@@ -42,6 +42,12 @@ export function launchRide(opts: LaunchOptions): RideSession {
   currentRunner = runner;
   const mode: RideMode = opts.mode ?? (runner ? 'erg' : settings.defaultFreeRideMode);
   const vs = vsFactory ? vsFactory() : null;
+  actionHooks.shift = vs
+    ? (dir) => {
+        (vs as VsHook & { shift?: (d: 1 | -1) => void }).shift?.(dir);
+        getSession()?.requestControlUpdate();
+      }
+    : undefined;
   actionHooks.skipInterval = runner ? () => runner.skip() : undefined;
   actionHooks.ergAdjust = runner
     ? (delta) => {
@@ -58,6 +64,7 @@ export function launchRide(opts: LaunchOptions): RideSession {
     if (currentRunner === runner) currentRunner = null;
     actionHooks.skipInterval = undefined;
     actionHooks.ergAdjust = undefined;
+    actionHooks.shift = undefined;
   });
   return session;
 }

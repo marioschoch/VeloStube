@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router';
-import { dispatchAction, keyToAction } from '@/ride/actions';
+import { keyDown, keyUp, releaseAllKeys } from '@/ride/input';
 import { discardRide, finishRide, getSession } from '@/ride/manager';
 import { useRide } from '@/store/ride';
 import { useDevices } from '@/store/devices';
@@ -12,6 +12,7 @@ import { RideStage } from '@/ui/hud/RideStage';
 import { WorkoutPanel } from '@/ui/hud/WorkoutPanel';
 import { RouteMapPanel, RouteProfilePanel } from '@/ui/hud/RouteHud';
 import { FpsBadge } from '@/ui/hud/FpsBadge';
+import { GearHud } from '@/ui/hud/GearHud';
 import type { RideMode } from '@/store/settingsModel';
 
 export function RideScreen() {
@@ -34,14 +35,18 @@ export function RideScreen() {
         return;
       }
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
-      const a = keyToAction(e);
-      if (a) {
-        e.preventDefault();
-        dispatchAction(a);
-      }
+      if (keyDown(e)) e.preventDefault();
     };
+    const onKeyUp = (e: KeyboardEvent) => keyUp(e);
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', releaseAllKeys);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', releaseAllKeys);
+      releaseAllKeys();
+    };
   }, []);
 
   if (!getSession() && !saving) return <Navigate to="/fahren" replace />;
@@ -77,6 +82,7 @@ export function RideScreen() {
       </div>
       <div className="ride-right">
         <RouteMapPanel />
+        <GearHud />
       </div>
       <div className="ride-topbar">
         <span className="badge" data-testid="ride-mode">

@@ -70,6 +70,7 @@ export interface VsOutput {
 export interface VsHook {
   compute(input: VsInput): VsOutput;
   readonly gear: number;
+  readonly ratio: number;
 }
 
 export interface SessionOptions {
@@ -107,6 +108,7 @@ export interface SessionSnapshotView {
   ergFactor: number;
   workoutTargetW: number | null;
   gear: number;
+  ratio: number;
   draft: number;
   gSend?: number;
   pReq?: number;
@@ -252,6 +254,11 @@ export class RideSession {
 
   manualLap(): Lap {
     return this.recorder.lap('manual', Date.now(), this.distanceM, this.movingSec);
+  }
+
+  /** Run the trainer control step on the next tick (e.g. right after a shift, SPEC §6.3: felt within ~0.5 s). */
+  requestControlUpdate(): void {
+    this.lastControl = 0;
   }
 
   adjustErg(deltaW: number): void {
@@ -480,6 +487,7 @@ export class RideSession {
       ergFactor: this.ergFactor,
       workoutTargetW: this.workoutDirective?.targetW ?? null,
       gear: this.vs?.gear ?? 0,
+      ratio: this.vs?.ratio ?? 0,
       draft: this.draft,
       routeFinished: this.routeFinished,
       direction: this.direction,

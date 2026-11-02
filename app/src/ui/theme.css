@@ -635,3 +635,29 @@ table.list tr.clickable:hover {
   bottom: auto;
   top: 340px;
 }
+
+.gear-hud {
+  display: flex;
+  gap: 18px;
+  align-items: flex-start;
+  align-self: flex-end;
+}
+.gear-hud .gear-value {
+  font-size: 88px;
+  animation: gear-shift 0.35s ease-out;
+  display: inline-block;
+}
+@keyframes gear-shift {
+  0% {
+    transform: scale(1.35);
+    color: var(--accent-2);
+  }
+  100% {
+    transform: scale(1);
+    color: var(--text);
+  }
+}
+.vs-debug {
+  line-height: 1.5;
+  color: var(--text-dim);
+}

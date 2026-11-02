@@ -10,6 +10,7 @@ import { SimPanel } from '@/ui/components/SimPanel';
 import { ButtonMapping } from '@/ui/components/ButtonMapping';
 import { SIM_MODE, hasWebBluetooth } from '@/env';
 import { canGetDevices } from '@/ble/registry';
+import { DeviceLog } from '@/ui/components/DeviceLog';
 
 /** Manual trainer control for checking ERG / SIM by hand. */
 function ManualControl() {
@@ -76,12 +77,14 @@ export function DevicesPage() {
       <div className="grid cols-2">
         <DeviceCard role="trainer" title={t('devices.trainer')}>
           <ManualControl />
+          <DeviceLog role="trainer" />
         </DeviceCard>
         <DeviceCard role="hr" title={t('devices.hr')} />
         <DeviceCard role="power" title={t('devices.power')} />
         <DeviceCard role="click" title={t('devices.click')} disabled={!clickEnabled}>
           {!clickEnabled && <p className="notice warn small">{t('devices.clickFlagOff')}</p>}
           <ButtonMapping />
+          <DeviceLog role="click" />
         </DeviceCard>
       </div>
     </div>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { simRider, type SimRiderState } from '@/devices/sim/simRider';
-import { getSimTrainer } from '@/devices/sim/simDevices';
 import { SIM_MODE } from '@/env';
+import { getSimClick, getSimTrainer } from '@/devices/sim/simDevices';
 
 /**
  * Simulator controls (only with ?sim=1). Keys: W/S power ±10 W, E/D cadence ±5 rpm,
@@ -36,12 +36,25 @@ export function SimPanel({ compact = false }: { compact?: boolean }) {
         case 'x':
           simRider.set({ coasting: !cur.coasting });
           break;
+        case ']':
+        case '[': {
+          const b = e.key === ']' ? 'plus' : 'minus';
+          if (!e.repeat) getSimClick().press(b, true);
+          break;
+        }
         default:
           return;
       }
     };
+    const onUp = (e: KeyboardEvent) => {
+      if (e.key === ']' || e.key === '[') getSimClick().press(e.key === ']' ? 'plus' : 'minus', false);
+    };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('keyup', onUp);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keyup', onUp);
+    };
   }, []);
 
   if (!SIM_MODE) return null;
@@ -92,6 +105,23 @@ export function SimPanel({ compact = false }: { compact?: boolean }) {
           />
           Rollen (X)
         </label>
+        <span className="row" style={{ gap: 4 }}>
+          <span className="small dim">Sim-Click:</span>
+          <button
+            onPointerDown={() => getSimClick().press('minus', true)}
+            onPointerUp={() => getSimClick().press('minus', false)}
+            data-testid="sim-click-minus"
+          >
+            − ([)
+          </button>
+          <button
+            onPointerDown={() => getSimClick().press('plus', true)}
+            onPointerUp={() => getSimClick().press('plus', false)}
+            data-testid="sim-click-plus"
+          >
+            + (])
+          </button>
+        </span>
         {!compact && (
           <label className="field">
             Verborgene Trainer-Masse m_tr {hiddenMass} kg

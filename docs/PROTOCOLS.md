@@ -220,6 +220,12 @@ keyboard shifting remains fully functional.
 
 ---
 
+### 6.5 How Swizt drives the trainer in virtual shifting
+
+Strategy A sends FTMS `0x11` with **wind 0, crr 0.004, cw 0** and a solved grade. The trainer's internal model is
+learned online as `F = a·sin γ + b + c·v²` from (P/v_phys, sin γ, v_phys²). On the KICKR the settled `a/g` (≈ its
+internal mass) is the number to record in §10.
+
 ## 7. swisstopo
 
 ### 7.1 Profile service ✅ (docs + live probes on 2026-11-02)

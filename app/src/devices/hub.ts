@@ -37,8 +37,12 @@ export class DeviceHub {
   private powerData: TrainerData = { t: 0 };
   private liveTimer: ReturnType<typeof setInterval> | null = null;
 
-  setClickFactory(f: ClickFactory): void {
+  setClickFactory(f: ClickFactory | null): void {
     this.clickFactory = f;
+  }
+
+  get clickAvailable(): boolean {
+    return this.clickFactory !== null;
   }
 
   /** Merged live values. Power/cadence: trainer → power meter. HR: strap → trainer. */

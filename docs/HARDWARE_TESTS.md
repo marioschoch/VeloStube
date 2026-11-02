@@ -81,4 +81,62 @@ Run them in order; each step says what to look for and what to send back (usuall
 5. Import one of your own Swiss GPX files under **Routen**. Expected: progress through all six steps, source
    "swisstopo", climbs listed; the swisstopo map shows the route. Ride it for a few minutes.
 
+## 7. Virtual shifting on the KICKR CORE + Zwift Cog
+
+1. **Einstellungen**: Kettenblatt = your chainring, Ritzel = **14** (Zwift Cog), Radumfang 2.105 m (or your tyre),
+   VS-Strategie **A**, **VS-Debug-Overlay anzeigen** on, Trainer-Schwierigkeit 50 %.
+2. **Fahren → Demo-Rundkurs**, mode **Virtuelles Schalten**. The gear (big number, right) starts at the gear
+   closest to your physical ratio.
+3. On the flat at ~90 rpm press **→** a few times, then **←**. Expected: each shift is felt within ~0.5 s;
+   higher gears = heavier at the same cadence. Holding a key repeats after 0.4 s.
+4. Ride 3–5 min with some shifting and the 2 km climb. Watch the overlay: **P** should approach **P_req**
+   (within ~5 %), and **m_tr ≈ … kg** should settle. Write the settled m_tr value into `docs/PROTOCOLS.md` §10 —
+   it tells us how the KICKR models grade internally.
+5. Repeat a few minutes with strategy **B** (cadence-driven ERG) and note which feels more natural
+   (B ignores the trainer's sim model; A usually feels more like a real road on spin-ups).
+6. Finish, download the `.fit`: records contain developer fields `virtual_gear`, `vs_grade_sent`,
+   `vs_power_required` for tuning (open in GoldenCheetah).
+
+## 8. Zwift Click (experimental) — pairing, and sniffing if it doesn't work
+
+### 8.1 Try the built-in module
+
+1. **Einstellungen → Experimentell → Zwift Click aktivieren** (leave "verschlüsselter Handshake" off first).
+2. **Geräte → Zwift Click → Koppeln**. Press a Click button so it wakes up and advertises; pick it in the chooser
+   (shown as "Zwift Click").
+3. Expected: **Verbunden · CLICK V1 (UNVERSCHLÜSSELT)**. Press + and −: "Zuletzt: click.plus/click.minus"
+   appears under _Tastenbelegung_. Defaults: + → Hochschalten, − → Runterschalten.
+4. Start a VS ride: the Click buttons shift; holding repeats.
+5. If no button events arrive: disconnect, tick **verschlüsselten Handshake verwenden**, pair again.
+   Expected badge: **… (VERSCHLÜSSELT)**.
+6. Open **Protokoll** in the Click card and copy the lines (they contain the handshake bytes) into
+   `docs/PROTOCOLS.md` §10 either way.
+
+### 8.2 Sniff with the BLE debug page (if 8.1 fails)
+
+1. Settings: turn the Click flag **off** (so the app doesn't hold the device). Go to `/debug/ble`.
+2. Optional: enable `chrome://flags/#enable-experimental-web-platform-features` (needed for advertisements).
+3. **Gerät wählen** → pick the Click. If the flag is on, click **Advertisements beobachten** and press a Click
+   button: note the line `mfr 0x094a: XX …`. First byte **09 = Click v1**, **0a/0b = Click V2**.
+4. Check the services table. Expected: `00000001-19ca-4651-86e5-fa29dcdd09d1` with `…0002` (notify),
+   `…0003` (write / writeNR), `…0004` (indicate/read). If you only see `0xfc82` or no Zwift service at all, it's a
+   locked Click V2 / Ride V2 (see 8.3).
+5. **Abonnieren** on `…0002` and on `…0004`.
+6. On `…0003` type `52 69 64 65 4f 6e` (ASCII "RideOn") and click **Schreiben (NR)** (or **Schreiben**).
+   Expected on `…0004`: `52 69 64 65 4f 6e 01 03` (v1) or `… 02 03` (V2).
+7. Press **+** and release, then **−** and release. Expected on `…0002`:
+   `37 08 00 10 01` (+ pressed), `37 08 01 10 01` (released), `37 08 01 10 00` (− pressed).
+   Other lines starting `15 …` (idle) or `19 08 xx` (battery xx %) are normal.
+8. If `…0004` answers `ff 05 00 ea 05` or `ff 05 00 fa 05`: the device is **locked to Zwift** (Click V2).
+   A web app cannot unlock it — keep using the keyboard.
+9. If step 6 gets no answer but step 7 shows longer random-looking bytes starting with a 4-byte counter
+   (`00 00 00 00 …`, `01 00 00 00 …`): the firmware wants the **encrypted** handshake → use 8.1 step 5.
+10. **Log als JSON exportieren** and send me the file / paste into `docs/PROTOCOLS.md` §10. That's all I need to
+    finish the module if something differs from the references.
+
+### 8.3 Known limitation
+
+Click V2 and Ride V2 (firmware ≥ 1.3) are locked to the Zwift app (BikeControl documents a 24-h unlock through
+Zwift). Swizt cannot do that; keyboard shifting (←/→) always works.
+
 _Further sections are added phase by phase._

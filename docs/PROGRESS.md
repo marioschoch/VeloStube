@@ -11,7 +11,7 @@ Status legend: ✅ done & tested · 🟡 done, **unverified on real hardware** �
 | P2    | Ride session, recorder, crash recovery, metrics, summary, FIT export                                    | ✅     |
 | P3    | Workouts: model, runner, editor, templates (both FTP tests), .zwo, planner                              | ✅     |
 | P4    | Routes + physics + world: GPX/swisstopo, demo route, Three.js, landmarks, minimap, profile, SIM         | ✅ 🟡  |
-| P5    | Virtual shifting A + B, estimator, Click (flag), button mapping, keyboard                               | ⬜     |
+| P5    | Virtual shifting A + B, estimator, Click (flag), button mapping, keyboard                               | ✅ 🟡  |
 | P6    | Backend: Strava auth, D1/R2 sync, Strava upload + webhook, elevation proxy                              | ⬜     |
 | P7    | Multiplayer: DO rooms, lobby, interpolation, avatars, drafting, rider list                              | ⬜     |
 | P8    | Tacx FE-C, polish, quality presets, deploy scripts, README                                              | ⬜     |
@@ -106,6 +106,33 @@ Status legend: ✅ done & tested · 🟡 done, **unverified on real hardware** �
 - Tests: +15 unit (LV95, GPX, resampling/filters/grades/climbs, swisstopo chunking/cache/fallback/proxy with
   mocked fetch, demo loop continuity), +3 E2E (GPX import → 1-min free ride with trainer grade updates; demo
   route grade = road × difficulty + camera toggle; fps benchmark).
+
+### P5 — Virtual shifting + Zwift Click ✅ (🟡 feel and Click unverified on hardware)
+
+- Gears: 24 geometric 0.75 → 4.8 (configurable), start gear closest to chainring/cog; big gear number + ratio
+  with shift animation; ←/→ and controller buttons; in ERG the same buttons do ±5 W.
+- VS math (`physics/vs.ts`): v_virt/v_phys, F_road with θ_eff = grade × difficulty and CdA_eff, F_tr, P_req;
+  force identity tested on random inputs. Trainer-reported speed used when within ±25 % of the cadence speed.
+- **Strategy A**: grade solved against an RLS-estimated trainer model `a·sin γ + b + c·v²` (a = m_tr·g, start
+  83 kg), clamped −10…+20 %, 4 Hz with light smoothing, shifts bypass smoothing and trigger an immediate control
+  step. Estimator safeguards found with the closed-loop simulator: 4 s warm-up, learn only in the linear regime
+  (grade > 0.3 %, steady vs. trainer lag, not within 1.5 s of a shift), Huber-clamped residual, bounded
+  parameters, λ = 0.998; **we send cw = 0** (see D23). Converges on simulated trainers with hidden m_tr 70 and 95 kg;
+  measured power within 5 % of P_req.
+- **Strategy B**: ERG target = P_req(cadence), low-pass 0.6 s, immediate on shift.
+- VS debug overlay (cadence, gear, g_send, P, P_req, m_tr) + FIT developer fields.
+- **Zwift Click** (`devices/click/`, behind _Einstellungen → Experimentell_): plain "RideOn" handshake
+  (default) or encrypted (ECDH P-256 + HKDF-SHA256 via WebCrypto, AES-CCM composed on `@noble/ciphers` AES),
+  Click 0x37 / Play 0x07 / Ride-V2 0x23 frames, battery, V2-lock detection, protocol log on the Devices page.
+  Simulated Click supports both handshakes. Debounce 30 ms, repeat 400/150 ms (shared with the keyboard).
+- Button mapping UI ("Zuweisen" → press a button).
+- Full settings page (SPEC §13).
+- Tests: +29 unit (CCM vs NIST SP 800-38C examples + OpenSSL cross-check, HKDF RFC 5869, ECDH session,
+  Zwift frames from BikeControl/zwiftplay, ZwiftClick ↔ simulated Click in both modes, debounce incl. fast-tap
+  regression, VS identity/gears/strategies, estimator convergence, draft model), +2 E2E (keyboard shifting with
+  < 0.5 s to trainer and auto-repeat; Click behind flag with encrypted handshake → shifting).
+- **Unverified**: real Click handshake (no reference ciphertext exists publicly) → HARDWARE_TESTS §8 has exact
+  sniffing steps; VS feel on the KICKR → §7.
 
 ## Decisions
 
