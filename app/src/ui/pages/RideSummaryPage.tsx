@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { db } from '@/db/db';
+import { loadRideSamples } from '@/sync/sync';
 import { fitFileName } from '@/ride/fit';
 import type { RideSample } from '@/ride/model';
 import { ZONE_HEX } from '@/ui/zones';
@@ -21,8 +22,9 @@ export function RideSummaryPage() {
   const nav = useNavigate();
   const { data, reload } = useAsync(async () => {
     const ride = await db.rides.get(id);
+    const samples = await loadRideSamples(id); // local, or decoded from the FIT in R2 (other device)
     const rd = await db.rideData.get(id);
-    return { ride, samples: rd?.samples ?? [], fit: rd?.fit };
+    return { ride, samples, fit: rd?.fit };
   }, [id]);
 
   const charts = useMemo(() => buildCharts(data?.samples ?? []), [data?.samples]);

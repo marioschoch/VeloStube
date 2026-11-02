@@ -661,3 +661,32 @@ table.list tr.clickable:hover {
   line-height: 1.5;
   color: var(--text-dim);
 }
+
+/* Strava brand (official-style button and links) */
+.strava-connect {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 48px;
+  padding: 0 18px;
+  border-radius: 6px;
+  background: #fc5200;
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+  font-size: 16px;
+}
+.strava-connect:hover {
+  background: #e34a00;
+}
+.view-on-strava {
+  color: #fc5200;
+  font-weight: 700;
+  text-decoration: underline;
+}
+.powered-by-strava {
+  font-size: 12px;
+  font-weight: 700;
+  color: #fc5200;
+  letter-spacing: 0.02em;
+}

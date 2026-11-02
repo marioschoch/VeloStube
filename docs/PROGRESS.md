@@ -12,7 +12,7 @@ Status legend: ✅ done & tested · 🟡 done, **unverified on real hardware** �
 | P3    | Workouts: model, runner, editor, templates (both FTP tests), .zwo, planner                              | ✅     |
 | P4    | Routes + physics + world: GPX/swisstopo, demo route, Three.js, landmarks, minimap, profile, SIM         | ✅ 🟡  |
 | P5    | Virtual shifting A + B, estimator, Click (flag), button mapping, keyboard                               | ✅ 🟡  |
-| P6    | Backend: Strava auth, D1/R2 sync, Strava upload + webhook, elevation proxy                              | ⬜     |
+| P6    | Backend: Strava auth, D1/R2 sync, Strava upload + webhook, elevation proxy                              | ✅ 🟡  |
 | P7    | Multiplayer: DO rooms, lobby, interpolation, avatars, drafting, rider list                              | ⬜     |
 | P8    | Tacx FE-C, polish, quality presets, deploy scripts, README                                              | ⬜     |
 
@@ -133,6 +133,30 @@ Status legend: ✅ done & tested · 🟡 done, **unverified on real hardware** �
   < 0.5 s to trainer and auto-repeat; Click behind flag with encrypted handshake → shifting).
 - **Unverified**: real Click handshake (no reference ciphertext exists publicly) → HARDWARE_TESTS §8 has exact
   sniffing steps; VS feel on the KICKR → §7.
+
+### P6 — Backend ✅ (🟡 real Strava credentials not available yet)
+
+- Worker (Hono, `createApp({ fetch })` so outbound calls are injectable): Strava OAuth login/callback with a
+  signed CSRF state cookie, scope check (`activity:write,read`), user upsert, tokens **AES-GCM encrypted** with
+  `TOKEN_ENC_KEY`, signed HttpOnly SameSite=Lax session cookie, `/api/me`, logout, disconnect (deauthorize).
+- `/api/sync`: last-write-wins by `updatedAt` for workouts, plans, routes (meta), rides (summary) and settings;
+  tombstones; returns server changes since the client's last sync.
+- R2: processed routes (`routes/<id>.json`, shared with room members) and FIT files (`fit/<user>/<ride>.fit`).
+- Strava upload (`POST /api/v3/uploads`, `data_type=fit`, `trainer=1`, `external_id=<rideId>`) + polling,
+  automatic token refresh, activity id stored on the ride.
+- Webhook: `GET` answers the challenge only with `STRAVA_VERIFY_TOKEN`; `POST` deletes tokens on
+  `updates.authorized = "false"`.
+- Elevation proxy `/api/elevation` → swisstopo (used only when the direct call fails).
+- D1 schema `worker/migrations/0001_init.sql` (users, strava_tokens, workouts, plans, routes, rides, rooms);
+  `pnpm dev` applies local migrations automatically.
+- App: account store (guest / logged in / offline), "Connect with Strava" button (official colours) +
+  "Powered by Strava", sync engine (on start, every 5 min, after each ride, manual), rides from other devices
+  decoded from their FIT in R2, Strava card with policy **ask** (default; warns about Edge→Garmin→Strava
+  duplicates), **auto** (upload after save) or **off**, "View on Strava" link.
+- Tests: +12 worker integration tests in workerd with real D1/R2 and **mocked Strava** (OAuth, encrypted tokens,
+  LWW, upload + polling, token refresh, webhook challenge + deauth, R2, proxy); +6 app tests (sync engine, remote
+  FIT decoding, upload polling).
+- **Needs Mario**: Strava API app credentials — see README "Strava" (P8) and HARDWARE_TESTS §9.
 
 ## Decisions
 

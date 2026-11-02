@@ -139,4 +139,20 @@ Run them in order; each step says what to look for and what to send back (usuall
 Click V2 and Ride V2 (firmware ≥ 1.3) are locked to the Zwift app (BikeControl documents a 24-h unlock through
 Zwift). Swizt cannot do that; keyboard shifting (←/→) always works.
 
+## 9. Strava (needs your Strava API app, see README → Strava)
+
+1. Put `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`, `SESSION_SECRET`, `TOKEN_ENC_KEY`, `STRAVA_VERIFY_TOKEN` into
+   `worker/.dev.vars` (template: `worker/.dev.vars.example`). In the Strava app settings set the
+   _Authorization Callback Domain_ to `localhost`. Restart `pnpm dev`.
+2. **Einstellungen → Connect with Strava** → authorize (keep "Upload your activities" ticked).
+   Expected: back on Einstellungen, "Angemeldet als Mario M. · Strava verbunden".
+3. Ride 2–3 minutes (simulator is fine: `?sim=1`), finish. On the summary page the Strava card asks
+   (policy "Fragen"). Click **Zu Strava hochladen** → "Lädt zu Strava hoch …" → **View on Strava** link.
+   Open it: the activity is marked as indoor/virtual ride with power. Delete it on Strava afterwards if you like.
+4. Duplicates: if your Edge also uploads via Garmin Connect, keep the policy on **Fragen** and only upload rides
+   you did _not_ record on the Edge.
+5. Sync: open Swizt in a second Chrome profile, log in with the same Strava account, press **Jetzt
+   synchronisieren**. Expected: workouts, plans, routes and rides appear; a ride's summary loads (charts come from
+   the FIT in R2).
+
 _Further sections are added phase by phase._
