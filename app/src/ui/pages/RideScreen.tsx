@@ -1,6 +1,144 @@
+import { useEffect, useState } from 'react';
+import { Navigate, useNavigate } from 'react-router';
+import { dispatchAction, keyToAction } from '@/ride/actions';
+import { discardRide, finishRide, getSession } from '@/ride/manager';
+import { useRide } from '@/store/ride';
+import { useDevices } from '@/store/devices';
+import { useSettings } from '@/store/settings';
 import { useT } from '@/ui/i18n';
+import { RideHud } from '@/ui/hud/RideHud';
+import { SimPanel } from '@/ui/components/SimPanel';
+import { RideStage } from '@/ui/hud/RideStage';
+import type { RideMode } from '@/store/settingsModel';
 
 export function RideScreen() {
   const t = useT();
-  return <h1>{t('nav.ride')}</h1>;
+  const nav = useNavigate();
+  const view = useRide((s) => s.view);
+  const trainer = useDevices((s) => s.trainer);
+  const settings = useSettings((s) => s.settings);
+  const [menu, setMenu] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
+      if (e.key === 'Escape') {
+        setMenu((m) => !m);
+        e.preventDefault();
+        return;
+      }
+      const a = keyToAction(e);
+      if (a) {
+        e.preventDefault();
+        dispatchAction(a);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  if (!getSession() && !saving) return <Navigate to="/fahren" replace />;
+  if (!view) return null;
+
+  async function finish() {
+    setSaving(true);
+    const ride = await finishRide();
+    nav(ride ? `/fahrten/${ride.id}` : '/fahrten');
+  }
+
+  async function discard() {
+    await discardRide();
+    nav('/fahren');
+  }
+
+  const session = getSession();
+  const paused = view.status === 'paused';
+
+  return (
+    <div className="ride-screen" data-testid="ride-screen">
+      <RideStage />
+      <RideHud />
+      <div className="ride-topbar">
+        <span className="badge" data-testid="ride-mode">
+          {t(`mode.${view.effectiveMode}` as 'mode.erg')}
+          {view.effectiveMode === 'erg' &&
+            ` · ${Math.round((view.workoutTargetW ?? view.ergTarget) * view.ergFactor)} W`}
+        </span>
+        {view.ergFactor < 0.999 && <span className="badge warn">{t('ride.lowCadence')}</span>}
+        {view.lap > 1 && <span className="badge">{t('ride.lap', { n: view.lap })}</span>}
+        <button className="ghost" onClick={() => setMenu(true)} data-testid="ride-menu-open">
+          {t('ride.menu')} (Esc)
+        </button>
+      </div>
+      {trainer.state === 'reconnecting' && (
+        <div className="ride-alert notice warn">{t('ride.trainerLost')}</div>
+      )}
+      {trainer.state === 'none' && <div className="ride-alert notice warn">{t('ride.noTrainer')}</div>}
+      {paused && !menu && (
+        <div className="ride-overlay" data-testid="ride-paused">
+          <h1>{view.pauseReason === 'auto' ? t('ride.autoPaused') : t('ride.paused')}</h1>
+          <button className="primary big" onClick={() => session?.resume()}>
+            {t('ride.resume')} (Space)
+          </button>
+        </div>
+      )}
+      {view.routeFinished && !menu && (
+        <div className="ride-overlay" data-testid="ride-route-finished">
+          <h1>{t('ride.finishTitle')}</h1>
+          <div className="row">
+            <button className="big" onClick={() => session?.turnAround()}>
+              {t('ride.turnAround')}
+            </button>
+            <button className="primary big" onClick={() => void finish()} data-testid="ride-finish-route">
+              {t('ride.finish')}
+            </button>
+          </div>
+        </div>
+      )}
+      {menu && (
+        <div className="ride-overlay" data-testid="ride-menu">
+          <h1>{t('ride.menu')}</h1>
+          <div className="grid" style={{ minWidth: 360 }}>
+            <button className="big" onClick={() => setMenu(false)}>
+              {t('ride.resume')}
+            </button>
+            {!session?.workout && (
+              <label className="field">
+                {t('ride.mode')}
+                <select
+                  value={view.mode}
+                  onChange={(e) => session?.setMode(e.target.value as RideMode)}
+                  data-testid="ride-mode-select"
+                >
+                  <option value="erg">{t('mode.erg')}</option>
+                  <option value="sim">{t('mode.sim')}</option>
+                  <option value="vs">{t('mode.vs')}</option>
+                </select>
+              </label>
+            )}
+            <button
+              className="primary big"
+              disabled={saving}
+              onClick={() => void finish()}
+              data-testid="ride-finish"
+            >
+              {t('ride.finish')}
+            </button>
+            <button className="danger" onClick={() => void discard()}>
+              {t('common.delete')}
+            </button>
+            <p className="dim small">
+              Space: {t('action.pause')} · ←/→: {t('ride.gear')} · ↑/↓: ERG ±5 W · L: {t('action.lap')} · C:{' '}
+              {t('action.camera')}
+              {settings.autoPause ? ` · ${t('settings.autoPause')} ✓` : ''}
+            </p>
+          </div>
+        </div>
+      )}
+      <div className="ride-sim">
+        <SimPanel compact />
+      </div>
+    </div>
+  );
 }

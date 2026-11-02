@@ -8,7 +8,7 @@ Status legend: ✅ done & tested · 🟡 done, **unverified on real hardware** �
 | ----- | ------------------------------------------------------------------------------------------------------- | ------ |
 | P0    | Scaffold: pnpm workspace, app + worker, lint/test/CI, i18n, routing, dark theme                         | ✅     |
 | P1    | Device layer: FTMS, CPS, HR, Wahoo legacy, write queue, reconnect, simulator, BLE debug page, basic HUD | ✅ 🟡  |
-| P2    | Ride session, recorder, crash recovery, metrics, summary, FIT export                                    | ⬜     |
+| P2    | Ride session, recorder, crash recovery, metrics, summary, FIT export                                    | ✅     |
 | P3    | Workouts: model, runner, editor, templates (both FTP tests), .zwo, planner                              | ⬜     |
 | P4    | Routes + physics + world: GPX/swisstopo, demo route, Three.js, landmarks, minimap, profile, SIM         | ⬜     |
 | P5    | Virtual shifting A + B, estimator, Click (flag), button mapping, keyboard                               | ⬜     |
@@ -46,6 +46,24 @@ Status legend: ✅ done & tested · 🟡 done, **unverified on real hardware** �
 - Tests: 62 unit tests (byte fixtures written by hand from the spec tables; queue/backoff with fake timers;
   FTMS ↔ simulator end-to-end incl. reconnect) + 2 Playwright tests (sim pairing + ERG; debug page).
 - **Unverified on hardware**: everything touching real BLE (HARDWARE_TESTS §1–3).
+
+### P2 — Ride session, recording, metrics, FIT ✅
+
+- `physics/rider.ts`: SPEC §6.1 model (η = 0.98, Crr 0.004, ρ(h), v = max(v, 0.5) in P/v, coasting/stopping,
+  draft via CdA_eff), sub-stepped for throttled background tabs.
+- `ride/session.ts`: 20 Hz physics, 4 Hz trainer control (ERG with low-cadence protection, SIM = grade ×
+  difficulty with cw = ½ρCdA_eff), 1 Hz recorder on moving time, auto-pause (0 W & 0 rpm for 3 s, toggle),
+  manual pause, manual/interval/route laps, one-way finish + turn around, snapshot to IndexedDB every 10 s.
+  Hooks for the workout runner (P3), virtual shifting (P5) and draft (P7).
+- `ride/metrics.ts`: NP/IF/TSS, Coggan 7 zones, 5 s/1 min/5 min/20 min bests, elevation gain, kJ.
+- `ride/fit.ts`: FIT via `@garmin/fitsdk` — file_id (manufacturer **development**), developer fields for VS
+  debug (gear, grade sent, power required), device_info, timer events incl. pauses, 1 Hz records, laps, session
+  (cycling / virtual_activity), activity. SDK Decoder round-trip in unit test **and** E2E.
+- `ride/manager.ts`: start/finish/save (Dexie), crash recovery (resume / save / discard on the home page).
+- UI: ride screen with huge-number HUD, Esc menu, pause overlay, shortcuts (Space, ←/→, ↑/↓, L, C, Esc);
+  summary page (metrics, zones, bests, uPlot charts, **.fit herunterladen**); ride history; home page.
+- Tests: +16 unit (metrics on known series, physics steady state vs numeric solve, FIT round-trip, session
+  recording/auto-pause/laps/finish/recovery), +2 E2E (ride → summary → FIT decode; reload → recovery).
 
 ## Decisions
 

@@ -1,6 +1,192 @@
-import { useT } from '@/ui/i18n';
+import { useMemo } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
+import { db } from '@/db/db';
+import { fitFileName } from '@/ride/fit';
+import type { RideSample } from '@/ride/model';
+import { ZONE_HEX } from '@/ui/zones';
+import { fmtDuration, fmtNumber, useT, type MessageKey } from '@/ui/i18n';
+import { Metric } from '@/ui/components/Metric';
+import { Chart } from '@/ui/components/Chart';
+import { downloadBlob, useAsync } from '@/ui/useAsync';
+import { FtpProposalCard } from '@/ui/components/FtpProposalCard';
+import { StravaCard } from '@/ui/components/StravaCard';
+
+function bestLabel(sec: number): string {
+  return sec < 60 ? `${sec} s` : `${sec / 60} min`;
+}
 
 export function RideSummaryPage() {
   const t = useT();
-  return <h1>{t('summary.title')}</h1>;
+  const { id = '' } = useParams();
+  const nav = useNavigate();
+  const { data, reload } = useAsync(async () => {
+    const ride = await db.rides.get(id);
+    const rd = await db.rideData.get(id);
+    return { ride, samples: rd?.samples ?? [], fit: rd?.fit };
+  }, [id]);
+
+  const charts = useMemo(() => buildCharts(data?.samples ?? []), [data?.samples]);
+
+  if (!data) return <p className="dim">{t('common.loading')}</p>;
+  const { ride, fit } = data;
+  if (!ride) return <p>{t('misc.notFound')}</p>;
+  const s = ride.summary;
+  const zoneTotal = s.zones.reduce((a, b) => a + b, 0) || 1;
+
+  return (
+    <div className="grid" data-testid="summary">
+      <div className="spread">
+        <div>
+          <h1>{ride.name}</h1>
+          <p className="dim">
+            {new Date(ride.startedAt).toLocaleString('de-CH')}
+            {ride.routeName ? ` · ${ride.routeName}` : ''}
+          </p>
+        </div>
+        <div className="row">
+          <button
+            className="primary"
+            disabled={!fit}
+            onClick={() =>
+              fit && downloadBlob(new Uint8Array(fit), fitFileName(ride), 'application/octet-stream')
+            }
+            data-testid="download-fit"
+          >
+            {t('rides.downloadFit')}
+          </button>
+          <button
+            className="danger"
+            onClick={async () => {
+              await db.rides.update(ride.id, { deleted: true, updatedAt: Date.now() });
+              nav('/fahrten');
+            }}
+          >
+            {t('rides.delete')}
+          </button>
+        </div>
+      </div>
+
+      <FtpProposalCard ride={ride} onChange={reload} />
+      <StravaCard ride={ride} onChange={reload} />
+
+      <div className="card grid cols-4" data-testid="summary-metrics">
+        <Metric
+          size="sm"
+          label={t('summary.duration')}
+          value={fmtDuration(s.durationSec)}
+          testId="sum-duration"
+        />
+        <Metric
+          size="sm"
+          label={t('summary.distance')}
+          value={fmtNumber(s.distanceM / 1000, 2)}
+          unit="km"
+          testId="sum-distance"
+        />
+        <Metric size="sm" label={t('summary.elevationGain')} value={Math.round(s.elevationGainM)} unit="m" />
+        <Metric
+          size="sm"
+          label={t('summary.avgPower')}
+          value={Math.round(s.avgPower)}
+          unit="W"
+          testId="sum-avg-power"
+        />
+        <Metric size="sm" label={t('summary.maxPower')} value={Math.round(s.maxPower)} unit="W" />
+        <Metric size="sm" label={t('summary.np')} value={Math.round(s.np)} unit="W" testId="sum-np" />
+        <Metric size="sm" label={t('summary.if')} value={fmtNumber(s.if, 2)} />
+        <Metric size="sm" label={t('summary.tss')} value={Math.round(s.tss)} testId="sum-tss" />
+        <Metric size="sm" label={t('summary.avgHr')} value={s.avgHr ? Math.round(s.avgHr) : '–'} unit="bpm" />
+        <Metric size="sm" label={t('summary.maxHr')} value={s.maxHr ? Math.round(s.maxHr) : '–'} unit="bpm" />
+        <Metric size="sm" label={t('summary.kj')} value={Math.round(s.kj)} unit="kJ" />
+      </div>
+
+      <div className="grid cols-2">
+        <div className="card">
+          <h3>{t('summary.zones')}</h3>
+          <div className="grid" style={{ gap: 6 }}>
+            {s.zones.map((sec, i) => (
+              <div key={i} className="row" style={{ flexWrap: 'nowrap' }}>
+                <span style={{ width: 150 }} className={`zone-${i + 1} small`}>
+                  {t(`zone.${i + 1}` as MessageKey)}
+                </span>
+                <div style={{ flex: 1, background: 'var(--bg)', borderRadius: 6, height: 18 }}>
+                  <div
+                    style={{
+                      width: `${(sec / zoneTotal) * 100}%`,
+                      height: '100%',
+                      background: ZONE_HEX[i],
+                      borderRadius: 6,
+                    }}
+                  />
+                </div>
+                <span className="mono small" style={{ width: 64, textAlign: 'right' }}>
+                  {fmtDuration(sec)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="card">
+          <h3>{t('summary.curve')}</h3>
+          <div className="grid cols-4">
+            {s.bests.map((b) => (
+              <Metric
+                key={b.sec}
+                size="sm"
+                label={bestLabel(b.sec)}
+                value={b.watts ? Math.round(b.watts) : '–'}
+                unit="W"
+              />
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="card grid">
+        <h3>{t('summary.charts')}</h3>
+        {charts && (
+          <>
+            <Chart
+              x={charts.x}
+              series={[{ label: 'W', values: charts.power, color: '#f4a261', fill: 'rgba(244,162,97,0.15)' }]}
+              yLabel="W"
+              testId="chart-power"
+            />
+            <Chart
+              x={charts.x}
+              series={[{ label: 'bpm', values: charts.hr, color: '#e63946' }]}
+              height={140}
+              yLabel="bpm"
+            />
+            <Chart
+              x={charts.x}
+              series={[{ label: 'rpm', values: charts.cadence, color: '#4ea8de' }]}
+              height={140}
+              yLabel="rpm"
+            />
+            <Chart
+              x={charts.x}
+              series={[{ label: 'm', values: charts.alt, color: '#2ec27e', fill: 'rgba(46,194,126,0.15)' }]}
+              height={140}
+              yLabel="m"
+            />
+          </>
+        )}
+      </div>
+      <p>
+        <Link to="/fahrten">← {t('nav.rides')}</Link>
+      </p>
+    </div>
+  );
+}
+
+function buildCharts(samples: RideSample[]) {
+  if (samples.length === 0) return null;
+  return {
+    x: samples.map((s) => s.el),
+    power: samples.map((s) => s.power),
+    hr: samples.map((s) => (s.hr > 0 ? s.hr : null)),
+    cadence: samples.map((s) => s.cadence),
+    alt: samples.map((s) => s.alt),
+  };
 }
