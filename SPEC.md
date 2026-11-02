@@ -1,0 +1,608 @@
+# Swizt — Project Spec
+
+Working name: **Swizt** (Swiss German for an indoor bike). A personal, Zwift-like indoor cycling web app for Mario and up to ~10 friends.
+
+This file is the single source of truth. Claude Code: read all of it before writing code. Keep `docs/PROGRESS.md` updated as you go.
+
+---
+
+## 0. Goals and scope
+
+### In scope
+- Control smart trainers over **Web Bluetooth** in **desktop Chrome**: Wahoo KICKR CORE (primary), Tacx (friends), any FTMS trainer.
+- **Zwift Click controllers** (the buttons bundled with the Zwift Cog) for **virtual shifting**, implemented in-app.
+- **Structured workouts**: editor, planner/calendar, ERG mode, fixed-watt or %FTP targets, built-in FTP tests, .zwo import/export.
+- **Free ride** on routes: imported **Swiss GPX** routes with swisstopo elevation, plus one built-in demo route. Trainer resistance follows terrain.
+- **Simple 3D worlds** (Three.js) with a few procedural Swiss-style landmarks.
+- **Ride recording**, ride summary and metrics, **FIT export**, **Strava upload**.
+- **Remote group riding** with **drafting** for up to 10 riders.
+
+### Out of scope (do not build)
+- Garmin Connect integration. Mario records in parallel on his Garmin Edge.
+- Safari/iOS support, ANT+ USB sticks, native apps.
+- Public sign-up, payments, more than ~10 users.
+- Photorealistic terrain or aerial imagery.
+
+---
+
+## 1. Hardware and environment
+
+| Item | Notes |
+|---|---|
+| Wahoo KICKR CORE | BLE. Expect FTMS (current firmware). Fall back to Wahoo's legacy trainer characteristic if FTMS is absent. |
+| Zwift Cog | Passive single cog, no electronics. Tooth count is configurable (default 14). |
+| Zwift Click | Proprietary BLE protocol, reverse engineered by others. See §5. |
+| Tacx (friends) | Current models: FTMS. Older models: FE-C over BLE. |
+| BLE HR strap | Optional, standard Heart Rate service. |
+| Garmin Edge | Records in parallel as a passive power/HR display only, never as trainer controller. The app must not assume it is the only BLE client. |
+| Dev machine | **Intel Mac**, Chrome. The app must hold ~60 fps at 1080p on Intel integrated graphics with the "low" preset. |
+
+Web Bluetooth requires a secure context: `localhost` in dev, HTTPS in production.
+
+---
+
+## 2. Tech stack
+
+- **Frontend**: Vite + React + TypeScript (strict), Zustand for state, Three.js used imperatively inside one React component (no react-three-fiber for the hot path), Leaflet for the minimap, a light charting lib (uPlot or Recharts) for graphs, Dexie (IndexedDB) for local-first storage, proj4 for coordinate transforms, `@garmin/fitsdk` for FIT encoding/decoding.
+- **Backend**: Cloudflare Workers with Hono, Durable Objects (multiplayer rooms, WebSocket Hibernation API), D1 (users, workouts, plans, ride metadata), R2 (FIT files, processed routes). Pages for hosting the frontend.
+- **Tooling**: pnpm workspaces, Vitest, Playwright, ESLint + Prettier, wrangler.
+- **UI language**: German (de-CH spelling, "ss" not "ß") by default, with a simple i18n file so English can be added.
+
+---
+
+## 3. Repository layout
+
+```
+/app
+  src/
+    ble/          transport, device registry, write queue, reconnect, debug tools
+    devices/
+      ftms/       FTMS trainer (control + Indoor Bike Data)
+      fec/        Tacx FE-C over BLE
+      wahoo/      Wahoo legacy trainer fallback
+      cps/        Cycling Power Service (read-only; cadence from crank revs)
+      hr/         Heart Rate
+      click/      Zwift Click controller
+      sim/        simulated trainer, rider, Click, HR (dev + tests)
+    trainer/      Trainer interface, control loop, modes (ERG | SIM | VS)
+    physics/      rider model, virtual gearing, draft model
+    workouts/     model, runner, templates, .zwo import/export
+    plan/         calendar planner
+    routes/       GPX import, LV95 conversion, swisstopo elevation, smoothing, climbs
+    world/        Three.js scene, chunks, road, terrain, landmarks, avatars, camera
+    ride/         session, recorder, metrics (NP/IF/TSS), FIT export, crash recovery
+    multiplayer/  WS client, clock sync, interpolation
+    sync/         API client, local/remote sync
+    ui/           pages, HUD, components, i18n
+/worker
+  src/            index.ts (Hono), room.ts (Durable Object), strava.ts, auth.ts
+  migrations/     D1 SQL
+/docs
+  PROGRESS.md        phase status, decisions, open issues
+  HARDWARE_TESTS.md  step-by-step checklist for Mario on real devices
+  PROTOCOLS.md       verified byte formats + what real devices actually returned
+```
+
+---
+
+## 4. Device layer
+
+### 4.1 Trainer interface
+
+```ts
+type TrainerData = {
+  t: number;              // ms timestamp
+  powerW?: number;
+  cadenceRpm?: number;
+  speedKmh?: number;      // trainer-reported, if any
+  hrBpm?: number;
+};
+
+type SimParams = { gradePct: number; crr: number; cwKgPerM: number; windMps: number };
+
+interface Trainer {
+  readonly kind: 'ftms' | 'fec' | 'wahoo-legacy' | 'sim';
+  readonly name: string;
+  connect(): Promise<void>;
+  disconnect(): Promise<void>;
+  onData(cb: (d: TrainerData) => void): () => void;
+  onConnectionChange(cb: (connected: boolean) => void): () => void;
+  setErg(watts: number): Promise<void>;
+  setSim(p: SimParams): Promise<void>;
+  readonly caps: { erg: boolean; sim: boolean; powerRange?: [number, number] };
+}
+```
+
+- **Detection order** after pairing: FTMS service `0x1826` → FTMS. Otherwise the FE-C service → FE-C. Otherwise the Wahoo legacy characteristic → Wahoo legacy.
+- **Write queue**: at most one outstanding control-point write. Wait for the response/indication, then send. Coalesce, so only the latest pending command of each type is kept. Rate limits: sim/grade updates max 4 Hz, ERG target on change, max 2 Hz.
+- **Reconnect**: on `gattserverdisconnected`, retry with backoff (1, 2, 4, 8 s, then every 10 s). The ride keeps running. After reconnect, re-request control and re-apply the last mode and target. Use `navigator.bluetooth.getDevices()` for remembered devices when available (it may need a Chrome flag; document this). Otherwise show a one-click "reconnect" button.
+- **Cadence fallback**: if the trainer data has no cadence, derive it from Cycling Power crank revolution data.
+
+### 4.2 FTMS (verify every detail against the Bluetooth FTMS spec and the references in §17)
+
+- Service `0x1826`. Characteristics:
+  - Feature `0x2ACC` (read)
+  - Indoor Bike Data `0x2AD2` (notify)
+  - Supported Power Range `0x2AD8` (read)
+  - Control Point `0x2AD9` (write + indicate)
+  - Status `0x2ADA` (notify)
+- **Indoor Bike Data**: 16-bit flags, then fields in this order, present by flag:
+  - bit0 "More Data" is **inverted**: 0 means Instantaneous Speed (uint16, 0.01 km/h) is present
+  - bit1 avg speed (uint16)
+  - bit2 inst. cadence (uint16, 0.5 rpm)
+  - bit3 avg cadence (uint16)
+  - bit4 total distance (uint24, m)
+  - bit5 resistance level (sint16)
+  - bit6 inst. power (sint16, W)
+  - bit7 avg power (sint16)
+  - bit8 expended energy (uint16 + uint16 + uint8)
+  - bit9 heart rate (uint8)
+  - bit10 MET (uint8)
+  - bit11 elapsed time (uint16)
+  - bit12 remaining time (uint16)
+- **Control Point opcodes**:
+  - `0x00` Request Control (send first)
+  - `0x01` Reset
+  - `0x05` Set Target Power (sint16 W)
+  - `0x07` Start/Resume
+  - `0x08` Stop/Pause
+  - `0x11` Set Indoor Bike Simulation Parameters: wind sint16 (0.001 m/s), grade sint16 (0.01 %), crr uint8 (0.0001), cw uint8 (0.01 kg/m)
+  - Response: `0x80`, request opcode, result (`0x01` = success). Handle "control not permitted" by re-requesting control.
+
+### 4.3 Tacx FE-C over BLE (verify against references)
+
+- Nordic-UART-style service `6e40fec1-b5a3-f393-e0a9-e50e24dcca9e`, write characteristic `…fec3`, notify characteristic `…fec2`. **Verify** which of the two is TX and which is RX.
+- Frames are ANT messages: `0xA4`, length, msg id (`0x4E` broadcast / `0x4F` acknowledged), channel, 8-byte payload, XOR checksum.
+- Pages to implement:
+  - Read: 16 (general FE data), 25 (trainer data: cadence, instantaneous power)
+  - Write: 49 (target power, 0.25 W units), 51 (track resistance: grade in 0.01 % with −200 % offset, crr in 5×10⁻⁵ units), 50 (wind resistance, optional), 55 (user configuration: rider and bike weight)
+
+### 4.4 Wahoo legacy fallback
+
+Use Wahoo's proprietary trainer characteristic (`a026e005-0a7d-4ab3-97fa-f1500f9feb8b`, inside the Cycling Power service) only if FTMS is missing. Implement ERG and sim grade per the reference implementations, and record the verified formats in `docs/PROTOCOLS.md`.
+
+### 4.5 Heart Rate and Cycling Power
+
+- HR: service `0x180D`, measurement `0x2A37`. Flags bit0 selects uint8 or uint16 HR.
+- CPS: service `0x1818`, measurement `0x2A63`. Flags-dependent offsets. Crank revolution data (flag bit5) = cumulative revolutions uint16 + last event time uint16 (1/1024 s). Cadence comes from deltas; handle wraparound and "no new event → cadence decays to 0 after 3 s".
+
+### 4.6 BLE debug page (`/debug/ble`) — required, build it early
+
+- Pick any device. List services and characteristics with their properties.
+- Subscribe to notifications. Show a live hex log with timestamps and export it as JSON.
+- Write arbitrary hex to any characteristic.
+- This is the main tool for verifying protocols on real hardware and for the Zwift Click work.
+
+---
+
+## 5. Zwift Click and virtual shifting
+
+### 5.1 Click input
+
+- The Click uses Zwift's proprietary BLE protocol. Do not rely on Zwift's trainer-firmware virtual shifting. Our shifting runs in-app over FTMS/FE-C (§6.3), so it works on Tacx too.
+- References: `ajchellew/zwiftplay` (protocol notes), `jonasbark/swiftcontrol` (BikeControl), `pymmog/virtual-cog` (Click handshake including ECDH + AES-CCM), `cagnulein/qdomyos-zwift`. Treat these as protocol documentation. **Write our own implementation**; don't copy GPL/AGPL code.
+- Commonly documented custom service: `00000001-19ca-4651-86e5-fa29dcdd09d1`, with characteristics `…0002` (async notify), `…0003` (sync RX write), `…0004` (sync TX indicate). **Verify on the real device** with the debug page; Click generations differ.
+- Expected flow per references: connect, then a "RideOn" handshake (possibly with a public-key exchange), then button-state notifications (possibly encrypted). Implement:
+  - ECDH P-256 with WebCrypto.
+  - AES-CCM with a small audited JS library, since WebCrypto has no AES-CCM.
+  - Keep the handshake in `devices/click/` behind an interface:
+    ```ts
+    interface Controller {
+      onButton(cb: (e: { button: string; pressed: boolean }) => void): () => void;
+    }
+    ```
+- **Button mapping UI**: "press a button" → assign an action. Actions:
+  - Shift up / shift down
+  - In ERG: ±5 W
+  - Skip interval, pause, lap, camera
+- **Keyboard fallback is always on**: `←`/`→` shift, `↑`/`↓` ERG ±5 W. The app must be fully usable before the Click works.
+- Debounce buttons (~30 ms). Auto-repeat while held (first repeat after 400 ms, then every 150 ms).
+- This is the **highest-risk feature**. If the handshake can't be completed blind, build everything else, leave the Click module behind a flag, and write precise sniffing steps into `HARDWARE_TESTS.md`.
+
+### 5.2 Virtual gears
+
+- **24 gears**, ratios in a geometric progression from about 0.75 to 4.8 (chainring/cog equivalent). Configurable.
+- Default gear = the gear closest to the physical ratio.
+- **Settings**: chainring teeth (ask the user; default 50), cog teeth (default 14), wheel circumference (default 2.105 m).
+- **HUD**: big gear number plus ratio, with a small animation when shifting.
+
+---
+
+## 6. Physics
+
+### 6.1 Rider model (game speed)
+
+Integrate at 20 Hz:
+
+```
+m_total · dv/dt = η·P/v − [ m_total·g·(sinθ + Crr·cosθ) + ½·ρ·CdA_eff·v² ]
+```
+
+- `m_total` = rider + bike (from settings)
+- `η` = 0.98
+- `Crr` = 0.004
+- `CdA` = 0.32 by default
+- `ρ` = 1.225·exp(−h/8500)
+- Use the low-speed form `v = max(v, 0.5)` to avoid division blow-up. Allow coasting and stopping.
+- `CdA_eff = CdA · (1 − draft)` (§9.4)
+- θ comes from the route grade at the rider's position.
+- Game speed and position always come from **measured power**, never from trainer-reported speed.
+
+### 6.2 Plain SIM mode (trainers with a real cassette, e.g. Tacx friends)
+
+Send grade = road grade × **trainer difficulty** (default 50 %, configurable 0–100 %). For negative grades, apply the difficulty as well. Also send crr and cw (cw ≈ ½·ρ·CdA).
+
+### 6.3 Virtual shifting (VS) mode — default for Mario (Cog + Click)
+
+Goal: at a given cadence, the pedal resistance should feel like riding in virtual gear `r_v` on the current road.
+
+Definitions:
+- `C` = wheel circumference
+- `v_virt = cadence/60 · r_v · C`
+- `v_phys = cadence/60 · r_p · C`, where `r_p` = chainring/cog. Prefer the trainer-reported speed if it is available and plausible.
+- `F_road(v) = m_total·g·(sinθ_eff + Crr·cosθ_eff) + ½ρ·CdA_eff·v²`, with `θ_eff` = road grade × difficulty
+
+Required trainer force at the wheel, so pedal power matches the virtual gear:
+
+```
+F_tr = F_road(v_virt) · r_v / r_p
+P_req = F_road(v_virt) · v_virt
+```
+
+Implement two selectable strategies:
+
+- **A (default): feed-forward grade.** Solve for the grade `g_send` such that the trainer's own sim model produces `F_tr` at `v_phys`:
+  - Assume the trainer model `F = m_tr·g·(sin g + crr_s·cos g) + cw_s·v²`, using our sent `crr_s` and `cw_s`, with `m_tr` an **estimated** trainer-internal mass (start at 83 kg).
+  - Add an **online estimator**: recursive least squares on samples of (measured P / v_phys, sin(g_send), v_phys²). It corrects `m_tr` and an offset, so the feel converges on real hardware.
+  - Clamp `g_send` to the trainer's limits (−10 %…+20 %).
+  - Update at 4 Hz with light smoothing.
+- **B (fallback): cadence-driven ERG.** Target = `P_req(cadence)`, updated at 4 Hz and low-pass filtered.
+
+Requirements:
+- A shift must be felt within ~0.5 s.
+- Log `(cadence, gear, g_send, measured P, P_req)` to a debug overlay and the ride file, for tuning.
+
+### 6.4 ERG mode
+
+- Target from the workout runner (§7). Shift buttons adjust ±5 W.
+- **Low-cadence protection**: if cadence < 50 for 3 s, ramp the target down to 50 %. Restore it over 10 s once cadence > 70.
+
+### 6.5 Tests
+
+- Steady-state speed for a known P, mass and grade must match a numeric solve.
+- In VS mode, the force identity must hold.
+- The estimator must converge on a simulated trainer whose `m_tr` differs from our initial guess.
+
+---
+
+## 7. Workouts and planning
+
+### 7.1 Model
+
+```ts
+type Target = { type: 'ftp'; pct: number } | { type: 'watts'; w: number };
+type Step =
+  | { kind: 'steady'; durationSec: number; target: Target; cadence?: number; label?: string }
+  | { kind: 'ramp';   durationSec: number; from: Target; to: Target; label?: string }
+  | { kind: 'repeat'; times: number; steps: Step[] }
+  | { kind: 'free';   durationSec: number; label?: string };   // SIM/VS, no target
+type Workout = { id: string; name: string; description?: string; tags: string[]; steps: Step[]; updatedAt: number };
+```
+
+### 7.2 Runner
+
+- Flattens the steps into a timeline. Updates the ERG target every second (ramps interpolate).
+- Controls: pause, skip interval, extend +1 min, global intensity offset (±1 % steps), ERG on/off toggle. With ERG off, switch to VS and show the target only.
+- Shows the current target, the next interval, an interval countdown and a whole-workout graph with position.
+- Auto-laps at interval boundaries.
+- Workouts can be ridden **on any route**: the world moves using physics, the trainer is in ERG. They can also run in a minimal "workout view" without 3D.
+
+### 7.3 Editor
+
+- Block palette (warmup ramp, steady, interval set, cooldown ramp, free ride). Drag to reorder. Edit duration and target (%FTP **or** fixed watts per block).
+- Live chart preview colored by zone. Shows total time, estimated TSS and IF.
+- Duplicate, delete, import/export .zwo.
+
+### 7.4 Planner
+
+- Week and month calendar. Drag a workout onto a day. Mark planned rides as done (linked to the ride) or skipped.
+- The home page shows "today's workout" with a one-click start.
+
+### 7.5 Built-in templates
+
+- **Ramp test**:
+  - 5 min warm-up @ 100 W, then steps of 1 min starting at 100 W, +20 W per step.
+  - Ends when cadence < 50 for 5 s, or on a manual stop.
+  - FTP = 0.75 × best 1-min power. Propose the new FTP in the summary; the user confirms.
+- **20-min FTP test**:
+  - Warm-up 20 min with 3×1 min high-cadence efforts, 5 min hard, 10 min easy.
+  - 20 min **all-out in VS mode**, not ERG (flat grade, rider shifts).
+  - Cooldown. FTP = 0.95 × 20-min average power. Propose it, user confirms.
+- **Also include**:
+  - Endurance 60'
+  - Sweet Spot 3×12'
+  - Threshold 2×20'
+  - VO2max 5×3'
+  - Recovery 30'
+  - Race openers
+
+### 7.6 .zwo import/export
+
+Map Warmup, Cooldown, SteadyState, IntervalsT, Ramp and FreeRide. In .zwo, power values are fractions of FTP. Ignore unsupported elements, with a warning listing them.
+
+---
+
+## 8. Routes (Swiss GPX)
+
+### 8.1 Import pipeline
+
+1. Parse GPX (`trk`/`trkseg`/`trkpt`, or `rte`/`rtept`) plus named waypoints.
+2. Convert WGS84 → **LV95 (EPSG:2056)** with proj4. LV95 is metric, so use E/N directly as world x/z.
+3. Resample to 10 m spacing along the path.
+4. Get elevation from the **swisstopo profile API** (`api3.geo.admin.ch/rest/services/profile.json`, LV95, `sr=2056`):
+   - Check the docs for point and geometry limits; chunk requests and respect them.
+   - Cache by route hash.
+   - If CORS blocks the request, proxy it through the Worker (`/api/elevation`).
+   - Fall back to GPX `<ele>` if outside Switzerland or the API fails.
+5. Smooth: median filter (5) then Gaussian (σ ≈ 30 m). Compute grade over a ±25 m window and clamp to ±25 %.
+6. Derived data: total distance, total ascent, climbs (≥500 m long, ≥3 % average) with start/end/average grade, a loop flag (start and end within 100 m).
+7. Store the processed route `{points: [{d, x, y, z, grade, lat, lon}], climbs, waypoints, meta}`. Save locally, and to R2 when logged in.
+
+### 8.2 Route behavior
+
+- Loop routes repeat with a lap counter.
+- One-way routes end with a "finish" screen; offer "turn around".
+
+### 8.3 Built-in demo route
+
+A **synthetic** loop with rolling hills and one 2 km climb, generated in code, so the app works offline without any GPX.
+
+### 8.4 UI
+
+- **Minimap**: Leaflet with **swisstopo WMTS** tiles (color pixel map), with the required attribution, the rider dot and other riders.
+- **Elevation profile**: the whole route, a position marker, highlighted climbs, and the next 2 km zoomed in.
+
+---
+
+## 9. World (Three.js)
+
+### 9.1 Scene basics
+
+- Coordinates: x = E − originE, z = −(N − originN), y = height. The origin is the route start.
+- Chunks of 500 m along the route. Keep about ±2 km loaded around the rider, and dispose of everything else.
+- Re-center the origin if the rider gets more than 20 km from it.
+
+### 9.2 Geometry
+
+- **Road**: a ribbon mesh about 5 m wide following the smoothed centerline (Catmull-Rom), with a center line and edge markings.
+- **Terrain**: a strip about 300 m wide per chunk.
+  - Height = road height + low-frequency noise that grows with lateral distance, so the terrain reads as gentle valley slopes.
+  - Vertex-colored meadow, plus fog.
+  - A static **low-poly Alps silhouette ring** in the far distance.
+
+### 9.3 Landmarks
+
+Procedural, seeded by the route hash, built **only from Three.js primitives** (no external models, no copyrighted assets). Keep it to "a few"; don't clutter.
+
+- Fir forests (InstancedMesh)
+- Chalet / farmhouse with a wooden balcony
+- Chapel with a pointed tower
+- Cow groups on flat sections
+- A lake plane at long flat low sections (optional)
+- At each climb:
+  - a start banner (length, average grade)
+  - a summit sign with a Swiss flag
+- Km markers
+- A start/finish arch
+- Named GPX waypoints → wooden signposts with the name
+
+### 9.4 Avatars, camera, lighting
+
+- **Avatars**: low-poly cyclist from primitives. Pedal animation driven by cadence, rider color, a name tag.
+- **Draft model** (applied in §6.1). For riders ahead on the same route with gap `g` (route distance):
+  - Full effect at g ≤ 1.5 m: reduction = 0.30
+  - Linear falloff to 0 at 8 m
+  - With several riders ahead: max reduction + 0.05 bonus, capped at 0.40
+  - All constants configurable
+  - Show "Windschatten 27 %" in the HUD
+- **Camera**: smoothed chase cam (default), high cam, first-person. Toggle with `C`.
+- **Lighting**: hemisphere + directional light, a fixed pleasant afternoon, soft fog.
+
+### 9.5 Performance
+
+- InstancedMesh everywhere possible. Merge geometry per chunk.
+- Quality presets low / medium / high: draw distance, shadows off/on, instance density.
+- FPS meter. Auto-downgrade if < 45 fps for 5 s.
+- Target 60 fps on Intel integrated graphics at "low".
+
+---
+
+## 10. Ride session, recording and metrics
+
+### 10.1 Recording
+
+- Physics at 20 Hz, recorder at 1 Hz.
+- Each sample: timestamp, power, cadence, HR, game speed, distance, altitude, lat/lon (from the route), grade, gear, mode, VS debug values.
+- **Auto-pause** when power = 0 and cadence = 0 for 3 s (toggle in settings). Manual pause too.
+- **Crash safety**: persist samples to IndexedDB every 10 s. On reload, offer to resume or save the unfinished ride.
+
+### 10.2 Summary page
+
+- Duration, distance, elevation gain, average/max/normalized power, IF, TSS (FTP from settings), average/max HR, kJ.
+- Time in zones (Coggan, 7 zones), power curve bests (5 s, 1 min, 5 min, 20 min).
+- Charts: power, HR, cadence, elevation.
+
+### 10.3 FIT export
+
+Use `@garmin/fitsdk` Encoder. Messages:
+- file_id: type activity, manufacturer development (255) — **do not spoof Garmin**
+- device_info, event start/stop
+- record (1 Hz)
+- lap (per interval or manual)
+- session: sport cycling, sub_sport virtual_activity
+- activity
+
+Requirements:
+- Round-trip test with the Decoder.
+- A ".fit herunterladen" button on the summary page.
+
+---
+
+## 11. Strava
+
+### 11.1 Auth
+
+- **Login = Strava OAuth** (scopes `activity:write,read`). The Worker exchanges the code and refreshes tokens.
+- Store tokens in D1, encrypted with a Worker secret.
+- Session: signed HttpOnly cookie.
+- **Guest mode** works fully locally: everything except Strava and multiplayer.
+
+### 11.2 Upload
+
+- `POST /api/v3/uploads` with the FIT file, `data_type=fit`, name, description, `trainer=1`, `external_id=<rideId>`.
+- Poll `GET /uploads/{id}` until there is an activity id or an error. Show a link to the activity.
+
+### 11.3 Policy and compliance
+
+- **Upload setting**: auto / ask / off. **Default "ask"**: Mario also records on his Edge, and Edge → Garmin → Strava would create duplicates.
+- **Deauthorization webhook**, required by Strava's API terms: `GET /api/strava/webhook` answers the challenge; `POST` deletes the tokens on deauthorization.
+- Follow Strava brand guidelines: an official-style "Connect with Strava" button and correct attribution.
+- The app starts in single-player mode. Mario raises the capacity to 10 in his Strava API dashboard. Note this in `HARDWARE_TESTS.md` / setup docs.
+
+---
+
+## 12. Multiplayer
+
+### 12.1 Rooms
+
+- One **Durable Object per room** (WebSocket Hibernation API), max 10 riders.
+- The host creates a room: picks a route (uploaded to R2 so joiners can download it) and shares an invite link `/join/<code>`.
+- **Lobby**: riders, device-ready status. The host starts a 10 s countdown, and everyone starts at d = 0.
+
+### 12.2 Messages (JSON, small)
+
+- Client → server, 5 Hz: `{seq, tClient, d, v, p, cad, hr, lap}`
+- Server → clients, 10 Hz: `{tServer, riders: [{id, name, color, d, v, p, cad, hr, lap, tSample}]}`
+- Ping/pong every 2 s for clock offset and RTT.
+
+### 12.3 Interpolation and display
+
+- Remote position estimate = `d + v·(now − tSample)` (offset-corrected).
+- Rendered position chases the estimate with critically damped smoothing. Snap only if the error is > 20 m.
+- Lateral lane offsets so avatars don't overlap.
+- A rider list with gaps (+/− seconds).
+- Disconnected riders fade after 15 s. Rejoin resumes their position.
+
+### 12.4 Drafting
+
+Computed locally from the interpolated positions (§9.4). Riders count only on the same lap.
+
+---
+
+## 13. Data and sync
+
+- **Local-first** in Dexie: settings, workouts, plans, routes, rides (samples + summary + FIT blob).
+- When logged in, sync to D1/R2: last-write-wins by `updatedAt`. FIT files and processed routes go to R2.
+- **D1 tables**: users, strava_tokens, workouts, plans, routes (meta + R2 key), rides (summary + R2 key + strava_activity_id), rooms (optional).
+- **Settings**: display name, FTP, rider weight, bike weight, CdA, chainring, cog, wheel circumference, trainer difficulty, VS strategy (A/B), auto-pause, upload policy, quality preset, language.
+
+---
+
+## 14. UI
+
+### 14.1 Pages
+
+- **Start**: today's planned workout, quick actions (free ride, workout, group ride), last rides
+- **Geräte**: pairing for trainer, HR, Click; status and battery where available; button mapping
+- **Fahren**: route or workout selection, then the ride screen
+- **Ride screen / HUD**:
+  - Power (3 s average), cadence, HR, speed, distance, elevation, time, gear (VS)
+  - Draft %, interval panel, elevation profile, minimap, rider list
+- **Workouts**: library, editor
+- **Kalender**: planner
+- **Routen**: GPX import with progress, list, preview map + profile
+- **Fahrten**: history, summary, FIT download, Strava status
+- **Gruppenfahrt**: create/join room, lobby
+- **Einstellungen**: settings from §13
+
+### 14.2 Design and shortcuts
+
+- Dark theme. **Huge numbers** readable from 2–3 m on the bike. Large click targets.
+- Shortcuts:
+  - Space: pause
+  - ←/→: shift
+  - ↑/↓: ERG ±5 W
+  - L: lap
+  - C: camera
+  - Esc: menu
+
+---
+
+## 15. Development and testing
+
+- **Simulator** (`?sim=1`, also the default in tests). Claude Code cannot use Bluetooth, so this is how everything gets built and verified.
+  - **Simulated trainer**: reacts to ERG/sim commands with first-order lag (τ ≈ 1 s) and a configurable hidden `m_tr`.
+  - **Simulated rider**: scripted or keyboard-controlled power and cadence.
+  - **Simulated Click**: keyboard. **Simulated HR**.
+- **Vitest unit tests**:
+  - FTMS/FE-C/CPS/HR parsers and encoders, using byte fixtures written from the specs
+  - Physics steady state; VS force identity; estimator convergence
+  - Workout flattening and ramps; .zwo round-trip
+  - GPX parse, resampling and smoothing; LV95 conversion against known points
+  - NP/IF/TSS on known series; FIT round-trip
+- **Playwright E2E** (sim devices): pair, run a 3-minute workout, finish, check the summary, download the FIT; import a GPX fixture; free ride for 1 minute.
+- **Multiplayer test**: two browser contexts against `wrangler dev`. Check that positions sync and drafting kicks in when one rider sits behind the other.
+- Strict TypeScript, ESLint, Prettier. Small, focused commits per feature.
+
+---
+
+## 16. Phases and acceptance criteria
+
+Work through these in order. After each phase: tests green, commit, update `docs/PROGRESS.md`. **Don't stop for hardware.** Build against the simulator, mark hardware-dependent items "unverified" in `PROGRESS.md`, and add precise steps to `docs/HARDWARE_TESTS.md`.
+
+| Phase | Content | Done when |
+|---|---|---|
+| P0 | Scaffold: pnpm workspace, app + worker, lint/test/CI scripts, i18n, routing, dark theme | `pnpm dev` runs app + worker; tests run |
+| P1 | Device layer: FTMS, CPS, HR, Wahoo-legacy fallback, write queue, reconnect, simulator, **BLE debug page**, basic HUD | Sim trainer responds to ERG/sim commands; parser tests pass; debug page works with a sim device |
+| P2 | Ride session, recorder, crash recovery, metrics, summary page, FIT export | E2E: ride, summary, valid FIT (decoder round-trip) |
+| P3 | Workouts: model, runner, editor, templates incl. both FTP tests, .zwo, planner | E2E: plan a workout, start from home, finish; FTP proposal after ramp test in sim |
+| P4 | Routes + physics + world: GPX pipeline with swisstopo, demo route, Three.js world, landmarks, minimap, elevation profile, SIM mode | Free ride on demo route and imported GPX fixture; trainer gets grade updates; ≥55 fps "low" in headless benchmark proxy |
+| P5 | Virtual shifting (A + B, estimator), Click module behind a flag, button mapping, keyboard fallback | Sim: shifting changes required power as specified; estimator converges; Click handshake code + unit tests from reference vectors where available |
+| P6 | Backend: auth via Strava, D1/R2 sync, Strava upload + webhook, elevation proxy if needed | Mocked-Strava integration tests pass; upload flow works in dev with real credentials when provided |
+| P7 | Multiplayer: Durable Object rooms, lobby, interpolation, avatars, drafting, rider list | Two-context E2E: both riders visible, draft % > 0 when behind |
+| P8 | Tacx FE-C, polish, quality presets, deploy scripts for Pages + Workers, setup README | README lets Mario deploy from scratch; FE-C encoder/decoder tests pass |
+
+---
+
+## 17. Protocol references (documentation only; write our own code)
+
+- Bluetooth SIG: Fitness Machine Service (FTMS), Cycling Power, Heart Rate specs
+- `dvmarinoff/Auuki` — Web Bluetooth trainer app: FTMS, FE-C over BLE, Wahoo
+- `cagnulein/qdomyos-zwift` — many trainers, Zwift Click/Play, FTMS virtual shifting
+- `ajchellew/zwiftplay` — Zwift Play/Click protocol notes
+- `jonasbark/swiftcontrol` (BikeControl) — Zwift Click support
+- `pymmog/virtual-cog` — KICKR CORE + Click, handshake (ECDH/AES-CCM)
+- GoldenCheetah — Wahoo legacy KICKR commands
+- swisstopo / geo.admin.ch API docs — profile service, WMTS tiles
+- Strava API docs — uploads, webhooks, brand guidelines
+- Garmin FIT SDK (`@garmin/fitsdk`)
+
+---
+
+## 18. Known risks
+
+1. **Zwift Click protocol**: proprietary, may differ by Click generation, may change. Mitigation: keyboard fallback, debug page, isolated module.
+2. **Virtual shifting feel**: the trainer-internal model is unknown. Mitigation: estimator + strategy B + debug logging.
+3. **KICKR CORE FTMS** depends on the firmware. Mitigation: Wahoo legacy fallback; Mario updates the firmware via the Wahoo app.
+4. **swisstopo API limits / CORS**. Mitigation: chunking, caching, Worker proxy, GPX fallback.
+5. **Web Bluetooth quirks** (device chooser per pairing, `getDevices` behind a flag). Mitigation: one-click reconnect UX.
+6. **Intel GPU performance**. Mitigation: presets, auto-downgrade, instancing.
+
+---
+
+## 19. What Mario needs to provide
+
+- **Strava API app** (needs a Strava subscription): client ID + secret, set as Worker secrets. Set the callback domain. Raise capacity to 10 in the dashboard.
+- **Cloudflare**: `wrangler login`. Create D1, R2 and the Durable Object binding (Claude Code writes the config and commands).
+- **Bike data**: chainring size, rider weight, FTP estimate.
+- **Hardware**: KICKR CORE firmware updated (Wahoo app). Click charged. Time on the bike to run `docs/HARDWARE_TESTS.md`.

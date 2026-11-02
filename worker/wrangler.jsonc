@@ -1,0 +1,30 @@
+{
+  // Swizt API worker: Hono + Durable Objects (rooms) + D1 + R2.
+  // See README.md "Deploy" for the one-time `wrangler d1 create` / `wrangler r2 bucket create` steps.
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "swizt-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  "durable_objects": {
+    "bindings": [{ "name": "ROOMS", "class_name": "Room" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "swizt",
+      // Replace with the id printed by `wrangler d1 create swizt` before deploying.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations",
+    },
+  ],
+  "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "swizt-files" }],
+  "vars": {
+    // Public origin of the frontend (Pages). Used for OAuth redirects and CORS.
+    "APP_ORIGIN": "http://localhost:5173",
+  },
+  // Secrets (set with `wrangler secret put <NAME>`, or in worker/.dev.vars for local dev):
+  //   STRAVA_CLIENT_ID, STRAVA_CLIENT_SECRET, STRAVA_VERIFY_TOKEN, SESSION_SECRET, TOKEN_ENC_KEY
+}

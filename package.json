@@ -1,0 +1,33 @@
+{
+  "name": "swizt",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Swizt — personal Zwift-like indoor cycling web app",
+  "type": "module",
+  "packageManager": "pnpm@12.16.1",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n app,worker -c cyan,magenta \"pnpm --filter @swizt/app dev\" \"pnpm --filter @swizt/worker dev\"",
+    "build": "pnpm -r build",
+    "test": "pnpm -r --workspace-concurrency=1 test",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "e2e": "pnpm --filter @swizt/app e2e",
+    "ci": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
+    "deploy": "pnpm --filter @swizt/worker deploy && pnpm --filter @swizt/app deploy"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.0",
+    "concurrently": "^10.0.6",
+    "eslint": "^10.14.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^16.0.0",
+    "prettier": "^3.9.10",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.72.1"
+  }
+}

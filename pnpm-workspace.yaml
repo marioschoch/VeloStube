@@ -1,0 +1,23 @@
+packages:
+  - app
+  - worker
+  - shared
+
+minimumReleaseAgeExclude:
+  - '@cloudflare/workerd-darwin-64@1.20261101.1'
+  - '@cloudflare/workerd-darwin-arm64@1.20261101.1'
+  - '@cloudflare/workerd-linux-64@1.20261101.1'
+  - '@cloudflare/workerd-linux-arm64@1.20261101.1'
+  - '@cloudflare/workerd-windows-64@1.20261101.1'
+  - '@cloudflare/workers-types@5.20261101.1'
+  - hono@4.13.16
+  - miniflare@5.20261101.0-beta
+  - workerd@1.20261101.1
+  - wrangler@4.156.1
+  - '@cloudflare/vitest-plugin@1.4.12'
+
+# pnpm >= 10 blocks dependency build scripts unless allowed explicitly.
+allowBuilds:
+  esbuild: true
+  workerd: true
+  sharp: true
