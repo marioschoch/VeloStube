@@ -1,4 +1,6 @@
-/** Remote riders for the HUD (minimap, rider list). Populated by the multiplayer client in P7. */
+import { useRemoteHud } from '@/multiplayer/groupRide';
+
+/** Remote riders for the HUD (minimap, rider list). */
 export interface RemoteRiderView {
   id: string;
   name: string;
@@ -10,7 +12,5 @@ export interface RemoteRiderView {
 }
 
 export function useRemoteRiders(): RemoteRiderView[] {
-  return EMPTY;
+  return useRemoteHud((s) => s.riders);
 }
-
-const EMPTY: RemoteRiderView[] = [];

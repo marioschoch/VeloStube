@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { World } from '@/world/World';
 import { FpsMeter } from '@/world/fps';
 import { downgrade } from '@/world/quality';
-import { getOthers } from '@/world/others';
+import { getOthers, getSelfLane } from '@/world/others';
 import { cameraEvents } from '@/ride/actions';
 import { getSession } from '@/ride/manager';
 import { getSettings, useSettings } from '@/store/settings';
@@ -69,7 +69,7 @@ export function World3D() {
           name: st.displayName,
           color: st.riderColor,
           d: renderD,
-          lane: 0.9,
+          lane: getSelfLane(),
           cadence: s.live.cadenceRpm,
           speed: s.v,
           direction: s.direction,

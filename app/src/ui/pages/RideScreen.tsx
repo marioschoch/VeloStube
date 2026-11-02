@@ -13,6 +13,7 @@ import { WorkoutPanel } from '@/ui/hud/WorkoutPanel';
 import { RouteMapPanel, RouteProfilePanel } from '@/ui/hud/RouteHud';
 import { FpsBadge } from '@/ui/hud/FpsBadge';
 import { GearHud } from '@/ui/hud/GearHud';
+import { RiderList } from '@/ui/hud/RiderList';
 import type { RideMode } from '@/store/settingsModel';
 
 export function RideScreen() {
@@ -82,6 +83,7 @@ export function RideScreen() {
       </div>
       <div className="ride-right">
         <RouteMapPanel />
+        <RiderList />
         <GearHud />
       </div>
       <div className="ride-topbar">
@@ -91,6 +93,11 @@ export function RideScreen() {
             ` · ${Math.round((view.workoutTargetW ?? view.ergTarget) * view.ergFactor)} W`}
         </span>
         {view.ergFactor < 0.999 && <span className="badge warn">{t('ride.lowCadence')}</span>}
+        {view.draft > 0.005 && (
+          <span className="badge ok" data-testid="draft-badge">
+            {t('ride.draft', { pct: Math.round(view.draft * 100) })}
+          </span>
+        )}
         {view.lap > 1 && <span className="badge">{t('ride.lap', { n: view.lap })}</span>}
         <FpsBadge />
         <button className="ghost" onClick={() => setMenu(true)} data-testid="ride-menu-open">

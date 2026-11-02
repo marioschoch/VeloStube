@@ -21,6 +21,8 @@ export interface LaunchOptions {
   workout?: Workout | null;
   plannedId?: string;
   resume?: ActiveRideSnapshot;
+  /** Draft reduction source (group rides). */
+  draft?: () => number;
 }
 
 /** Factory for the VS controller (registered by the VS module in P5). */
@@ -59,6 +61,7 @@ export function launchRide(opts: LaunchOptions): RideSession {
   if (opts.course) so.course = opts.course;
   if (opts.plannedId) so.plannedId = opts.plannedId;
   if (opts.resume) so.resume = opts.resume;
+  if (opts.draft) so.draft = opts.draft;
   const session = startRide(so);
   session.onFinish(() => {
     if (currentRunner === runner) currentRunner = null;

@@ -16,6 +16,7 @@ export default defineConfig({
             SESSION_SECRET: 'test-session-secret-0123456789abcdef',
             TOKEN_ENC_KEY: 'dGVzdC10b2tlbi1lbmNyeXB0aW9uLWtleS0zMmJ5dGU=',
             APP_ORIGIN: 'http://localhost:5173',
+            DEV_LOGIN: '1',
             TEST_MIGRATIONS: migrations,
           },
         },

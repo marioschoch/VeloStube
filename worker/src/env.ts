@@ -10,4 +10,6 @@ export interface Env {
   TOKEN_ENC_KEY?: string;
   /** Override for tests (mock Strava). */
   STRAVA_API_BASE?: string;
+  /** "1" enables POST /api/auth/dev-login on localhost only (local multiplayer testing, E2E). Never set in production. */
+  DEV_LOGIN?: string;
 }

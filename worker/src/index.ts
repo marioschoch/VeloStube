@@ -111,6 +111,38 @@ export function createApp(deps: Deps): Hono<AppEnv> {
     return back('ok');
   });
 
+  /**
+   * Dev-only login (no Strava needed) for local multiplayer tests. Requires DEV_LOGIN=1 *and* a localhost host,
+   * so it can never be used on a deployed Worker.
+   */
+  app.post('/api/auth/dev-login', async (c) => {
+    const host = new URL(c.req.url).hostname;
+    if (c.env.DEV_LOGIN !== '1' || !['localhost', '127.0.0.1'].includes(host) || !c.env.SESSION_SECRET) {
+      return c.json({ error: 'not_found' }, 404);
+    }
+    const body = (await c.req.json().catch(() => ({}))) as { name?: string };
+    const name = (body.name ?? 'Testfahrer').slice(0, 40);
+    const slug =
+      name
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '') || 'rider';
+    const uid = `dev:${slug}`;
+    const now = Date.now();
+    await c.env.DB.prepare(
+      `INSERT INTO users (id, strava_athlete_id, display_name, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?4)
+       ON CONFLICT(id) DO UPDATE SET display_name = ?3, updated_at = ?4`,
+    )
+      .bind(uid, -Math.floor(Math.random() * 1e9) - 1, name, now)
+      .run();
+    const session = await signValue(
+      { uid, exp: Math.floor(now / 1000) + SESSION_TTL_SEC },
+      c.env.SESSION_SECRET,
+    );
+    c.header('Set-Cookie', cookieHeader(SESSION_COOKIE, session, { maxAge: SESSION_TTL_SEC, secure: false }));
+    return c.json({ id: uid, name });
+  });
+
   app.post('/api/auth/logout', (c) => {
     c.header('Set-Cookie', cookieHeader(SESSION_COOKIE, '', { maxAge: 0, secure: isSecure(c) }));
     return c.json({ ok: true });
