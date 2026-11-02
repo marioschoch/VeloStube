@@ -4,6 +4,18 @@ import { useDevices, type HubRole } from '@/store/devices';
 import { useT } from '@/ui/i18n';
 import { SIM_MODE, hasWebBluetooth } from '@/env';
 
+const KIND_LABEL: Record<string, string> = {
+  ftms: 'FTMS',
+  fec: 'FE-C',
+  'wahoo-legacy': 'Wahoo (Legacy)',
+  hr: 'Herzfrequenz',
+  power: 'Cycling Power',
+};
+
+function kindLabel(kind: string): string {
+  return KIND_LABEL[kind] ?? kind.toUpperCase();
+}
+
 interface Props {
   role: HubRole;
   title: string;
@@ -53,7 +65,7 @@ export function DeviceCard({ role, title, disabled, children }: Props) {
       {status.name && (
         <p className="dim">
           {status.name}
-          {status.kind ? ` · ${status.kind.toUpperCase()}` : ''}
+          {status.kind ? ` · ${kindLabel(status.kind)}` : ''}
           {status.simulated ? ` · ${t('common.simulator')}` : ''}
           {typeof status.battery === 'number' ? ` · ${t('devices.battery')} ${status.battery} %` : ''}
         </p>

@@ -14,7 +14,13 @@ import { RouteMapPanel, RouteProfilePanel } from '@/ui/hud/RouteHud';
 import { FpsBadge } from '@/ui/hud/FpsBadge';
 import { GearHud } from '@/ui/hud/GearHud';
 import { RiderList } from '@/ui/hud/RiderList';
-import type { RideMode } from '@/store/settingsModel';
+import type { QualityPreset, RideMode } from '@/store/settingsModel';
+import { useWakeLock } from '@/ui/useWakeLock';
+
+function toggleFullscreen(): void {
+  if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+  else void document.documentElement.requestFullscreen?.().catch(() => {});
+}
 
 export function RideScreen() {
   const t = useT();
@@ -25,6 +31,9 @@ export function RideScreen() {
   const stage = useRide((s) => s.stage);
   const [menu, setMenu] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const updateSettings = useSettings((s) => s.update);
+  useWakeLock();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -32,6 +41,12 @@ export function RideScreen() {
         // Esc always toggles the menu, even while a slider/input has focus.
         (document.activeElement as HTMLElement | null)?.blur?.();
         setMenu((m) => !m);
+        setConfirmDiscard(false);
+        e.preventDefault();
+        return;
+      }
+      if ((e.key === 'f' || e.key === 'F') && !(e.target instanceof HTMLInputElement)) {
+        toggleFullscreen();
         e.preventDefault();
         return;
       }
@@ -150,6 +165,37 @@ export function RideScreen() {
                 </select>
               </label>
             )}
+            {view.mode !== 'erg' && (
+              <label className="field">
+                {t('settings.difficulty')}: {settings.trainerDifficultyPct} %
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={settings.trainerDifficultyPct}
+                  onChange={(e) => void updateSettings({ trainerDifficultyPct: Number(e.target.value) })}
+                  data-testid="ride-difficulty"
+                />
+              </label>
+            )}
+            <div className="row">
+              <label className="field" style={{ flex: 1 }}>
+                {t('settings.quality')}
+                <select
+                  value={settings.quality}
+                  onChange={(e) => void updateSettings({ quality: e.target.value as QualityPreset })}
+                  data-testid="ride-quality"
+                >
+                  <option value="low">{t('settings.quality.low')}</option>
+                  <option value="medium">{t('settings.quality.medium')}</option>
+                  <option value="high">{t('settings.quality.high')}</option>
+                </select>
+              </label>
+              <button onClick={toggleFullscreen} data-testid="ride-fullscreen">
+                {t('ride.fullscreen')} (F)
+              </button>
+            </div>
             <button
               className="primary big"
               disabled={saving}
@@ -158,12 +204,23 @@ export function RideScreen() {
             >
               {t('ride.finish')}
             </button>
-            <button className="danger" onClick={() => void discard()}>
-              {t('common.delete')}
-            </button>
+            {confirmDiscard ? (
+              <div className="row">
+                <button className="danger" onClick={() => void discard()} data-testid="ride-discard-confirm">
+                  {t('ride.discardConfirm')}
+                </button>
+                <button className="ghost" onClick={() => setConfirmDiscard(false)}>
+                  {t('common.cancel')}
+                </button>
+              </div>
+            ) : (
+              <button className="danger" onClick={() => setConfirmDiscard(true)} data-testid="ride-discard">
+                {t('ride.discard')}
+              </button>
+            )}
             <p className="dim small">
               Space: {t('action.pause')} · ←/→: {t('ride.gear')} · ↑/↓: ERG ±5 W · L: {t('action.lap')} · C:{' '}
-              {t('action.camera')}
+              {t('action.camera')} · F: {t('ride.fullscreen')}
               {settings.autoPause ? ` · ${t('settings.autoPause')} ✓` : ''}
             </p>
           </div>

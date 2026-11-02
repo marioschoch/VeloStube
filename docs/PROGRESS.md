@@ -14,7 +14,7 @@ Status legend: ✅ done & tested · 🟡 done, **unverified on real hardware** �
 | P5    | Virtual shifting A + B, estimator, Click (flag), button mapping, keyboard                               | ✅ 🟡  |
 | P6    | Backend: Strava auth, D1/R2 sync, Strava upload + webhook, elevation proxy                              | ✅ 🟡  |
 | P7    | Multiplayer: DO rooms, lobby, interpolation, avatars, drafting, rider list                              | ✅     |
-| P8    | Tacx FE-C, polish, quality presets, deploy scripts, README                                              | ⬜     |
+| P8    | Tacx FE-C, polish, quality presets, deploy scripts, README                                              | ✅ 🟡  |
 
 ## Phase log
 
@@ -177,28 +177,94 @@ Status legend: ✅ done & tested · 🟡 done, **unverified on real hardware** �
   (interpolation, clock sync, lanes), **two-context Playwright E2E against `wrangler dev`**
   (`SWIZT_E2E_WORKER=1 pnpm e2e e2e/multiplayer.spec.ts`): both riders visible, draft > 0 for the rider behind.
 
+### P8 — Tacx FE-C, polish, deploy, README ✅ (🟡 real Tacx and a real Cloudflare deploy unverified)
+
+- **FE-C**: simulated Tacx (`SimTrainerDevice` with `protocol: 'fec'`, `?sim=1&simTrainer=fec` or the _Sim-Trainer_
+  switch on Geräte) speaking real ANT frames on `fec2`/`fec3`: pages 49/50/51/55 in, 16/25 broadcast, optional page 71
+  replies; model mass = rider + bike from page 55 (like Tacx). The hub now sends rider/bike weight and wheel size from
+  Einstellungen to FE-C (page 55) and Wahoo legacy trainers on connect and on change (was never called before).
+  `FecTrainer` drops frames with a bad checksum (a corrupted power byte was reported as data before).
+  Exact test frames for a real Tacx in HARDWARE_TESTS §11, pinned by unit tests.
+- **Deploy**: `pnpm cf:setup` (`scripts/cloudflare-setup.mjs`, idempotent, `--dry-run`) creates D1/R2/Pages, writes
+  `database_id` + `APP_ORIGIN` into `worker/wrangler.jsonc`, applies migrations, deploys the Worker, sets missing
+  secrets (generated; `TOKEN_ENC_KEY` never rotated), builds + deploys Pages, registers the Strava deauth webhook.
+  Pages Function `app/functions/api/[[path]].ts` proxies `/api/*` to the Worker via a service binding (D27).
+  `pnpm run deploy` for updates. Root script `pnpm wrangler …`.
+  **Verified locally** with `wrangler pages dev` + `wrangler dev`: `/api/health`, SPA fallback (`/fahren` → index),
+  dev-login cookie through the proxy, and a group-ride WebSocket (`welcome` received) — all through the Pages Function.
+  `--dry-run` ran against Mario's real account (read-only: logged in, no Swizt resources exist yet).
+- **Polish**: React error boundary per page (+ ride screen) with reload; Screen Wake Lock during rides; `F`
+  fullscreen; Esc menu gets trainer difficulty, graphics quality and fullscreen; "Fahrt verwerfen" needs a second
+  click (was one click to lose a ride); notice when the FPS meter lowers the preset; quality shown in German;
+  "Erste Schritte" checklist on Start until the first ride; trainer kind labels (FE-C, Wahoo (Legacy));
+  route-level code splitting (start bundle 515 → ~170 kB gzip; three.js/Leaflet/FIT SDK load with their pages) with
+  a one-time reload when a redeploy removed old chunks.
+- **README**: requirements, local dev, simulator keys, tests, deploy from scratch (Strava app, one command, what it
+  does, friends/capacity, updating, troubleshooting), layout.
+- Tests: +13 unit (FE-C pages 16/25/50/71 edge cases, checksum handling, HARDWARE_TESTS frames, FecTrainer ↔ simulated
+  Tacx: ERG, SIM with cw only on change, no-page-71 trainers, hub reconnect + settings → page 55), +3 E2E (Tacx FE-C on
+  Geräte; first-steps card; ride menu difficulty/quality/two-step discard). Totals: 164 app + 16 worker unit/integration
+  tests, 15 E2E + the multiplayer E2E (`SWIZT_E2E_WORKER=1`), all green.
+
 ## Decisions
 
-| #   | Decision                                               | Why                                                                          |
-| --- | ------------------------------------------------------ | ---------------------------------------------------------------------------- |
-| D1  | TypeScript **6.0** (not 7.0)                           | typescript-eslint supports `<6.1`; TS 7 (native) has no JS API yet.          |
-| D2  | Vitest **4.1** everywhere                              | `@cloudflare/vitest-plugin` (renamed from vitest-pool-workers) needs ^4.1.   |
-| D3  | Worker `compatibility_date` 2026-10-01                 | Must be ≤ the bundled workerd's max date; bump with wrangler.                |
-| D4  | Extra workspace package `shared/`                      | Multiplayer message types used by both app and Durable Object; avoids drift. |
-| D5  | Extra app folders `store/` (Zustand) and `db/` (Dexie) | Not in SPEC §3 layout but needed; everything else follows §3.                |
-| D6  | English is a partial dictionary falling back to German | SPEC asks for "a simple i18n file so English can be added".                  |
-| D7  | Routes use German paths (`/geraete`, `/fahren`, …)     | Matches the German UI; `/debug/ble` and `/join/<code>` as in the SPEC.       |
-| D8  | Simulator = fake GATT devices speaking real bytes      | Exercises the real FTMS/CPS/HR code paths; the debug page works on them.     |
-| D9  | FE-C implemented in P1 (not P8)                        | Needed by the detection order; formats were already verified.                |
-| D10 | FE-C reserved bytes sent as `0xFF`                     | ANT+ FE-C profile; Auuki uses `0x00`. 🔬 confirm on a Tacx.                  |
-| D11 | FTMS sends Request Control, then Start/Resume once     | Harmless on KICKR; some Tacx need Start before targets.                      |
+| #   | Decision                                                                                                            | Why                                                                                                                                                                     |
+| --- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1  | TypeScript **6.0** (not 7.0)                                                                                        | typescript-eslint supports `<6.1`; TS 7 (native) has no JS API yet.                                                                                                     |
+| D2  | Vitest **4.1** everywhere                                                                                           | `@cloudflare/vitest-plugin` (renamed from vitest-pool-workers) needs ^4.1.                                                                                              |
+| D3  | Worker `compatibility_date` 2026-10-01                                                                              | Must be ≤ the bundled workerd's max date; bump with wrangler.                                                                                                           |
+| D4  | Extra workspace package `shared/`                                                                                   | Multiplayer message types used by both app and Durable Object; avoids drift.                                                                                            |
+| D5  | Extra app folders `store/` (Zustand) and `db/` (Dexie)                                                              | Not in SPEC §3 layout but needed; everything else follows §3.                                                                                                           |
+| D6  | English is a partial dictionary falling back to German                                                              | SPEC asks for "a simple i18n file so English can be added".                                                                                                             |
+| D7  | Routes use German paths (`/geraete`, `/fahren`, …)                                                                  | Matches the German UI; `/debug/ble` and `/join/<code>` as in the SPEC.                                                                                                  |
+| D8  | Simulator = fake GATT devices speaking real bytes                                                                   | Exercises the real FTMS/CPS/HR code paths; the debug page works on them.                                                                                                |
+| D9  | FE-C implemented in P1 (not P8)                                                                                     | Needed by the detection order; formats were already verified.                                                                                                           |
+| D10 | FE-C reserved bytes sent as `0xFF`                                                                                  | ANT+ FE-C profile; Auuki uses `0x00`. 🔬 confirm on a Tacx.                                                                                                             |
+| D11 | FTMS sends Request Control, then Start/Resume once                                                                  | Harmless on KICKR; some Tacx need Start before targets.                                                                                                                 |
+| D12 | VS debug values stored as FIT developer fields                                                                      | "Log … to the ride file" (SPEC §6.3); readable in GoldenCheetah etc.                                                                                                    |
+| D13 | Pauses = sample gaps > 2.5 s → FIT timer stop/start events                                                          | Recorder only samples moving time.                                                                                                                                      |
+| D14 | Shift buttons in ERG adjust ±5 W (also ↑/↓)                                                                         | SPEC §5.1 / §6.4.                                                                                                                                                       |
+| D15 | 20-min FTP test: trainer feel flat, world keeps route grade                                                         | "flat grade, rider shifts"; the avatar still follows the route.                                                                                                         |
+| D16 | .zwo `Power` ≥ 5 imported as absolute watts                                                                         | Zwift files with `ftpOverride` use watts; fractions are < 5.                                                                                                            |
+| D17 | Ramp test template has 45 steps (to 980 W)                                                                          | Open-ended in practice; ends on cadence or manual stop.                                                                                                                 |
+| D18 | Free segments count as 60 % FTP in TSS estimates                                                                    | Needs some assumption; only affects the estimate.                                                                                                                       |
+| D19 | Uniform resampling (length / round(length/10 m))                                                                    | Exact filter windows; loops become periodic without a seam.                                                                                                             |
+| D20 | swisstopo called directly (CORS `*`), Worker proxy only as fallback                                                 | Verified CORS; saves Worker requests.                                                                                                                                   |
+| D21 | Lakes not rendered                                                                                                  | SPEC marks them optional; terrain strip slopes would hide them.                                                                                                         |
+| D22 | World draw distance via fog/far plane; ±2 km always loaded                                                          | SPEC §9.1; presets differ in fog/density/resolution/shadows.                                                                                                            |
+| D23 | VS strategy A sends **cw = 0** (crr 0.004)                                                                          | With 50×14 the flywheel is fast; a trainer aero term dominated small forces, forced negative grades, and made the estimator ill-conditioned (found in closed-loop sim). |
+| D24 | Click: plain "RideOn" handshake by default, encrypted as an option                                                  | BikeControl (most current) uses plain; zwiftplay/virtual-cog document the encrypted path.                                                                               |
+| D25 | AES-CCM built on `@noble/ciphers` AES block + own CCM                                                               | No audited CCM in noble; WebCrypto lacks CCM. Verified vs NIST + OpenSSL.                                                                                               |
+| D26 | Debounce settles on the latest raw state                                                                            | A press+release inside 30 ms would otherwise leave a button "held" (found while writing E2E).                                                                           |
+| D27 | Frontend and API on one origin (Vite proxy in dev, Pages Function proxy in prod)                                    | SameSite cookies + no CORS; works on *.pages.dev without a custom domain.                                                                                               |
+| D28 | Ride samples are not synced as rows; the FIT in R2 is the source                                                    | Keeps D1 small; summary pages decode the FIT on other devices.                                                                                                          |
+| D29 | Manual Strava upload button available in every policy                                                               | "off" only disables prompts/auto-upload.                                                                                                                                |
+| D30 | Dev-login guarded by `DEV_LOGIN=1` + localhost host                                                                 | Two-context E2E and local group tests without Strava; cannot run in production.                                                                                         |
+| D31 | Remote-rider smoothing in closed form with velocity feed-forward                                                    | Exact for any frame time, no lag at constant speed (drafting needs metre accuracy).                                                                                     |
+| D32 | Simulated Tacx = same hidden physics as the sim KICKR, FE-C framing; model mass from page 55                        | Exercises the real FecTrainer code path; Tacx uses user weight in its track-resistance model.                                                                           |
+| D33 | Deploy = one idempotent Node script (`pnpm cf:setup`)                                                               | Mario deploys from scratch with one command; re-runs are safe; no extra tooling.                                                                                        |
+| D34 | `APP_ORIGIN` in `wrangler.jsonc` = production origin; dev scripts pass `--var APP_ORIGIN:http://localhost:5173`     | One config file, no wrangler environments (DO/D1 bindings are not inherited by envs).                                                                                   |
+| D35 | Scripts are called with `pnpm run deploy` / `pnpm run ci`                                                           | `pnpm deploy` and `pnpm ci` are pnpm built-ins and silently do something else.                                                                                          |
+| D36 | Worker secrets generated by the script; `TOKEN_ENC_KEY` never rotated, verify token rotated on webhook (re)creation | Rotating the encryption key would make stored Strava tokens unreadable.                                                                                                 |
+| D37 | Pages lazy-loaded per route + one-time reload on missing chunks                                                     | Start bundle 515 → ~170 kB gzip; Pages serves only the current deployment's assets.                                                                                     |
+| D38 | FE-C frames with a bad checksum are dropped                                                                         | BLE corrupts rarely, but a wrong power byte would go straight into the ride file.                                                                                       |
 
 ## Open issues
 
-- None yet.
+- **Not deployed yet.** The setup script was only run with `--dry-run` (read-only) against Mario's account; creating
+  resources and publishing is left to Mario (`pnpm cf:setup`, README §4). The Pages→Worker proxy is verified locally.
+- Strava webhook registration in `cf:setup` is untested (needs real credentials) → HARDWARE_TESTS §12 step 6.
+- FE-C: page 71 status-code meanings come from one source (🟡); reserved bytes `0xFF` vs `0x00` (D10) 🔬 →
+  HARDWARE_TESTS §11.
+- Everything touching real BLE devices is unverified (KICKR, Tacx, Click, HR) → HARDWARE_TESTS §1–8, §11.
+- English UI is partial (D6); missing keys fall back to German.
+- The ride-screen chunk is 612 kB (157 kB gzip) because of three.js; acceptable since it loads once per session.
 
 ## Needs Mario
 
-- Strava API app (client id/secret) → `worker/.dev.vars` (see `.dev.vars.example`) and Worker secrets.
-- `wrangler login`, then create D1 + R2 (commands in README, P8).
-- Bike data: chainring teeth, rider weight, FTP (defaults: 50T, 75 kg, 250 W).
+- **Deploy**: `wrangler` is already logged in on the dev Mac. Create the Strava API app (README §4.2), then
+  `STRAVA_CLIENT_ID=… STRAVA_CLIENT_SECRET=… pnpm cf:setup`, set the callback domain it prints, request athlete
+  capacity 10, commit the updated `worker/wrangler.jsonc`.
+- Local Strava testing: client id/secret → `worker/.dev.vars` (see `.dev.vars.example`).
+- Bike data: chainring teeth, rider weight, FTP (defaults: 50T, 75 kg, 250 W) — enter in Einstellungen.
+- Hardware time for `docs/HARDWARE_TESTS.md` (KICKR CORE firmware updated, Click charged).

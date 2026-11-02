@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { simRider, type SimRiderState } from '@/devices/sim/simRider';
 import { SIM_MODE } from '@/env';
-import { getSimClick, getSimTrainer } from '@/devices/sim/simDevices';
+import { getSimClick, getSimTrainer, setSimTrainerProtocol } from '@/devices/sim/simDevices';
+import type { SimTrainerProtocol } from '@/devices/sim/SimTrainerDevice';
+import { useDevices } from '@/store/devices';
 
 /**
  * Simulator controls (only with ?sim=1). Keys: W/S power ±10 W, E/D cadence ±5 rpm,
@@ -10,6 +12,9 @@ import { getSimClick, getSimTrainer } from '@/devices/sim/simDevices';
 export function SimPanel({ compact = false }: { compact?: boolean }) {
   const [s, setS] = useState<SimRiderState>(simRider.state);
   const [hiddenMass, setHiddenMass] = useState(getSimTrainer().cfg.massKg);
+  const [protocol, setProtocol] = useState<SimTrainerProtocol>(getSimTrainer().cfg.protocol);
+  const trainerState = useDevices((d) => d.trainer.state);
+  const trainerBusy = trainerState !== 'none' && trainerState !== 'error';
 
   useEffect(() => simRider.subscribe(setS), []);
   useEffect(() => {
@@ -122,6 +127,24 @@ export function SimPanel({ compact = false }: { compact?: boolean }) {
             + (])
           </button>
         </span>
+        {!compact && (
+          <label className="field" title={trainerBusy ? 'Zuerst den Trainer entkoppeln' : undefined}>
+            Sim-Trainer
+            <select
+              value={protocol}
+              disabled={trainerBusy}
+              onChange={(e) => {
+                const p = e.target.value as SimTrainerProtocol;
+                setSimTrainerProtocol(p);
+                setProtocol(p);
+              }}
+              data-testid="sim-trainer-protocol"
+            >
+              <option value="ftms">KICKR CORE (FTMS)</option>
+              <option value="fec">Tacx (FE-C über BLE)</option>
+            </select>
+          </label>
+        )}
         {!compact && (
           <label className="field">
             Verborgene Trainer-Masse m_tr {hiddenMass} kg

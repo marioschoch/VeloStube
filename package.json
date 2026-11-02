@@ -18,7 +18,9 @@
     "format:check": "prettier --check .",
     "e2e": "pnpm --filter @swizt/app e2e",
     "ci": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
-    "deploy": "pnpm --filter @swizt/worker deploy && pnpm --filter @swizt/app deploy"
+    "deploy": "pnpm --filter @swizt/worker run deploy && pnpm --filter @swizt/app run deploy",
+    "cf:setup": "node scripts/cloudflare-setup.mjs",
+    "wrangler": "pnpm --filter @swizt/worker exec wrangler"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",

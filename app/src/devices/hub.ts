@@ -8,6 +8,8 @@ import { findPermittedDevice, forget, getRemembered, remember } from '@/ble/regi
 import { requestRealDevice } from '@/ble/transport';
 import { SIM_MODE } from '@/env';
 import { useDevices, type HubRole, type LiveData } from '@/store/devices';
+import { getSettings, useSettings } from '@/store/settings';
+import type { Settings } from '@/store/settingsModel';
 import { TrainerController } from '@/trainer/controller';
 import { Emitter, type AnyTrainer, type TrainerData } from '@/trainer/types';
 import { CpsSensor } from './cps/CpsSensor';
@@ -17,6 +19,12 @@ import { findSimDevice, getSimDevice } from './sim/simDevices';
 import type { ButtonEvent, ConnectableController } from './click/types';
 
 type Sensor = HrSensor | CpsSensor;
+
+type UserConfig = { riderKg: number; bikeKg: number; wheelCircumferenceM: number };
+
+function userConfigOf(s: Settings): UserConfig {
+  return { riderKg: s.riderWeightKg, bikeKg: s.bikeWeightKg, wheelCircumferenceM: s.wheelCircumferenceM };
+}
 type ClickFactory = (device: BleDevice) => ConnectableController;
 
 const STALE_MS = 3000;
@@ -84,6 +92,22 @@ export class DeviceHub {
         this.trainer = t;
         cleanups.push(t.onData((d) => (this.trainerData = d)));
         if (t.onLog) cleanups.push(t.onLog((l) => this.trainerLog.emit(l)));
+        if (t.setUserConfig) {
+          // FE-C page 55 / Wahoo sim init take rider + bike weight; sent on every (re)connect by the trainer.
+          await t.setUserConfig(userConfigOf(getSettings()));
+          cleanups.push(
+            useSettings.subscribe((st, prev) => {
+              const a = userConfigOf(st.settings);
+              const b = userConfigOf(prev.settings);
+              if (
+                a.riderKg !== b.riderKg ||
+                a.bikeKg !== b.bikeKg ||
+                a.wheelCircumferenceM !== b.wheelCircumferenceM
+              )
+                void t.setUserConfig?.(a);
+            }),
+          );
+        }
         cleanups.push(this.wireConnection(role, t));
         await t.connect();
         this.controller.attach(t);

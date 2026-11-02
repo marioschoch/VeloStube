@@ -4,14 +4,14 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "CI=1 wrangler d1 migrations apply swizt --local && wrangler dev --port 8787 --ip 127.0.0.1",
+    "dev": "CI=1 wrangler d1 migrations apply swizt --local && wrangler dev --port 8787 --ip 127.0.0.1 --var APP_ORIGIN:http://localhost:5173",
     "build": "wrangler deploy --dry-run --outdir dist",
     "deploy": "wrangler deploy",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "db:migrate:local": "CI=1 wrangler d1 migrations apply swizt --local",
     "db:migrate:remote": "wrangler d1 migrations apply swizt --remote",
-    "dev:e2e": "CI=1 wrangler d1 migrations apply swizt --local --persist-to .wrangler/e2e && wrangler dev --port 8787 --ip 127.0.0.1 --persist-to .wrangler/e2e --var DEV_LOGIN:1 --var SESSION_SECRET:e2e-session-secret-0123456789abcdef --var TOKEN_ENC_KEY:ZTJlLXRva2VuLWVuY3J5cHRpb24ta2V5LTMyYnl0ZXM="
+    "dev:e2e": "CI=1 wrangler d1 migrations apply swizt --local --persist-to .wrangler/e2e && wrangler dev --port 8787 --ip 127.0.0.1 --persist-to .wrangler/e2e --var APP_ORIGIN:http://localhost:5173 --var DEV_LOGIN:1 --var SESSION_SECRET:e2e-session-secret-0123456789abcdef --var TOKEN_ENC_KEY:ZTJlLXRva2VuLWVuY3J5cHRpb24ta2V5LTMyYnl0ZXM="
   },
   "dependencies": {
     "@swizt/shared": "workspace:*",

@@ -11,7 +11,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",
-    "deploy": "vite build && wrangler pages deploy dist --project-name swizt"
+    "deploy": "pnpm run build && wrangler pages deploy --branch main"
   },
   "dependencies": {
     "@garmin/fitsdk": "^21.218.0",

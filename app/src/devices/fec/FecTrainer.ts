@@ -95,6 +95,10 @@ export class FecTrainer extends BleTrainerBase implements AnyTrainer {
   private onMessage(dv: DataView): void {
     const msg = unframe(asBytes(dv));
     if (!msg) return;
+    if (!msg.checksumOk || msg.page.length !== 8) {
+      this.log('rx', dv, 'dropped: bad checksum or length');
+      return;
+    }
     const data = parsePage(msg.page);
     if (data.page === 25) {
       const d = data as ReturnType<typeof parsePage> & { powerW?: number; cadenceRpm?: number };

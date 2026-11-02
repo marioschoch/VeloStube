@@ -51,6 +51,18 @@ export const de = {
   'home.recoverSave': 'Speichern',
   'home.recoverDiscard': 'Verwerfen',
 
+  'first.title': 'Erste Schritte',
+  'first.settings': 'Einstellungen: FTP, Gewicht, Kettenblatt und Ritzel eintragen',
+  'first.trainer': 'Trainer koppeln (Geräte)',
+  'first.ride': 'Erste Fahrt starten – Demo-Rundkurs oder eigene GPX-Route',
+  'first.hint': 'Ohne Trainer zum Ausprobieren: Adresse mit ?sim=1 öffnen (Simulator).',
+  'first.dismiss': 'Ausblenden',
+
+  'error.title': 'Da ist etwas schiefgelaufen.',
+  'error.hint':
+    'Diese Ansicht ist abgestürzt. Eine laufende Fahrt wird alle 10 s gesichert und kann nach dem Neuladen fortgesetzt werden.',
+  'error.reload': 'Neu laden',
+
   'devices.title': 'Geräte',
   'devices.trainer': 'Smart-Trainer',
   'devices.hr': 'Herzfrequenz',
@@ -120,6 +132,10 @@ export const de = {
   'ride.lowCadence': 'Kadenz tief – ERG reduziert',
   'ride.camera': 'Kamera',
   'ride.difficulty': 'Schwierigkeit',
+  'ride.fullscreen': 'Vollbild',
+  'ride.discard': 'Fahrt verwerfen',
+  'ride.discardConfirm': 'Wirklich verwerfen? Die Fahrt wird nicht gespeichert.',
+  'ride.qualityDowngraded': 'Grafik automatisch auf «{q}» reduziert (zu wenig fps)',
 
   'mode.erg': 'ERG',
   'mode.sim': 'SIM',

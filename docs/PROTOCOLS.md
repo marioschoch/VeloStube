@@ -104,18 +104,30 @@ Frame (13 bytes): `A4 09 4F 05 <8-byte page> <checksum>` — sync `0xA4`, length
 msg id `0x4F` acknowledged (we send) / `0x4E` broadcast (trainer sends), channel `0x05`,
 checksum = XOR of all preceding 12 bytes. Incoming frames are parsed generically (any length / id).
 
-| Page                       | Dir | Layout (payload bytes 0–7)                                                                                                                                                                                          |
-| -------------------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 16 `0x10` General FE       | in  | 1 equipment type, 2 elapsed time (0.25 s, rollover 64 s), 3 distance (m, rollover 256), 4–5 speed uint16 **0.001 m/s**, 6 HR (0xFF invalid), 7 capabilities (lo nibble) / FE state (hi nibble)                      |
-| 25 `0x19` Trainer data     | in  | 1 event count, 2 cadence rpm (0xFF invalid), 3–4 accumulated power (W, rollover 65536), 5 inst power LSB, 6 lo nibble = inst power bits 8–11 (0xFFF invalid) / hi nibble trainer status, 7 flags / FE state         |
-| 49 `0x31` Target power     | out | 1–5 reserved `0xFF`, 6–7 uint16 **0.25 W**                                                                                                                                                                          |
-| 50 `0x32` Wind resistance  | out | 1–4 `0xFF`, 5 wind resistance coeff 0.01 kg/m, 6 wind speed km/h **+127 offset**, 7 drafting factor 0.01                                                                                                            |
-| 51 `0x33` Track resistance | out | 1–4 `0xFF`, 5–6 uint16 grade **0.01 % with −200 % offset** (0 % = 20000 = `0x4E20`), 7 crr **5×10⁻⁵**                                                                                                               |
-| 55 `0x37` User config      | out | 1–2 user weight 0.01 kg, 3 `0xFF`, 4 lo nibble wheel diameter offset (0xF invalid) / hi nibble bike weight LSN, 5 bike weight MSB (12 bit total, 0.05 kg), 6 wheel diameter 0.01 m, 7 gear ratio 0.03 (0 = invalid) |
-| 71 `0x47` Command status   | in  | ack of last control page (used to release the write queue)                                                                                                                                                          |
+| Page                       | Dir | Layout (payload bytes 0–7)                                                                                                                                                                                              |
+| -------------------------- | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 16 `0x10` General FE       | in  | 1 equipment type, 2 elapsed time (0.25 s, rollover 64 s), 3 distance (m, rollover 256), 4–5 speed uint16 **0.001 m/s**, 6 HR (0xFF invalid), 7 capabilities (lo nibble) / FE state (hi nibble)                          |
+| 25 `0x19` Trainer data     | in  | 1 event count, 2 cadence rpm (0xFF invalid), 3–4 accumulated power (W, rollover 65536), 5 inst power LSB, 6 lo nibble = inst power bits 8–11 (0xFFF invalid) / hi nibble trainer status, 7 flags / FE state             |
+| 49 `0x31` Target power     | out | 1–5 reserved `0xFF`, 6–7 uint16 **0.25 W**                                                                                                                                                                              |
+| 50 `0x32` Wind resistance  | out | 1–4 `0xFF`, 5 wind resistance coeff 0.01 kg/m, 6 wind speed km/h **+127 offset**, 7 drafting factor 0.01                                                                                                                |
+| 51 `0x33` Track resistance | out | 1–4 `0xFF`, 5–6 uint16 grade **0.01 % with −200 % offset** (0 % = 20000 = `0x4E20`), 7 crr **5×10⁻⁵**                                                                                                                   |
+| 55 `0x37` User config      | out | 1–2 user weight 0.01 kg, 3 `0xFF`, 4 lo nibble wheel diameter offset (0xF invalid) / hi nibble bike weight LSN, 5 bike weight MSB (12 bit total, 0.05 kg), 6 wheel diameter 0.01 m, 7 gear ratio 0.03 (0 = invalid)     |
+| 71 `0x47` Command status   | in  | 1 last received command page, 2 sequence no., 3 status, 4–7 data (layout ✅ Auuki `DataPage71`). Status 0 pass, 1 fail, 2 not supported, 3 rejected, 4 pending, 0xFF uninitialized 🟡 (ANT+ common pages; not in Auuki) |
 
 Auuki leaves reserved bytes `0x00`; the ANT FE-C profile specifies `0xFF` for reserved — we send `0xFF`. 🔬 confirm
 with a Tacx that `0xFF` is accepted (it is in the ANT+ profile).
+
+How Swizt uses it (P8):
+
+- Page 55 (user config) goes out first on every (re)connect, with rider/bike weight from Einstellungen; a change of
+  the weights while connected is sent immediately. Page 50 (wind/cw) is sent only when cw changes; page 51 at most
+  4 Hz, page 49 at most 2 Hz (SPEC §4.1).
+- Page 71 releases the write queue early (status 0 or 0xFF counts as accepted). Trainers that never send page 71 are
+  handled by a 400 ms response timeout — both paths are covered by tests against the simulator.
+- Frames with a wrong checksum are ignored by the parser's caller (the simulator drops them like a trainer would).
+- Exact test frames for the real trainer (ERG 150 W, 5 % / 0 % grade, user config): HARDWARE_TESTS §11 — computed
+  independently from the tables above and identical to our encoder's output.
+- The simulated Tacx (`?sim=1&simTrainer=fec`) uses rider + bike weight from page 55 as its model mass, like Tacx.
 
 ---
 

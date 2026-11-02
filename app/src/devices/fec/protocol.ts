@@ -184,6 +184,14 @@ export function decodeTrackResistance(page: Uint8Array): { gradePct: number; crr
   return { gradePct: (page[5]! | (page[6]! << 8)) * 0.01 - 200, crr: page[7]! * 0.00005 };
 }
 
+export function decodeWindResistance(page: Uint8Array): {
+  cwKgPerM: number;
+  windKmh: number;
+  draftingFactor: number;
+} {
+  return { cwKgPerM: page[5]! * 0.01, windKmh: page[6]! - 127, draftingFactor: page[7]! * 0.01 };
+}
+
 export function decodeUserConfig(page: Uint8Array): {
   riderKg: number;
   bikeKg: number;
@@ -231,3 +239,22 @@ export function encodeGeneralPage(p: {
   page[7] = 0x30;
   return page;
 }
+
+/** Page 71 — command status (trainer → app): last command page, sequence, status (0 = pass), 4 data bytes. */
+export function encodeCommandStatus(lastCommandPage: number, sequence: number, status = 0): Uint8Array {
+  const page = new Uint8Array(8).fill(0xff);
+  page[0] = FEC_PAGE.COMMAND_STATUS;
+  page[1] = lastCommandPage & 0xff;
+  page[2] = sequence & 0xff;
+  page[3] = status & 0xff;
+  return page;
+}
+
+export const FEC_COMMAND_STATUS = {
+  PASS: 0,
+  FAIL: 1,
+  NOT_SUPPORTED: 2,
+  REJECTED: 3,
+  PENDING: 4,
+  UNINITIALIZED: 0xff,
+} as const;

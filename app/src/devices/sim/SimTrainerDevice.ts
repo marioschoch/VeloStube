@@ -1,6 +1,7 @@
 /**
- * Simulated smart trainer (SPEC §15) exposed as a fake BLE device speaking real FTMS bytes
- * (+ a Cycling Power service with crank data for the cadence fallback).
+ * Simulated smart trainer (SPEC §15) exposed as a fake BLE device speaking real bytes: FTMS (KICKR-like,
+ * default) or Tacx FE-C over BLE (`protocol: 'fec'`), plus a Cycling Power service with crank data for the
+ * cadence fallback.
  *
  * Hidden physics: in SIM mode the trainer applies F = m_tr·g·(sin θ + crr·cos θ) + cw·(v+w)·|v+w|
  * at flywheel speed v = cadence/60 · r_p · C, with a configurable hidden mass `m_tr`.
@@ -18,11 +19,31 @@ import {
   FTMS_OP,
   FTMS_RESULT,
 } from '../ftms/protocol';
+import {
+  ANT_BROADCAST,
+  decodeTargetPower,
+  decodeTrackResistance,
+  decodeUserConfig,
+  decodeWindResistance,
+  encodeCommandStatus,
+  encodeGeneralPage,
+  encodeTrainerPage,
+  FEC_COMMAND_STATUS,
+  FEC_PAGE,
+  frame,
+  unframe,
+} from '../fec/protocol';
 import type { SimParams } from '@/trainer/types';
 import { FakeDevice, type FakeCharacteristic } from './fakeGatt';
 import { simRider, type SimRiderState } from './simRider';
 
+export type SimTrainerProtocol = 'ftms' | 'fec';
+
 export interface SimTrainerConfig {
+  /** Control protocol (fixed at construction): FTMS (KICKR CORE) or FE-C over BLE (older Tacx). */
+  protocol: SimTrainerProtocol;
+  /** FE-C: answer each control page with page 71 (command status). Some trainers stay silent. */
+  fecCommandStatus: boolean;
   /** Hidden trainer-internal mass for the sim model (kg). Our estimator does not know this. */
   massKg: number;
   tauSec: number;
@@ -42,6 +63,8 @@ export interface SimTrainerConfig {
 }
 
 export const DEFAULT_SIM_TRAINER: SimTrainerConfig = {
+  protocol: 'ftms',
+  fecCommandStatus: true,
   massKg: 78,
   tauSec: 1,
   chainring: 50,
@@ -55,6 +78,10 @@ export const DEFAULT_SIM_TRAINER: SimTrainerConfig = {
 };
 
 export type SimTrainerMode = 'none' | 'erg' | 'sim';
+
+export type SimCommand =
+  | ReturnType<typeof decodeControlCommand>
+  | { op: 'userConfig'; riderKg: number; bikeKg: number; wheelDiameterM: number };
 
 export class SimTrainerDevice extends FakeDevice {
   cfg: SimTrainerConfig;
@@ -74,13 +101,20 @@ export class SimTrainerDevice extends FakeDevice {
   private ibd!: FakeCharacteristic;
   private cp!: FakeCharacteristic;
   private status!: FakeCharacteristic;
+  private fecRx!: FakeCharacteristic;
+  private fecEvents = 0;
+  private fecAccPower = 0;
+  private fecSeq = 0;
+  private notifyCount = 0;
+  /** FE-C page 55 as last received. Tacx uses rider + bike weight in its track-resistance model. */
+  userConfig: { riderKg: number; bikeKg: number; wheelDiameterM: number } | null = null;
   private cpsMeas!: FakeCharacteristic;
   private tickTimer: ReturnType<typeof setInterval> | null = null;
   private notifyTimer: ReturnType<typeof setInterval> | null = null;
   /** Rider override for tests (otherwise the global simRider). */
   riderOverride: SimRiderState | null = null;
   /** Commands received (decoded) — for tests and the sim panel. */
-  readonly commands: { t: number; cmd: ReturnType<typeof decodeControlCommand> }[] = [];
+  readonly commands: { t: number; cmd: SimCommand }[] = [];
 
   constructor(id = 'sim-trainer', name = 'SIM KICKR CORE', cfg: Partial<SimTrainerConfig> = {}) {
     super(id, name);
@@ -97,7 +131,30 @@ export class SimTrainerDevice extends FakeDevice {
     return this.cfg.chainring / this.cfg.cog;
   }
 
+  /** Mass the trainer's own sim model uses: hidden `m_tr`, or rider + bike from FE-C page 55. */
+  get modelMassKg(): number {
+    const u = this.userConfig;
+    return this.cfg.protocol === 'fec' && u ? u.riderKg + u.bikeKg : this.cfg.massKg;
+  }
+
   private build(): void {
+    if (this.cfg.protocol === 'fec') this.buildFec();
+    else this.buildFtms();
+
+    const cps = this.addService(UUID.CPS);
+    this.cpsMeas = cps.addChar(UUID.CPS_MEASUREMENT, { props: { notify: true } });
+    cps.addChar(UUID.CPS_FEATURE, { props: { read: true }, onRead: () => Uint8Array.of(0x08, 0, 0, 0) });
+
+    const dis = this.addService(UUID.DIS);
+    const enc = new TextEncoder();
+    dis.addChar(UUID.MANUFACTURER_NAME, {
+      props: { read: true },
+      onRead: () => enc.encode('Swizt Simulator'),
+    });
+    dis.addChar(UUID.FIRMWARE_REVISION, { props: { read: true }, onRead: () => enc.encode('sim-1.0') });
+  }
+
+  private buildFtms(): void {
     const ftms = this.addService(UUID.FTMS);
     const feature = encodeFeature({
       machine: (1 << 1) | (1 << 14) | (1 << 10), // cadence, power, heart rate supported
@@ -114,18 +171,64 @@ export class SimTrainerDevice extends FakeDevice {
       onWrite: (bytes) => this.onControl(bytes),
     });
     this.status = ftms.addChar(UUID.FTMS_STATUS, { props: { notify: true } });
+  }
 
-    const cps = this.addService(UUID.CPS);
-    this.cpsMeas = cps.addChar(UUID.CPS_MEASUREMENT, { props: { notify: true } });
-    cps.addChar(UUID.CPS_FEATURE, { props: { read: true }, onRead: () => Uint8Array.of(0x08, 0, 0, 0) });
-
-    const dis = this.addService(UUID.DIS);
-    const enc = new TextEncoder();
-    dis.addChar(UUID.MANUFACTURER_NAME, {
-      props: { read: true },
-      onRead: () => enc.encode('Swizt Simulator'),
+  /** Tacx FE-C over BLE: the trainer notifies ANT frames on `…fec2` and receives them on `…fec3`. */
+  private buildFec(): void {
+    const fec = this.addService(UUID.FEC);
+    this.fecRx = fec.addChar(UUID.FEC_NOTIFY, { props: { notify: true } });
+    fec.addChar(UUID.FEC_WRITE, {
+      props: { write: true, writeWithoutResponse: true },
+      onWrite: (bytes) => this.onFecWrite(bytes),
     });
-    dis.addChar(UUID.FIRMWARE_REVISION, { props: { read: true }, onRead: () => enc.encode('sim-1.0') });
+  }
+
+  private record(cmd: SimCommand): void {
+    this.commands.push({ t: Date.now(), cmd });
+    if (this.commands.length > 1000) this.commands.splice(0, 500);
+  }
+
+  private onFecWrite(bytes: Uint8Array): void {
+    const msg = unframe(bytes);
+    if (!msg || !msg.checksumOk || msg.page.length !== 8) return; // a real trainer drops corrupt frames
+    const page = msg.page;
+    const n = page[0]!;
+    let status: number = FEC_COMMAND_STATUS.PASS;
+    switch (n) {
+      case FEC_PAGE.TARGET_POWER: {
+        const watts = decodeTargetPower(page);
+        this.mode = 'erg';
+        this.ergTarget = watts;
+        this.record({ op: 'setTargetPower', watts });
+        break;
+      }
+      case FEC_PAGE.TRACK_RESISTANCE: {
+        const tr = decodeTrackResistance(page);
+        this.mode = 'sim';
+        this.sim = { ...this.sim, gradePct: tr.gradePct, crr: tr.crr };
+        this.record({ op: 'setSim', params: this.sim });
+        break;
+      }
+      case FEC_PAGE.WIND_RESISTANCE: {
+        const w = decodeWindResistance(page);
+        this.mode = 'sim';
+        this.sim = { ...this.sim, cwKgPerM: w.cwKgPerM, windMps: w.windKmh / 3.6 };
+        this.record({ op: 'setSim', params: this.sim });
+        break;
+      }
+      case FEC_PAGE.USER_CONFIG: {
+        this.userConfig = decodeUserConfig(page);
+        this.record({ op: 'userConfig', ...this.userConfig });
+        break;
+      }
+      default:
+        status = FEC_COMMAND_STATUS.NOT_SUPPORTED;
+        this.record({ op: 'unknown', opcode: n });
+    }
+    if (this.cfg.fecCommandStatus) {
+      const reply = frame(encodeCommandStatus(n, this.fecSeq++, status), ANT_BROADCAST);
+      setTimeout(() => this.fecRx.push(reply), 15);
+    }
   }
 
   private rider(): SimRiderState {
@@ -135,8 +238,7 @@ export class SimTrainerDevice extends FakeDevice {
   private onControl(bytes: Uint8Array): void {
     const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     const cmd = decodeControlCommand(dv);
-    this.commands.push({ t: Date.now(), cmd });
-    if (this.commands.length > 1000) this.commands.splice(0, 500);
+    this.record(cmd);
     const op = bytes[0] ?? 0xff;
     let result: number = FTMS_RESULT.SUCCESS;
     if (cmd.op === 'requestControl') {
@@ -171,7 +273,7 @@ export class SimTrainerDevice extends FakeDevice {
   }
 
   /** Sim-model force at flywheel speed v (N). */
-  simForce(v: number, p: SimParams = this.sim, massKg = this.cfg.massKg): number {
+  simForce(v: number, p: SimParams = this.sim, massKg = this.modelMassKg): number {
     const theta = Math.atan(p.gradePct / 100);
     const air = v + p.windMps;
     return massKg * G * (Math.sin(theta) + p.crr * Math.cos(theta)) + p.cwKgPerM * air * Math.abs(air);
@@ -241,14 +343,37 @@ export class SimTrainerDevice extends FakeDevice {
 
   /** Emit one round of notifications. */
   notifyNow(): void {
-    this.ibd.push(
-      encodeIndoorBikeData({
-        speedKmh: this.speedMps * 3.6,
-        ...(this.cfg.ibdCadence ? { cadenceRpm: this.cadence } : {}),
-        powerW: this.power,
-        elapsedTimeS: this.elapsedSec,
-      }),
-    );
+    this.notifyCount++;
+    if (this.cfg.protocol === 'fec') {
+      // Tacx broadcasts trainer data (page 25) most often; general FE data (page 16) every other round.
+      const powerW = Math.round(this.power);
+      this.fecEvents = (this.fecEvents + 1) & 0xff;
+      this.fecAccPower = (this.fecAccPower + powerW) & 0xffff;
+      const p25 = encodeTrainerPage({
+        eventCount: this.fecEvents,
+        cadenceRpm: this.cadence,
+        accPower: this.fecAccPower,
+        powerW,
+      });
+      this.fecRx.push(frame(p25, ANT_BROADCAST));
+      if (this.notifyCount % 2 === 0) {
+        const p16 = encodeGeneralPage({
+          elapsedS: this.elapsedSec,
+          distanceM: this.distanceM,
+          speedKmh: this.speedMps * 3.6,
+        });
+        this.fecRx.push(frame(p16, ANT_BROADCAST));
+      }
+    } else {
+      this.ibd.push(
+        encodeIndoorBikeData({
+          speedKmh: this.speedMps * 3.6,
+          ...(this.cfg.ibdCadence ? { cadenceRpm: this.cadence } : {}),
+          powerW: this.power,
+          elapsedTimeS: this.elapsedSec,
+        }),
+      );
+    }
     this.cpsMeas.push(
       encodeCyclingPower({
         powerW: this.power,

@@ -36,3 +36,31 @@ test('BLE debug page works with a simulated device', async ({ page }) => {
   const file = await download;
   expect(file.suggestedFilename()).toMatch(/^swizt-ble-.*\.json$/);
 });
+
+test('pair a simulated Tacx over FE-C and drive ERG + SIM', async ({ page }) => {
+  await page.goto('/geraete?sim=1&simTrainer=fec');
+  await page.getByTestId('pair-trainer').click();
+  const card = page.getByTestId('device-trainer');
+  await expect(card.getByText('Verbunden')).toBeVisible();
+  await expect(card).toContainText('SIM Tacx Flux (FE-C) · FE-C');
+  await expect(page.getByTestId('sim-trainer-protocol')).toBeDisabled();
+  await page.getByTestId('manual-erg').fill('260');
+  await page.getByTestId('manual-erg-apply').click();
+  await expect(page.getByTestId('hud-power').locator('.value')).toHaveText(/^(25\d|26\d)$/, {
+    timeout: 10_000,
+  });
+  await page.getByTestId('manual-grade').fill('6');
+  await page.getByTestId('manual-grade-apply').click();
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const s = (
+          window as unknown as { __swiztSim: () => { mode: string; sim: { gradePct: number } } }
+        ).__swiztSim();
+        return `${s.mode} ${s.sim.gradePct.toFixed(1)}`;
+      }),
+    )
+    .toMatch(/^sim [1-6]\.\d$/);
+  // The FE-C log on the Devices page shows the ANT frames that went out.
+  await expect(card).toContainText('a4 09 4f 05');
+});

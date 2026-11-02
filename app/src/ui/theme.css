@@ -690,3 +690,19 @@ table.list tr.clickable:hover {
   color: #fc5200;
   letter-spacing: 0.02em;
 }
+
+/* First-steps checklist (home) */
+.first-steps {
+  margin: 8px 0;
+  padding-left: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+  font-size: 17px;
+}
+.first-steps li.done {
+  color: var(--text-dim);
+}
+.first-steps li.done span {
+  color: var(--ok);
+}

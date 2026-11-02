@@ -1,0 +1,10 @@
+{
+  // Cloudflare Pages project for the Swizt frontend (deployed with `pnpm --filter @swizt/app deploy`).
+  // /api/* is proxied to the Worker through a service binding (functions/api/[[path]].ts), so the app and the
+  // API share one origin: session cookies and WebSockets work without CORS, also on *.pages.dev.
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "swizt",
+  "pages_build_output_dir": "./dist",
+  "compatibility_date": "2026-10-01",
+  "services": [{ "binding": "API", "service": "swizt-api" }],
+}

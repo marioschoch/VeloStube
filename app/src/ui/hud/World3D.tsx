@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { World } from '@/world/World';
 import { FpsMeter } from '@/world/fps';
-import { downgrade } from '@/world/quality';
+import { downgrade, QUALITY_DOWNGRADE_EVENT } from '@/world/quality';
 import { getOthers, getSelfLane } from '@/world/others';
 import { cameraEvents } from '@/ride/actions';
 import { getSession } from '@/ride/manager';
@@ -82,6 +82,7 @@ export function World3D() {
         if (next) {
           world.setQuality(next);
           void useSettings.getState().update({ quality: next });
+          window.dispatchEvent(new CustomEvent(QUALITY_DOWNGRADE_EVENT, { detail: next }));
         }
       }
       window.__swiztWorld = {

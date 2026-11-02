@@ -165,4 +165,39 @@ Zwift). Swizt cannot do that; keyboard shifting (←/→) always works.
    the other: the badge **Windschatten ~30 %** appears and riding feels easier at the same power.
 5. Reload the friend's tab mid-ride: they reappear at their last position (crash recovery offers to resume).
 
-_Further sections are added phase by phase._
+## 11. Tacx trainers (friends) — FTMS or FE-C over BLE
+
+Current Tacx models (Neo 2T, Flux S with recent firmware) speak **FTMS** and behave like §2. Older ones (Neo 1,
+Flux, Vortex, Bushido Smart) only offer **FE-C over BLE**. Swizt picks FTMS first, then FE-C (SPEC §4.1).
+Update the firmware with the Tacx/Garmin app first, then close it.
+
+1. **Debug page**: `/debug/ble` → **Gerät wählen** → the Tacx. Note which services are listed:
+   `0x1826 Fitness Machine` (→ FTMS, run §1 with the Tacx instead) and/or `6e40fec1-… Tacx FE-C`.
+   If only FE-C is there, continue:
+2. **Abonnieren** on `6e40fec2-… FE-C notify (trainer→app)` and pedal. Expected: lines starting with
+   `a4 09 4e 05 19 …` (page 25: cadence, power) and `a4 09 4e 05 10 …` (page 16: speed) several times per second.
+3. Write to `6e40fec3-… FE-C write (app→trainer)`:
+   - `a4 09 4f 05 37 4c 1d ff 4f 0b 43 00 79` — user config 75 kg rider, 9 kg bike, 0.67 m wheel (page 55).
+   - `a4 09 4f 05 31 ff ff ff ff ff 58 02 73` — **ERG 150 W** (page 49). Expected: holds ~150 W while you pedal.
+   - `a4 09 4f 05 33 ff ff ff ff 14 50 50 c0` — **5 % grade**, crr 0.004 (page 51). Expected: noticeably heavier.
+   - `a4 09 4f 05 33 ff ff ff ff 20 4e 50 ea` — back to **0 %**.
+     Note whether a line `a4 09 4e 05 47 …` (page 71, command status) follows each write — Swizt works either way,
+     it only paces writes faster when it does.
+4. **Geräte** page → Smart-Trainer **Koppeln** → the Tacx. Expected: `… · FE-C`. Repeat §2 steps 2, 3 and 5
+   (ERG, SIM, reconnect). Settings → rider/bike weight are sent to the trainer automatically (page 55).
+5. If the trainer ignores all writes: Swizt fills reserved bytes with `0xFF` (ANT+ profile), Auuki uses `0x00`.
+   Retry step 3 with `00` instead of `ff` in bytes 5–9 (fix the checksum: XOR of all previous bytes — or ask
+   Claude to regenerate the frames) and report which variant works (PROTOCOLS.md §2, decision D10).
+6. Export the log (**Log als JSON exportieren**) and add it to `docs/PROTOCOLS.md` §10.
+
+## 12. Deployed app (after `pnpm cf:setup`, README §4)
+
+1. Open the printed `https://….pages.dev` URL in Chrome. Expected: Start page, no errors in the console.
+2. **Geräte** → pair the KICKR via HTTPS (same as §2 step 1). Expected: works like on localhost.
+3. **Einstellungen → Mit Strava verbinden**. Expected: Strava consent page, then back on Einstellungen,
+   logged in. If Strava says _redirect_uri invalid_: fix the _Authorization Callback Domain_ (README §4.6).
+4. Ride 2 min (or `?sim=1`), upload to Strava from the summary page, check the activity, delete it.
+5. **Gruppenfahrt** with a friend (§10) on the deployed URL. Expected: lobby, countdown, both riders visible.
+6. Deauthorize Swizt on strava.com (_Settings → My Apps → Revoke Access_). Expected: after a reload, Einstellungen
+   shows **Strava getrennt** (the webhook deleted the tokens). `pnpm wrangler tail swizt-api` shows the
+   webhook `POST`.

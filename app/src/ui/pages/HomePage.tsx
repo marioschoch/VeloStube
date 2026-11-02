@@ -7,6 +7,7 @@ import { useSettings } from '@/store/settings';
 import { fmtDuration, fmtNumber, useT } from '@/ui/i18n';
 import { useAsync } from '@/ui/useAsync';
 import { TodayCard } from '@/ui/components/TodayCard';
+import { FirstStepsCard } from '@/ui/components/FirstStepsCard';
 
 export function HomePage() {
   const t = useT();
@@ -62,6 +63,7 @@ export function HomePage() {
           </div>
         </div>
       )}
+      {rides && <FirstStepsCard hasRides={rides.length > 0} />}
       <TodayCard />
       <div className="card">
         <h3>{t('home.quick')}</h3>

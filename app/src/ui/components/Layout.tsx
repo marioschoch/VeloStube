@@ -1,5 +1,6 @@
-import { NavLink, Outlet } from 'react-router';
+import { NavLink, Outlet, useLocation } from 'react-router';
 import { useT, type MessageKey } from '@/ui/i18n';
+import { ErrorBoundary } from './ErrorBoundary';
 
 const items: { to: string; key: MessageKey; end?: boolean }[] = [
   { to: '/', key: 'nav.home', end: true },
@@ -15,6 +16,7 @@ const items: { to: string; key: MessageKey; end?: boolean }[] = [
 
 export function Layout() {
   const t = useT();
+  const { pathname } = useLocation();
   return (
     <div className="shell">
       <nav className="nav" aria-label="Hauptnavigation">
@@ -32,7 +34,9 @@ export function Layout() {
       </nav>
       <main className="main">
         <div className="page">
-          <Outlet />
+          <ErrorBoundary resetKey={pathname}>
+            <Outlet />
+          </ErrorBoundary>
         </div>
       </main>
     </div>

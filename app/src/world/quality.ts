@@ -54,6 +54,9 @@ export const CHUNK_M = 500;
 export const LOAD_RADIUS_M = 2000;
 export const RECENTER_M = 20_000;
 
+/** Window event fired (detail = new preset) when the FPS meter lowers the preset automatically. */
+export const QUALITY_DOWNGRADE_EVENT = 'swizt:quality-downgrade';
+
 export function downgrade(q: QualityPreset): QualityPreset | null {
   return q === 'high' ? 'medium' : q === 'medium' ? 'low' : null;
 }
