@@ -13,7 +13,7 @@ Status legend: ✅ done & tested · 🟡 done, **unverified on real hardware** �
 | P4    | Routes + physics + world: GPX/swisstopo, demo route, Three.js, landmarks, minimap, profile, SIM         | ✅ 🟡  |
 | P5    | Virtual shifting A + B, estimator, Click (flag), button mapping, keyboard                               | ✅ 🟡  |
 | P6    | Backend: Strava auth, D1/R2 sync, Strava upload + webhook, elevation proxy                              | ✅ 🟡  |
-| P7    | Multiplayer: DO rooms, lobby, interpolation, avatars, drafting, rider list                              | ⏳     |
+| P7    | Multiplayer: DO rooms, lobby, interpolation, avatars, drafting, rider list                              | ✅     |
 | P8    | Tacx FE-C, polish, quality presets, deploy scripts, README                                              | ⬜     |
 
 ## Phase log
@@ -158,25 +158,24 @@ Status legend: ✅ done & tested · 🟡 done, **unverified on real hardware** �
   FIT decoding, upload polling).
 - **Needs Mario**: Strava API app credentials — see README "Strava" (P8) and HARDWARE_TESTS §9.
 
-### P7 — Multiplayer ⏳ (in progress; stopped at the usage limit)
+### P7 — Multiplayer ✅
 
-Done:
-
-- Room Durable Object (WebSocket Hibernation API, rider state also in socket attachments), max 10 riders,
-  host-only start, 10 s countdown via alarm, 10 Hz broadcasts while riding, ping/pong, rejoin keeps the position.
-  Routes `POST /api/rooms`, `GET /api/rooms/:code`, `GET /api/rooms/:code/ws`. Dev-only login
-  (`DEV_LOGIN=1` **and** localhost) for local testing. 4 new worker tests (16 total) green.
-- Client: `multiplayer/client.ts` (clock sync, dead reckoning + critically damped chase, snap > 20 m, fade after
-  15 s, same-lap drafting, lane offsets, gaps in seconds), `multiplayer/groupRide.ts`, rider list, draft badge
-  "Windschatten NN %", remote riders on the minimap and in the 3D world.
-
-Left to do:
-
-- `GroupPage` UI (create room with route upload to R2, join by code / `/join/<code>`, lobby with ready toggles,
-  invite link, countdown → `startGroupRide`).
-- Unit tests for `multiplayer/interpolation.ts` and the two-context Playwright E2E against `wrangler dev`
-  (needs a `dev:e2e` worker script with `--var DEV_LOGIN:1 --var SESSION_SECRET:… --var TOKEN_ENC_KEY:…`).
-- P8: README/deploy (Pages + Pages-Function proxy to the Worker, D1/R2 creation, Strava setup), polish.
+- Room Durable Object (WebSocket Hibernation API; rider state also in socket attachments so it survives
+  hibernation), max 10 riders, host-only start, 10 s countdown via alarm (everyone starts at d = 0), 10 Hz
+  broadcasts while riding, ping/pong, stale-sequence rejection, rejoin resumes the position.
+  Routes `POST /api/rooms`, `GET /api/rooms/:code`, `GET /api/rooms/:code/ws`.
+- Dev-only login `POST /api/auth/dev-login` — active only with `DEV_LOGIN=1` **and** a localhost host
+  (local multiplayer testing / E2E; impossible on a deployed Worker).
+- Client: clock sync (lowest-RTT ping), dead reckoning `d + v·(now − tSample)`, **closed-form critically damped
+  follower with velocity feed-forward** (no steady-state lag; a plain spring trailed by 2v/ω ≈ 6.7 m at 36 km/h,
+  almost the whole draft window — found by the unit test), snap > 20 m, fade 15 s after disconnect, same-lap
+  drafting from interpolated positions, lane offsets, distinct colours, rider list with ± seconds,
+  "Windschatten NN %" badge, remote avatars in the world and on the minimap.
+- Group page: create room (route uploaded to R2; the demo loop is generated locally by everyone), join by code
+  or `/join/<code>`, lobby with ready toggles, trainer status, invite link, countdown → ride.
+- Tests: +4 worker tests (lobby/start/countdown/broadcast/ping/rejoin/room full/auth), +7 unit tests
+  (interpolation, clock sync, lanes), **two-context Playwright E2E against `wrangler dev`**
+  (`SWIZT_E2E_WORKER=1 pnpm e2e e2e/multiplayer.spec.ts`): both riders visible, draft > 0 for the rider behind.
 
 ## Decisions
 

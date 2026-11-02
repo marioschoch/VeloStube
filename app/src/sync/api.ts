@@ -40,6 +40,16 @@ export interface StravaUploadStatus {
   activity_id: number | null;
 }
 
+export interface RoomLobby {
+  type: 'lobby';
+  code: string;
+  phase: 'lobby' | 'countdown' | 'riding' | 'finished';
+  hostId: string | null;
+  route: { hash: string; name: string; distanceM: number; loop: boolean } | null;
+  riders: { id: string; name: string; color: string; ready: boolean; host: boolean; connected: boolean }[];
+  startAt: number | null;
+}
+
 export const api = {
   loginUrl: () => `${API_BASE}/api/auth/strava/login`,
   me: () => call<Me>('/api/me'),
@@ -75,6 +85,19 @@ export const api = {
       `/api/strava/upload?rideId=${encodeURIComponent(rideId)}&name=${encodeURIComponent(name)}&description=${encodeURIComponent(description)}`,
       { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: new Uint8Array(fit) },
     ),
+  devLogin: (name: string) =>
+    call<{ id: string; name: string }>('/api/auth/dev-login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    }),
+  createRoom: (route: { hash: string; name: string; distanceM: number; loop: boolean }) =>
+    call<{ code: string; lobby: RoomLobby }>('/api/rooms', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ route }),
+    }),
+  roomInfo: (code: string) => call<RoomLobby>(`/api/rooms/${encodeURIComponent(code)}`),
   stravaUploadStatus: (uploadId: number, rideId: string) =>
     call<StravaUploadStatus>(`/api/strava/upload/${uploadId}?rideId=${encodeURIComponent(rideId)}`),
 };

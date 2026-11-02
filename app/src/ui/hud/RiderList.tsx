@@ -1,5 +1,6 @@
 import { useRemoteHud } from '@/multiplayer/groupRide';
 import { useSettings } from '@/store/settings';
+import { useAccount } from '@/store/account';
 import { useT } from '@/ui/i18n';
 
 /** Rider list with gaps in seconds (SPEC §12.3). */
@@ -7,6 +8,7 @@ export function RiderList() {
   const t = useT();
   const { riders, active } = useRemoteHud();
   const me = useSettings((s) => s.settings);
+  const accountName = useAccount((s) => s.me?.name);
   if (!active) return null;
   const rows = [
     ...riders.map((r) => ({
@@ -17,7 +19,14 @@ export function RiderList() {
       connected: r.connected,
       opacity: r.opacity,
     })),
-    { id: 'self', name: me.displayName, color: me.riderColor, gap: 0, connected: true, opacity: 1 },
+    {
+      id: 'self',
+      name: accountName ?? me.displayName,
+      color: me.riderColor,
+      gap: 0,
+      connected: true,
+      opacity: 1,
+    },
   ].sort((a, b) => b.gap - a.gap);
   return (
     <div className="panel" data-testid="rider-list">

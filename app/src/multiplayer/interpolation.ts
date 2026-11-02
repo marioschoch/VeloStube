@@ -11,22 +11,29 @@ export class RemoteTrack {
   vel = 0;
   private init = false;
 
-  /** Advance toward `target` (absolute distance) with critically damped spring dynamics. */
-  update(target: number, dtSec: number): number {
+  /**
+   * Advance toward `target` (absolute distance) with critically damped dynamics (closed form).
+   * The damping acts on the velocity error relative to the target's own speed (feed-forward), so a rider moving
+   * at constant speed is shown without steady-state lag — important because the draft window is only 1.5–8 m.
+   */
+  update(target: number, dtSec: number, targetVel = 0): number {
     if (!this.init || Math.abs(target - this.pos) > SNAP_M) {
       this.pos = target;
-      this.vel = 0;
+      this.vel = targetVel;
       this.init = true;
       return this.pos;
     }
-    // Semi-implicit Euler on x'' = ω²(t − x) − 2ω x' (sub-stepped for stability).
-    const n = Math.max(1, Math.ceil(dtSec / 0.02));
-    const h = dtSec / n;
-    for (let i = 0; i < n; i++) {
-      const acc = OMEGA * OMEGA * (target - this.pos) - 2 * OMEGA * this.vel;
-      this.vel += acc * h;
-      this.pos += this.vel * h;
-    }
+    // Exact solution of the critically damped error dynamics e'' + 2ωe' + ω²e = 0 with e = pos − target(t),
+    // where the target moves at targetVel. Exact for any dt (no integrator overshoot, unconditionally stable).
+    // `target` is where the rider is *now*, so the frame starts at target − targetVel·dt.
+    const e0 = this.pos - (target - targetVel * dtSec);
+    const de0 = this.vel - targetVel;
+    const k = Math.exp(-OMEGA * dtSec);
+    const c = de0 + OMEGA * e0;
+    const e = (e0 + c * dtSec) * k;
+    const de = (de0 - OMEGA * c * dtSec) * k;
+    this.pos = target + e;
+    this.vel = targetVel + de;
     return this.pos;
   }
 }

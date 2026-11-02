@@ -64,6 +64,26 @@ export interface RemoteView {
   gapSec: number;
 }
 
+const PALETTE = [
+  '#3a86ff',
+  '#2ec27e',
+  '#f6c343',
+  '#9d4edd',
+  '#f77f00',
+  '#00b4d8',
+  '#ff70a6',
+  '#8ac926',
+  '#ffffff',
+];
+
+/** Keep riders distinguishable: if a remote rider uses my colour, pick a stable palette colour instead. */
+export function distinctColor(id: string, color: string, myColor: string): string {
+  if (color.toLowerCase() !== myColor.toLowerCase()) return color;
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+  return PALETTE[h % PALETTE.length]!;
+}
+
 export class MultiplayerClient {
   private ws: WebSocket | null = null;
   readonly clock = new ClockSync();
@@ -228,7 +248,7 @@ export class MultiplayerClient {
       );
       let tr = this.tracks.get(r.id);
       if (!tr) this.tracks.set(r.id, (tr = new RemoteTrack()));
-      const abs = tr.update(target, dt);
+      const abs = tr.update(target, dt, r.connected ? r.v : 0);
       const lap = L ? Math.floor(abs / L) + 1 : 1;
       const d = L ? abs - (lap - 1) * L : Math.min(abs, course.length);
       const sinceSeen = serverNow - r.tSample;
@@ -240,7 +260,7 @@ export class MultiplayerClient {
       views.push({
         id: r.id,
         name: r.name,
-        color: r.color,
+        color: distinctColor(r.id, r.color, getSettings().riderColor),
         d,
         absD: abs,
         lap,

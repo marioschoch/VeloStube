@@ -155,4 +155,14 @@ Zwift). Swizt cannot do that; keyboard shifting (←/→) always works.
    synchronisieren**. Expected: workouts, plans, routes and rides appear; a ride's summary loads (charts come from
    the FIT in R2).
 
+## 10. Group ride (with a friend, after Strava login works)
+
+1. Both log in with Strava (Einstellungen). Each pairs their own trainer (Tacx friends: see §11).
+2. Mario: **Gruppenfahrt → Route wählen → Raum erstellen**, send the invite link (`/join/XXXXXX`).
+3. Friend opens the link. Both appear in the lobby; tick **Bereit**. Mario: **Countdown starten** → both rides
+   start after 10 s at the start arch.
+4. Expected: the other rider is visible (avatar, minimap dot, rider list with ± seconds). Ride 1–2 m behind
+   the other: the badge **Windschatten ~30 %** appears and riding feels easier at the same power.
+5. Reload the friend's tab mid-ride: they reappear at their last position (crash recovery offers to resume).
+
 _Further sections are added phase by phase._

@@ -35,7 +35,7 @@ export default defineConfig({
     ...(withWorker
       ? [
           {
-            command: 'pnpm --filter @swizt/worker dev',
+            command: 'pnpm --filter @swizt/worker dev:e2e',
             url: 'http://127.0.0.1:8787/api/health',
             reuseExistingServer: true,
             timeout: 120_000,
