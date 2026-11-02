@@ -1,4 +1,4 @@
--- Swizt D1 schema (SPEC §13). Last-write-wins sync by updated_at (ms).
+-- VeloStube D1 schema (SPEC §13). Last-write-wins sync by updated_at (ms).
 
 CREATE TABLE users (
   id TEXT PRIMARY KEY,               -- 'strava:<athlete id>'

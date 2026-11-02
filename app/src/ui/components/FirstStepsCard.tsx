@@ -5,7 +5,7 @@ import { useDevices } from '@/store/devices';
 import { useSettings } from '@/store/settings';
 import { useT } from '@/ui/i18n';
 
-const DISMISS_KEY = 'swizt.firstStepsDismissed';
+const DISMISS_KEY = 'velostube.firstStepsDismissed';
 
 function dismissed(): boolean {
   try {

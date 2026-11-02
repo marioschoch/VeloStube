@@ -1,5 +1,5 @@
 {
-  "name": "@swizt/app",
+  "name": "@velostube/app",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -16,7 +16,7 @@
   "dependencies": {
     "@garmin/fitsdk": "^21.218.0",
     "@noble/ciphers": "^2.4.0",
-    "@swizt/shared": "workspace:*",
+    "@velostube/shared": "workspace:*",
     "dexie": "^4.4.7",
     "leaflet": "^1.9.4",
     "proj4": "^2.22.0",

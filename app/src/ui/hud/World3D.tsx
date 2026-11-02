@@ -9,7 +9,7 @@ import { getSettings, useSettings } from '@/store/settings';
 
 declare global {
   interface Window {
-    __swiztWorld?: {
+    __velostubeWorld?: {
       fps: number;
       frameMs: number;
       quality: string;
@@ -85,7 +85,7 @@ export function World3D() {
           window.dispatchEvent(new CustomEvent(QUALITY_DOWNGRADE_EVENT, { detail: next }));
         }
       }
-      window.__swiztWorld = {
+      window.__velostubeWorld = {
         fps: meter.fps,
         frameMs: meter.frameMs,
         quality: world.quality,

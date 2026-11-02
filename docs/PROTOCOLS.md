@@ -1,9 +1,9 @@
 # Protocols — verified byte formats
 
-This file records every byte-level detail Swizt relies on, **where it was verified**, and (once Mario runs
+This file records every byte-level detail VeloStube relies on, **where it was verified**, and (once Mario runs
 `docs/HARDWARE_TESTS.md`) **what real devices actually returned**.
 
-Reference code was read as documentation only. No code was copied; Swizt's implementation is original.
+Reference code was read as documentation only. No code was copied; VeloStube's implementation is original.
 References were read on 2026-11-02 (shallow clones of the default branches):
 
 | Ref                                                                                                                | Licence                  | Used for                                                     |
@@ -117,7 +117,7 @@ checksum = XOR of all preceding 12 bytes. Incoming frames are parsed generically
 Auuki leaves reserved bytes `0x00`; the ANT FE-C profile specifies `0xFF` for reserved — we send `0xFF`. 🔬 confirm
 with a Tacx that `0xFF` is accepted (it is in the ANT+ profile).
 
-How Swizt uses it (P8):
+How VeloStube uses it (P8):
 
 - Page 55 (user config) goes out first on every (re)connect, with rider/bike weight from Einstellungen; a change of
   the weights while connected is sent immediately. Page 50 (wind/cw) is sent only when cw changes; page 51 at most
@@ -227,12 +227,12 @@ Idle Click v1 frame: `37 08 01 10 01`; plus pressed: `37 08 00 10 01`.
 
 BikeControl documents that Click V2 (types `0x0A`/`0x0B`) and Ride V2 (fw ≥ 1.3) are **locked to Zwift**:
 the custom service is hidden or the device answers `ff 05 00 ea 05` / `ff 05 00 fa 05` until unlocked through
-the Zwift app (24 h window). A web app cannot do that unlock. Swizt detects these and tells the user;
+the Zwift app (24 h window). A web app cannot do that unlock. VeloStube detects these and tells the user;
 keyboard shifting remains fully functional.
 
 ---
 
-### 6.5 How Swizt drives the trainer in virtual shifting
+### 6.5 How VeloStube drives the trainer in virtual shifting
 
 Strategy A sends FTMS `0x11` with **wind 0, crr 0.004, cw 0** and a solved grade. The trainer's internal model is
 learned online as `F = a·sin γ + b + c·v²` from (P/v_phys, sin γ, v_phys²). On the KICKR the settled `a/g` (≈ its

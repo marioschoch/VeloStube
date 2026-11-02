@@ -1,4 +1,4 @@
-# Swizt — Progress
+# VeloStube — Progress
 
 Status legend: ✅ done & tested · 🟡 done, **unverified on real hardware** · ⏳ in progress · ⬜ not started
 
@@ -175,7 +175,7 @@ Status legend: ✅ done & tested · 🟡 done, **unverified on real hardware** �
   or `/join/<code>`, lobby with ready toggles, trainer status, invite link, countdown → ride.
 - Tests: +4 worker tests (lobby/start/countdown/broadcast/ping/rejoin/room full/auth), +7 unit tests
   (interpolation, clock sync, lanes), **two-context Playwright E2E against `wrangler dev`**
-  (`SWIZT_E2E_WORKER=1 pnpm e2e e2e/multiplayer.spec.ts`): both riders visible, draft > 0 for the rider behind.
+  (`VELOSTUBE_E2E_WORKER=1 pnpm e2e e2e/multiplayer.spec.ts`): both riders visible, draft > 0 for the rider behind.
 
 ### P8 — Tacx FE-C, polish, deploy, README ✅ (🟡 real Tacx and a real Cloudflare deploy unverified)
 
@@ -192,7 +192,7 @@ Status legend: ✅ done & tested · 🟡 done, **unverified on real hardware** �
   `pnpm run deploy` for updates. Root script `pnpm wrangler …`.
   **Verified locally** with `wrangler pages dev` + `wrangler dev`: `/api/health`, SPA fallback (`/fahren` → index),
   dev-login cookie through the proxy, and a group-ride WebSocket (`welcome` received) — all through the Pages Function.
-  `--dry-run` ran against Mario's real account (read-only: logged in, no Swizt resources exist yet).
+  `--dry-run` ran against Mario's real account (read-only: logged in, no VeloStube resources exist yet).
 - **Polish**: React error boundary per page (+ ride screen) with reload; Screen Wake Lock during rides; `F`
   fullscreen; Esc menu gets trainer difficulty, graphics quality and fullscreen; "Fahrt verwerfen" needs a second
   click (was one click to lose a ride); notice when the FPS meter lowers the preset; quality shown in German;
@@ -204,7 +204,7 @@ Status legend: ✅ done & tested · 🟡 done, **unverified on real hardware** �
 - Tests: +13 unit (FE-C pages 16/25/50/71 edge cases, checksum handling, HARDWARE_TESTS frames, FecTrainer ↔ simulated
   Tacx: ERG, SIM with cw only on change, no-page-71 trainers, hub reconnect + settings → page 55), +3 E2E (Tacx FE-C on
   Geräte; first-steps card; ride menu difficulty/quality/two-step discard). Totals: 164 app + 16 worker unit/integration
-  tests, 15 E2E + the multiplayer E2E (`SWIZT_E2E_WORKER=1`), all green.
+  tests, 15 E2E + the multiplayer E2E (`VELOSTUBE_E2E_WORKER=1`), all green.
 
 ## Decisions
 

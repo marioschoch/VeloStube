@@ -35,7 +35,7 @@ test('ride menu: difficulty + graphics quality apply live, discarding needs a co
   await menu.getByTestId('ride-difficulty').fill('100');
   await expect(menu).toContainText('Trainer-Schwierigkeit (%): 100 %');
   await menu.getByTestId('ride-quality').selectOption('medium');
-  await expect.poll(() => page.evaluate(() => window.__swiztWorld?.quality)).toBe('medium');
+  await expect.poll(() => page.evaluate(() => window.__velostubeWorld?.quality)).toBe('medium');
   await expect(page.getByTestId('fps-badge')).toContainText('Mittel');
 
   // One click is not enough to throw a ride away.

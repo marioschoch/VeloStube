@@ -149,7 +149,7 @@ export class SimTrainerDevice extends FakeDevice {
     const enc = new TextEncoder();
     dis.addChar(UUID.MANUFACTURER_NAME, {
       props: { read: true },
-      onRead: () => enc.encode('Swizt Simulator'),
+      onRead: () => enc.encode('VeloStube Simulator'),
     });
     dis.addChar(UUID.FIRMWARE_REVISION, { props: { read: true }, onRead: () => enc.encode('sim-1.0') });
   }

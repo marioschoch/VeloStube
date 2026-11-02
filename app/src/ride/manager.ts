@@ -78,9 +78,9 @@ function rideName(
   const d = new Date(startedAt);
   const hour = d.getHours();
   const part = hour < 11 ? 'Morgen' : hour < 14 ? 'Mittag' : hour < 18 ? 'Nachmittag' : 'Abend';
-  if (workoutName) return `${workoutName} (Swizt)`;
+  if (workoutName) return `${workoutName} (VeloStube)`;
   if (courseName && courseName !== 'Flach') return `${courseName} – ${part}sfahrt`;
-  return `Swizt ${part}sfahrt`;
+  return `VeloStube ${part}sfahrt`;
 }
 
 export async function saveRide(

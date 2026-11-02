@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
-import { isValidRoomCode } from '@swizt/shared';
+import { isValidRoomCode } from '@velostube/shared';
 import { useAccount } from '@/store/account';
 import { useDevices } from '@/store/devices';
 import { api, ApiError } from '@/sync/api';

@@ -1,6 +1,6 @@
 # Hardware tests — checklist for Mario
 
-Everything in Swizt was built and tested against the simulator only. These steps verify it on real devices.
+Everything in VeloStube was built and tested against the simulator only. These steps verify it on real devices.
 Run them in order; each step says what to look for and what to send back (usually a JSON export from
 `/debug/ble`, which you can paste into `docs/PROTOCOLS.md` §10).
 
@@ -8,7 +8,7 @@ Run them in order; each step says what to look for and what to send back (usuall
 
 1. Update the KICKR CORE firmware with the Wahoo app (FTMS support depends on firmware). Close the Wahoo app
    and Zwift afterwards so they don't hold the BLE connection. Charge the Zwift Click.
-2. Use **desktop Chrome** on the Intel Mac. Start Swizt with `pnpm dev` and open `http://localhost:5173`
+2. Use **desktop Chrome** on the Intel Mac. Start VeloStube with `pnpm dev` and open `http://localhost:5173`
    (Web Bluetooth needs `localhost` or HTTPS).
 3. Optional, for automatic reconnect of remembered devices: open
    `chrome://flags/#enable-web-bluetooth-new-permissions-backend`, set **Enabled**, restart Chrome.
@@ -36,13 +36,13 @@ Run them in order; each step says what to look for and what to send back (usuall
 2. ERG: set the slider to 200 W, click **ERG 200 W setzen**. Expected: power settles at ~200 W within ~2–3 s even
    if you change cadence (80→100 rpm).
 3. SIM: set **SIM Steigung** to 6 %, click the button. Expected: noticeably heavier; at 0 % light again.
-4. Cadence fallback: if the cadence number stays at 0 while pedalling, note it — Swizt switches to the Cycling
+4. Cadence fallback: if the cadence number stays at 0 while pedalling, note it — VeloStube switches to the Cycling
    Power crank data after 3 s; the cadence should appear after that.
 5. Reconnect: while connected in ERG 200 W, unplug the KICKR for ~5 s and plug it back in.
    Expected: badge **Verbindung verloren – verbinde neu … (n)**, then **Verbunden** again within ~20 s, and ERG
    200 W is active again without touching anything. If it stays disconnected, click **Neu verbinden**.
 6. Garmin Edge in parallel: pair the Edge to the KICKR as a **power source only**, then repeat step 2.
-   Expected: Swizt still controls the trainer. If the Edge offers "trainer control", leave it off.
+   Expected: VeloStube still controls the trainer. If the Edge offers "trainer control", leave it off.
 7. Remembered devices (optional): enable `chrome://flags/#enable-web-bluetooth-new-permissions-backend`,
    restart Chrome, pair the KICKR once, then reload the page. Expected: it reconnects without the chooser.
 
@@ -76,7 +76,7 @@ Run them in order; each step says what to look for and what to send back (usuall
    The grade in the HUD vs. what you feel should be roughly "half" (difficulty 50 %).
 3. Set difficulty to 100 % and 0 % (Einstellungen) and repeat a short climb: 0 % should feel flat.
 4. FPS: the badge at the top right shows e.g. `60 fps · low`. Run fullscreen at 1080p for 10 min.
-   Expected ≥ 55 fps on "low". Try "Mittel"/"Hoch": if it drops below 45 fps for 5 s Swizt switches down
+   Expected ≥ 55 fps on "low". Try "Mittel"/"Hoch": if it drops below 45 fps for 5 s VeloStube switches down
    automatically (badge changes).
 5. Import one of your own Swiss GPX files under **Routen**. Expected: progress through all six steps, source
    "swisstopo", climbs listed; the swisstopo map shows the route. Ride it for a few minutes.
@@ -137,7 +137,7 @@ Run them in order; each step says what to look for and what to send back (usuall
 ### 8.3 Known limitation
 
 Click V2 and Ride V2 (firmware ≥ 1.3) are locked to the Zwift app (BikeControl documents a 24-h unlock through
-Zwift). Swizt cannot do that; keyboard shifting (←/→) always works.
+Zwift). VeloStube cannot do that; keyboard shifting (←/→) always works.
 
 ## 9. Strava (needs your Strava API app, see README → Strava)
 
@@ -151,7 +151,7 @@ Zwift). Swizt cannot do that; keyboard shifting (←/→) always works.
    Open it: the activity is marked as indoor/virtual ride with power. Delete it on Strava afterwards if you like.
 4. Duplicates: if your Edge also uploads via Garmin Connect, keep the policy on **Fragen** and only upload rides
    you did _not_ record on the Edge.
-5. Sync: open Swizt in a second Chrome profile, log in with the same Strava account, press **Jetzt
+5. Sync: open VeloStube in a second Chrome profile, log in with the same Strava account, press **Jetzt
    synchronisieren**. Expected: workouts, plans, routes and rides appear; a ride's summary loads (charts come from
    the FIT in R2).
 
@@ -168,7 +168,7 @@ Zwift). Swizt cannot do that; keyboard shifting (←/→) always works.
 ## 11. Tacx trainers (friends) — FTMS or FE-C over BLE
 
 Current Tacx models (Neo 2T, Flux S with recent firmware) speak **FTMS** and behave like §2. Older ones (Neo 1,
-Flux, Vortex, Bushido Smart) only offer **FE-C over BLE**. Swizt picks FTMS first, then FE-C (SPEC §4.1).
+Flux, Vortex, Bushido Smart) only offer **FE-C over BLE**. VeloStube picks FTMS first, then FE-C (SPEC §4.1).
 Update the firmware with the Tacx/Garmin app first, then close it.
 
 1. **Debug page**: `/debug/ble` → **Gerät wählen** → the Tacx. Note which services are listed:
@@ -181,11 +181,11 @@ Update the firmware with the Tacx/Garmin app first, then close it.
    - `a4 09 4f 05 31 ff ff ff ff ff 58 02 73` — **ERG 150 W** (page 49). Expected: holds ~150 W while you pedal.
    - `a4 09 4f 05 33 ff ff ff ff 14 50 50 c0` — **5 % grade**, crr 0.004 (page 51). Expected: noticeably heavier.
    - `a4 09 4f 05 33 ff ff ff ff 20 4e 50 ea` — back to **0 %**.
-     Note whether a line `a4 09 4e 05 47 …` (page 71, command status) follows each write — Swizt works either way,
+     Note whether a line `a4 09 4e 05 47 …` (page 71, command status) follows each write — VeloStube works either way,
      it only paces writes faster when it does.
 4. **Geräte** page → Smart-Trainer **Koppeln** → the Tacx. Expected: `… · FE-C`. Repeat §2 steps 2, 3 and 5
    (ERG, SIM, reconnect). Settings → rider/bike weight are sent to the trainer automatically (page 55).
-5. If the trainer ignores all writes: Swizt fills reserved bytes with `0xFF` (ANT+ profile), Auuki uses `0x00`.
+5. If the trainer ignores all writes: VeloStube fills reserved bytes with `0xFF` (ANT+ profile), Auuki uses `0x00`.
    Retry step 3 with `00` instead of `ff` in bytes 5–9 (fix the checksum: XOR of all previous bytes — or ask
    Claude to regenerate the frames) and report which variant works (PROTOCOLS.md §2, decision D10).
 6. Export the log (**Log als JSON exportieren**) and add it to `docs/PROTOCOLS.md` §10.
@@ -198,6 +198,6 @@ Update the firmware with the Tacx/Garmin app first, then close it.
    logged in. If Strava says _redirect_uri invalid_: fix the _Authorization Callback Domain_ (README §4.6).
 4. Ride 2 min (or `?sim=1`), upload to Strava from the summary page, check the activity, delete it.
 5. **Gruppenfahrt** with a friend (§10) on the deployed URL. Expected: lobby, countdown, both riders visible.
-6. Deauthorize Swizt on strava.com (_Settings → My Apps → Revoke Access_). Expected: after a reload, Einstellungen
-   shows **Strava getrennt** (the webhook deleted the tokens). `pnpm wrangler tail swizt-api` shows the
+6. Deauthorize VeloStube on strava.com (_Settings → My Apps → Revoke Access_). Expected: after a reload, Einstellungen
+   shows **Strava getrennt** (the webhook deleted the tokens). `pnpm wrangler tail velostube-api` shows the
    webhook `POST`.

@@ -2,10 +2,10 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 
 /**
  * Two browser contexts against `wrangler dev` (SPEC §15/§16 P7). Run with:
- *   SWIZT_E2E_WORKER=1 pnpm e2e e2e/multiplayer.spec.ts
+ *   VELOSTUBE_E2E_WORKER=1 pnpm e2e e2e/multiplayer.spec.ts
  * Uses the dev-only login (DEV_LOGIN=1, localhost only) instead of Strava.
  */
-test.skip(process.env.SWIZT_E2E_WORKER !== '1', 'needs wrangler dev (SWIZT_E2E_WORKER=1)');
+test.skip(process.env.VELOSTUBE_E2E_WORKER !== '1', 'needs wrangler dev (VELOSTUBE_E2E_WORKER=1)');
 
 async function rider(browser: Browser, name: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 850 } });

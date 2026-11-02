@@ -53,7 +53,7 @@ export function createApp(deps: Deps): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
   const f: Fetcher = (u, i) => deps.fetch(u, i);
 
-  app.get('/api/health', (c) => c.json({ ok: true, service: 'swizt-api', time: Date.now() }));
+  app.get('/api/health', (c) => c.json({ ok: true, service: 'velostube-api', time: Date.now() }));
 
   // ---- Strava OAuth (SPEC §11.1) ----
   app.get('/api/auth/strava/login', async (c) => {
@@ -240,8 +240,8 @@ export function createApp(deps: Deps): Hono<AppEnv> {
     await c.env.BUCKET.put(`fit/${uid}/${rideId}.fit`, fit);
     try {
       const st = await uploadFit(c.env, f, token, fit, {
-        name: c.req.query('name') ?? 'Swizt',
-        description: c.req.query('description') ?? 'Indoor ride with Swizt',
+        name: c.req.query('name') ?? 'VeloStube',
+        description: c.req.query('description') ?? 'Indoor ride with VeloStube',
         externalId: rideId,
       });
       return c.json(st);

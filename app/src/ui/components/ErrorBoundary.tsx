@@ -20,7 +20,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode; resetKey?: s
 
   override componentDidCatch(error: Error): void {
     if (isChunkLoadError(error) && reloadForStaleChunk()) return; // new deploy: fetch the new build
-    console.error('[Swizt] page crashed', error);
+    console.error('[VeloStube] page crashed', error);
   }
 
   override componentDidUpdate(prev: { resetKey?: string }): void {

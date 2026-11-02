@@ -60,7 +60,7 @@ export async function bootstrap(): Promise<void> {
     });
   if (SIM_MODE) {
     // Test/debug hook: inspect what the simulated trainer received.
-    (window as unknown as { __swiztSim: unknown }).__swiztSim = () => {
+    (window as unknown as { __velostubeSim: unknown }).__velostubeSim = () => {
       const t = getSimTrainer();
       return {
         mode: t.mode,

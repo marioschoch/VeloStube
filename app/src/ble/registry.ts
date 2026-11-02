@@ -6,7 +6,7 @@ export interface RememberedDevice {
   simulated: boolean;
 }
 
-const KEY = 'swizt.devices';
+const KEY = 'velostube.devices';
 
 function load(): Partial<Record<DeviceRole, RememberedDevice>> {
   try {

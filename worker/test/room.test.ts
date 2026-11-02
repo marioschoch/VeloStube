@@ -1,6 +1,6 @@
 import { env, runDurableObjectAlarm, SELF } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
-import type { ServerMessage } from '@swizt/shared';
+import type { ServerMessage } from '@velostube/shared';
 
 const BASE = 'http://localhost';
 
@@ -68,7 +68,7 @@ async function createRoom(cookie: string): Promise<string> {
 
 describe('multiplayer room (Durable Object)', () => {
   it('dev-login only works on localhost', async () => {
-    const res = await SELF.fetch('https://swizt.example.ch/api/auth/dev-login', {
+    const res = await SELF.fetch('https://velostube.example.ch/api/auth/dev-login', {
       method: 'POST',
       body: '{}',
     });

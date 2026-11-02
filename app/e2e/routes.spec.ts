@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 type SimState = { mode: string; sim: { gradePct: number }; commands: number };
 const simState = (page: Page) =>
-  page.evaluate(() => (window as unknown as { __swiztSim: () => SimState }).__swiztSim());
+  page.evaluate(() => (window as unknown as { __velostubeSim: () => SimState }).__velostubeSim());
 
 async function pairSim(page: Page) {
   await page.goto('/geraete?sim=1');
@@ -58,7 +58,7 @@ test('free ride on the demo route: grade follows terrain × difficulty, camera t
   );
   // default trainer difficulty 50 %
   expect(st.sim.gradePct).toBeCloseTo(roadGrade * 0.5, 0);
-  const cam0 = await page.evaluate(() => window.__swiztWorld!.camera);
+  const cam0 = await page.evaluate(() => window.__velostubeWorld!.camera);
   await page.keyboard.press('c');
-  await expect.poll(() => page.evaluate(() => window.__swiztWorld!.camera)).not.toBe(cam0);
+  await expect.poll(() => page.evaluate(() => window.__velostubeWorld!.camera)).not.toBe(cam0);
 });

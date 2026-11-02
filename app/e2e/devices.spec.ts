@@ -34,7 +34,7 @@ test('BLE debug page works with a simulated device', async ({ page }) => {
   const download = page.waitForEvent('download');
   await page.getByTestId('debug-export').click();
   const file = await download;
-  expect(file.suggestedFilename()).toMatch(/^swizt-ble-.*\.json$/);
+  expect(file.suggestedFilename()).toMatch(/^velostube-ble-.*\.json$/);
 });
 
 test('pair a simulated Tacx over FE-C and drive ERG + SIM', async ({ page }) => {
@@ -55,8 +55,8 @@ test('pair a simulated Tacx over FE-C and drive ERG + SIM', async ({ page }) => 
     .poll(() =>
       page.evaluate(() => {
         const s = (
-          window as unknown as { __swiztSim: () => { mode: string; sim: { gradePct: number } } }
-        ).__swiztSim();
+          window as unknown as { __velostubeSim: () => { mode: string; sim: { gradePct: number } } }
+        ).__velostubeSim();
         return `${s.mode} ${s.sim.gradePct.toFixed(1)}`;
       }),
     )

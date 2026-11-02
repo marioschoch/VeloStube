@@ -1,5 +1,5 @@
 import type { Context, Hono } from 'hono';
-import { isValidRoomCode, ROOM_CODE_ALPHABET, type RouteRef } from '@swizt/shared';
+import { isValidRoomCode, ROOM_CODE_ALPHABET, type RouteRef } from '@velostube/shared';
 import type { Env } from './env';
 
 type AppEnv = { Bindings: Env; Variables: { userId: string } };
@@ -53,8 +53,8 @@ export function roomRoutes(app: Hono<AppEnv>, auth: Mw): void {
     if (c.req.header('Upgrade') !== 'websocket') return c.json({ error: 'expected websocket' }, 426);
     const uid = c.get('userId');
     const headers = new Headers(c.req.raw.headers);
-    headers.set('X-Swizt-User', uid);
-    headers.set('X-Swizt-Name', encodeURIComponent(await displayName(c.env, uid)));
+    headers.set('X-VeloStube-User', uid);
+    headers.set('X-VeloStube-Name', encodeURIComponent(await displayName(c.env, uid)));
     return stub(c.env, code).fetch(new Request('https://room/ws', { headers }));
   });
 }

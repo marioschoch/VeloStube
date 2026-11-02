@@ -1,6 +1,6 @@
-# Swizt — Project Spec
+# VeloStube — Project Spec
 
-Working name: **Swizt** (Swiss German for an indoor bike). A personal, Zwift-like indoor cycling web app for Mario and up to ~10 friends.
+Working name: **VeloStube** (Swiss German for an indoor bike). A personal, Zwift-like indoor cycling web app for Mario and up to ~10 friends.
 
 This file is the single source of truth. Claude Code: read all of it before writing code. Keep `docs/PROGRESS.md` updated as you go.
 

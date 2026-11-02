@@ -189,7 +189,7 @@ export function toZwo(w: Workout, ftp: number): string {
   emit(w.steps, true, true);
   return [
     '<workout_file>',
-    '  <author>Swizt</author>',
+    '  <author>VeloStube</author>',
     `  <name>${esc(w.name)}</name>`,
     `  <description>${esc(w.description ?? '')}</description>`,
     '  <sportType>bike</sportType>',

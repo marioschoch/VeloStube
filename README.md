@@ -1,4 +1,4 @@
-# Swizt
+# VeloStube
 
 A personal, Zwift-like indoor cycling web app for desktop Chrome — for Mario and up to ~10 friends.
 Smart trainers over Web Bluetooth (FTMS, Tacx FE-C, Wahoo legacy), virtual shifting with the Zwift Cog
@@ -45,7 +45,7 @@ Open **http://localhost:5173** in Chrome (Web Bluetooth needs `localhost` or HTT
 - Ride shortcuts: `Space` pause · `←`/`→` shift · `↑`/`↓` ERG ±5 W · `L` lap · `C` camera · `F` fullscreen ·
   `Esc` menu.
 - **Remembered devices** (auto-reconnect without the chooser) need
-  `chrome://flags/#enable-web-bluetooth-new-permissions-backend` → _Enabled_. Without it Swizt shows a one-click
+  `chrome://flags/#enable-web-bluetooth-new-permissions-backend` → _Enabled_. Without it VeloStube shows a one-click
   "Neu verbinden" button.
 
 ### Strava in local dev (optional)
@@ -60,20 +60,20 @@ Open **http://localhost:5173** in Chrome (Web Bluetooth needs `localhost` or HTT
 ```sh
 pnpm test                # unit + integration (app: Vitest/Node; worker: Vitest in workerd with real D1/R2)
 pnpm e2e                 # Playwright against the simulator (starts Vite itself)
-SWIZT_E2E_WORKER=1 pnpm e2e e2e/multiplayer.spec.ts   # two browser contexts against `wrangler dev`
+VELOSTUBE_E2E_WORKER=1 pnpm e2e e2e/multiplayer.spec.ts   # two browser contexts against `wrangler dev`
 pnpm run ci              # lint + format check + typecheck + all tests + build (what GitHub Actions runs)
 ```
 
-First E2E run on a new machine: `pnpm --filter @swizt/app exec playwright install chromium`.
+First E2E run on a new machine: `pnpm --filter @velostube/app exec playwright install chromium`.
 `e2e/bench.spec.ts` measures fps at 1080p on "low" and only runs where a real GPU is available.
 
 ---
 
 ## 4. Deploy from scratch (Cloudflare Pages + Workers)
 
-Architecture: the React app is a **Cloudflare Pages** project (`swizt`). Its Pages Function
+Architecture: the React app is a **Cloudflare Pages** project (`velostube`). Its Pages Function
 `app/functions/api/[[path]].ts` forwards every `/api/*` request (incl. group-ride WebSockets) through a service
-binding to the **Worker** `swizt-api` (Hono + Durable Objects + D1 + R2). App and API therefore share one origin
+binding to the **Worker** `velostube-api` (Hono + Durable Objects + D1 + R2). App and API therefore share one origin
 — session cookies and WebSockets work on `*.pages.dev` without CORS or a custom domain.
 Everything fits in Cloudflare's free tier for ~10 riders.
 
@@ -86,9 +86,9 @@ pnpm wrangler login      # opens the browser; check with: pnpm wrangler whoami
 ### 4.2 Strava API application (skip if you only want guest mode for now)
 
 1. Go to **https://www.strava.com/settings/api** and create an app:
-   - _Application Name_: Swizt · _Category_: Training · _Website_: `https://swizt.pages.dev` (adjust later)
-   - _Authorization Callback Domain_: `swizt.pages.dev` — use the real domain the setup script prints at the end
-     (Cloudflare picks e.g. `swizt-abc.pages.dev` if `swizt` is taken). Only the host, no `https://`.
+   - _Application Name_: VeloStube · _Category_: Training · _Website_: `https://velostube.pages.dev` (adjust later)
+   - _Authorization Callback Domain_: `velostube.pages.dev` — use the real domain the setup script prints at the end
+     (Cloudflare picks e.g. `velostube-abc.pages.dev` if `velostube` is taken). Only the host, no `https://`.
 2. Note the **Client ID** and **Client Secret**.
 
 ### 4.3 One command
@@ -101,11 +101,11 @@ STRAVA_CLIENT_ID=12345 STRAVA_CLIENT_SECRET=abc… pnpm cf:setup
 idempotent — re-running only creates what is missing. It:
 
 1. checks the wrangler login,
-2. creates the D1 database `swizt` and writes its id into `worker/wrangler.jsonc`,
-3. creates the R2 bucket `swizt-files`,
-4. creates the Pages project `swizt` and writes its origin into `APP_ORIGIN` in `worker/wrangler.jsonc`,
+2. creates the D1 database `velostube` and writes its id into `worker/wrangler.jsonc`,
+3. creates the R2 bucket `velostube-files`,
+4. creates the Pages project `velostube` and writes its origin into `APP_ORIGIN` in `worker/wrangler.jsonc`,
 5. applies the D1 migrations (`worker/migrations/`) remotely,
-6. deploys the Worker `swizt-api` (Durable Object class `Room` included),
+6. deploys the Worker `velostube-api` (Durable Object class `Room` included),
 7. sets the Worker secrets that are missing: `SESSION_SECRET`, `TOKEN_ENC_KEY` (random, **never rotated** — it
    encrypts the stored Strava tokens), `STRAVA_VERIFY_TOKEN`, `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`,
 8. builds the app and deploys it to Pages (production branch `main`),
@@ -113,14 +113,14 @@ idempotent — re-running only creates what is missing. It:
    the first time Strava credentials are set.
 
 Options: `--dry-run` (show what would change), `--origin https://ride.example.ch` (custom domain; also add it
-under _Pages → swizt → Custom domains_), `--strava-webhook` (re-create the webhook subscription),
+under _Pages → velostube → Custom domains_), `--strava-webhook` (re-create the webhook subscription),
 `--rotate-session` (new session secret, logs everyone out).
 
 **Commit** the updated `worker/wrangler.jsonc` (database id and `APP_ORIGIN` are not secret).
 
 ### 4.4 After the first deploy
 
-1. Open the printed URL (e.g. `https://swizt.pages.dev`) in Chrome → **Einstellungen → Mit Strava verbinden**.
+1. Open the printed URL (e.g. `https://velostube.pages.dev`) in Chrome → **Einstellungen → Mit Strava verbinden**.
 2. Make sure the Strava app's _Authorization Callback Domain_ matches the printed host.
 3. **Friends**: new Strava apps allow only their owner to log in ("single player"). In the Strava API settings
    request an **athlete capacity of 10**; until Strava approves it, friends get an error at login.
@@ -131,19 +131,19 @@ under _Pages → swizt → Custom domains_), `--strava-webhook` (re-create the w
 
 ```sh
 pnpm run deploy                                   # Worker, then app (note: `run` — `pnpm deploy` is a pnpm built-in)
-pnpm --filter @swizt/worker db:migrate:remote     # only when a new file appeared in worker/migrations/
+pnpm --filter @velostube/worker db:migrate:remote     # only when a new file appeared in worker/migrations/
 ```
 
 ### 4.6 Troubleshooting
 
-| Symptom                                  | Check                                                                                                  |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Strava login: "redirect_uri invalid"     | Strava app _Authorization Callback Domain_ = the app's host (no scheme, no path).                      |
-| Login works for you, not for friends     | Strava athlete capacity still 1 (§4.4).                                                                |
-| `/api/...` returns 500 / Worker errors   | `pnpm wrangler tail swizt-api` streams the Worker logs; `pnpm wrangler secret list` shows set secrets. |
-| Pages deploy says the service is missing | Deploy the Worker first (`pnpm --filter @swizt/worker run deploy`).                                    |
-| Group ride lobby never connects          | Logged in? Group rides need a Strava login. WebSockets go through the same `/api` proxy.               |
-| No Bluetooth chooser                     | Desktop Chrome only, HTTPS or localhost; macOS: System Settings → Privacy → Bluetooth → Chrome.        |
+| Symptom                                  | Check                                                                                                      |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Strava login: "redirect_uri invalid"     | Strava app _Authorization Callback Domain_ = the app's host (no scheme, no path).                          |
+| Login works for you, not for friends     | Strava athlete capacity still 1 (§4.4).                                                                    |
+| `/api/...` returns 500 / Worker errors   | `pnpm wrangler tail velostube-api` streams the Worker logs; `pnpm wrangler secret list` shows set secrets. |
+| Pages deploy says the service is missing | Deploy the Worker first (`pnpm --filter @velostube/worker run deploy`).                                    |
+| Group ride lobby never connects          | Logged in? Group rides need a Strava login. WebSockets go through the same `/api` proxy.                   |
+| No Bluetooth chooser                     | Desktop Chrome only, HTTPS or localhost; macOS: System Settings → Privacy → Bluetooth → Chrome.            |
 
 ---
 
@@ -158,5 +158,5 @@ scripts/   cloudflare-setup.mjs
 docs/      PROGRESS.md, HARDWARE_TESTS.md, PROTOCOLS.md
 ```
 
-Notes: FIT files are written with manufacturer **development (255)** — Swizt never pretends to be a Garmin
+Notes: FIT files are written with manufacturer **development (255)** — VeloStube never pretends to be a Garmin
 device. Garmin Connect, ANT+ USB sticks, Safari/iOS and public sign-up are deliberately out of scope.

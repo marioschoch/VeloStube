@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const withWorker = process.env.SWIZT_E2E_WORKER === '1';
+const withWorker = process.env.VELOSTUBE_E2E_WORKER === '1';
 
 export default defineConfig({
   testDir: './e2e',
@@ -35,7 +35,7 @@ export default defineConfig({
     ...(withWorker
       ? [
           {
-            command: 'pnpm --filter @swizt/worker dev:e2e',
+            command: 'pnpm --filter @velostube/worker dev:e2e',
             url: 'http://127.0.0.1:8787/api/health',
             reuseExistingServer: true,
             timeout: 120_000,

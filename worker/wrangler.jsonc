@@ -1,8 +1,8 @@
 {
-  // Swizt API worker: Hono + Durable Objects (rooms) + D1 + R2.
+  // VeloStube API worker: Hono + Durable Objects (rooms) + D1 + R2.
   // `pnpm cf:setup` (scripts/cloudflare-setup.mjs) creates D1/R2, fills in database_id + APP_ORIGIN and deploys.
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "swizt-api",
+  "name": "velostube-api",
   "main": "src/index.ts",
   "compatibility_date": "2026-10-01",
   "compatibility_flags": ["nodejs_compat"],
@@ -14,17 +14,17 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "swizt",
-      // Filled in by `pnpm cf:setup` (or paste the id printed by `wrangler d1 create swizt`).
+      "database_name": "velostube",
+      // Filled in by `pnpm cf:setup` (or paste the id printed by `wrangler d1 create velostube`).
       "database_id": "00000000-0000-0000-0000-000000000000",
       "migrations_dir": "migrations",
     },
   ],
-  "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "swizt-files" }],
+  "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "velostube-files" }],
   "vars": {
     // Public origin of the frontend (Pages), used for the Strava OAuth redirect and Secure cookies.
     // Written by `pnpm cf:setup`; local dev overrides it with --var APP_ORIGIN:http://localhost:5173.
-    "APP_ORIGIN": "https://swizt.pages.dev",
+    "APP_ORIGIN": "https://velostube.pages.dev",
   },
   // Secrets (set with `wrangler secret put <NAME>`, or in worker/.dev.vars for local dev):
   //   STRAVA_CLIENT_ID, STRAVA_CLIENT_SECRET, STRAVA_VERIFY_TOKEN, SESSION_SECRET, TOKEN_ENC_KEY

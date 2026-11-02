@@ -8,10 +8,10 @@ function readSimFlag(): boolean {
     const params = new URLSearchParams(window.location.search);
     if (params.has('sim')) {
       const on = params.get('sim') !== '0';
-      sessionStorage.setItem('swizt.sim', on ? '1' : '0');
+      sessionStorage.setItem('velostube.sim', on ? '1' : '0');
       return on;
     }
-    return sessionStorage.getItem('swizt.sim') === '1';
+    return sessionStorage.getItem('velostube.sim') === '1';
   } catch {
     return false;
   }

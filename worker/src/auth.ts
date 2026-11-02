@@ -29,8 +29,8 @@ async function hmacKey(secret: string): Promise<CryptoKey> {
   ]);
 }
 
-export const SESSION_COOKIE = 'swizt_session';
-export const STATE_COOKIE = 'swizt_oauth_state';
+export const SESSION_COOKIE = 'velostube_session';
+export const STATE_COOKIE = 'velostube_oauth_state';
 export const SESSION_TTL_SEC = 60 * 60 * 24 * 60; // 60 days
 
 export interface SessionPayload {

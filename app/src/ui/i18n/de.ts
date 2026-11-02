@@ -1,6 +1,6 @@
 /** German (de-CH). Swiss spelling: "ss", never "ß". */
 export const de = {
-  'app.name': 'Swizt',
+  'app.name': 'VeloStube',
   'nav.home': 'Start',
   'nav.devices': 'Geräte',
   'nav.ride': 'Fahren',

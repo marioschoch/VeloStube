@@ -2,7 +2,7 @@
  * After a redeploy, an open tab may ask for page chunks that no longer exist (hashed file names change).
  * Reload once to fetch the new index.html; the guard prevents a reload loop if the chunk is really broken.
  */
-const KEY = 'swizt.chunkReloadAt';
+const KEY = 'velostube.chunkReloadAt';
 
 export function isChunkLoadError(err: unknown): boolean {
   const msg = err instanceof Error ? err.message : String(err);

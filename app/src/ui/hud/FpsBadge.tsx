@@ -10,7 +10,7 @@ export function FpsBadge() {
   const [downgraded, setDowngraded] = useState<QualityPreset | null>(null);
   useEffect(() => {
     const id = setInterval(() => {
-      const w = window.__swiztWorld;
+      const w = window.__velostubeWorld;
       setS(w ? { fps: w.fps, quality: w.quality } : null);
     }, 1000);
     let hide: ReturnType<typeof setTimeout> | undefined;

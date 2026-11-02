@@ -199,7 +199,7 @@ importers:
       '@noble/ciphers':
         specifier: ^2.4.0
         version: 2.4.0
-      '@swizt/shared':
+      '@velostube/shared':
         specifier: workspace:*
         version: link:../shared
       dexie:
@@ -284,7 +284,7 @@ importers:
 
   worker:
     dependencies:
-      '@swizt/shared':
+      '@velostube/shared':
         specifier: workspace:*
         version: link:../shared
       hono:

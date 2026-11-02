@@ -9,7 +9,7 @@ let hr: SimHrDevice | null = null;
 let click: SimClickDevice | null = null;
 const extra = new Map<string, FakeDevice>();
 
-const PROTOCOL_KEY = 'swizt.simTrainer';
+const PROTOCOL_KEY = 'velostube.simTrainer';
 
 /** Which trainer the simulator pretends to be: `?simTrainer=fec` (Tacx FE-C) or FTMS (default), per tab. */
 export function simTrainerProtocol(): SimTrainerProtocol {

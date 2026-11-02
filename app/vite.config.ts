@@ -3,7 +3,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath, URL } from 'node:url';
 
-const workerUrl = process.env.SWIZT_WORKER_URL ?? 'http://127.0.0.1:8787';
+const workerUrl = process.env.VELOSTUBE_WORKER_URL ?? 'http://127.0.0.1:8787';
 
 export default defineConfig({
   plugins: [react()],

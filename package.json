@@ -1,26 +1,26 @@
 {
-  "name": "swizt",
+  "name": "velostube",
   "private": true,
   "version": "0.1.0",
-  "description": "Swizt — personal Zwift-like indoor cycling web app",
+  "description": "VeloStube — personal Zwift-like indoor cycling web app",
   "type": "module",
   "packageManager": "pnpm@12.16.1",
   "engines": {
     "node": ">=22"
   },
   "scripts": {
-    "dev": "concurrently -k -n app,worker -c cyan,magenta \"pnpm --filter @swizt/app dev\" \"pnpm --filter @swizt/worker dev\"",
+    "dev": "concurrently -k -n app,worker -c cyan,magenta \"pnpm --filter @velostube/app dev\" \"pnpm --filter @velostube/worker dev\"",
     "build": "pnpm -r build",
     "test": "pnpm -r --workspace-concurrency=1 test",
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "e2e": "pnpm --filter @swizt/app e2e",
+    "e2e": "pnpm --filter @velostube/app e2e",
     "ci": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
-    "deploy": "pnpm --filter @swizt/worker run deploy && pnpm --filter @swizt/app run deploy",
+    "deploy": "pnpm --filter @velostube/worker run deploy && pnpm --filter @velostube/app run deploy",
     "cf:setup": "node scripts/cloudflare-setup.mjs",
-    "wrangler": "pnpm --filter @swizt/worker exec wrangler"
+    "wrangler": "pnpm --filter @velostube/worker exec wrangler"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",

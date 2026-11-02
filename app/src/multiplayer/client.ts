@@ -12,7 +12,7 @@ import {
   type RoomPhase,
   type RouteRef,
   type ServerMessage,
-} from '@swizt/shared';
+} from '@velostube/shared';
 import { create } from 'zustand';
 import { draftReduction } from '@/physics/draft';
 import { getSession } from '@/ride/manager';

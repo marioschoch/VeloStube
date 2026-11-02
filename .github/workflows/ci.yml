@@ -19,6 +19,6 @@ jobs:
       - run: pnpm format:check
       - run: pnpm typecheck
       - run: pnpm test
-      - run: pnpm --filter @swizt/app build
-      - run: pnpm --filter @swizt/app exec playwright install --with-deps chromium
+      - run: pnpm --filter @velostube/app build
+      - run: pnpm --filter @velostube/app exec playwright install --with-deps chromium
       - run: pnpm e2e

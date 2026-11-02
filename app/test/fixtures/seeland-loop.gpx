@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="swizt-fixture" xmlns="http://www.topografix.com/GPX/1/1">
+<gpx version="1.1" creator="velostube-fixture" xmlns="http://www.topografix.com/GPX/1/1">
   <metadata><name>Seeland Testschlaufe</name></metadata>
   <wpt lat="46.986650" lon="7.130000"><name>Gemüsefeld</name></wpt>
   <wpt lat="47.3769" lon="8.5417"><name>Zürich (weit weg)</name></wpt>

@@ -21,7 +21,7 @@ test('ride in the simulator, finish, summary, valid FIT download', async ({ page
   const dl = page.waitForEvent('download');
   await page.getByTestId('download-fit').click();
   const file = await dl;
-  expect(file.suggestedFilename()).toMatch(/^swizt-\d{8}-\d{4}\.fit$/);
+  expect(file.suggestedFilename()).toMatch(/^velostube-\d{8}-\d{4}\.fit$/);
   const bytes = new Uint8Array(readFileSync((await file.path())!));
   const fit = decodeFit(bytes);
   expect(fit.ok).toBe(true);

@@ -28,19 +28,24 @@ test('3D world holds ≥ 55 fps at 1080p on "low"', async ({ page }) => {
   await page.getByTestId('setup-start').click();
   await expect(page.getByTestId('world-canvas')).toBeVisible();
   // let all chunks within ±2 km load
-  await page.waitForFunction(() => (window.__swiztWorld?.chunks.length ?? 0) >= 9, null, { timeout: 30_000 });
+  await page.waitForFunction(() => (window.__velostubeWorld?.chunks.length ?? 0) >= 9, null, {
+    timeout: 30_000,
+  });
   await page.waitForTimeout(3000);
   const samples: { fps: number; frameMs: number }[] = [];
   for (let i = 0; i < 10; i++) {
     await page.waitForTimeout(1000);
     samples.push(
-      await page.evaluate(() => ({ fps: window.__swiztWorld!.fps, frameMs: window.__swiztWorld!.frameMs })),
+      await page.evaluate(() => ({
+        fps: window.__velostubeWorld!.fps,
+        frameMs: window.__velostubeWorld!.frameMs,
+      })),
     );
   }
-  const info = await page.evaluate(() => window.__swiztWorld!.info());
+  const info = await page.evaluate(() => window.__velostubeWorld!.info());
   const avg = samples.reduce((s, x) => s + x.fps, 0) / samples.length;
   const cpu = samples.reduce((s, x) => s + x.frameMs, 0) / samples.length;
-  const quality = await page.evaluate(() => window.__swiztWorld!.quality);
+  const quality = await page.evaluate(() => window.__velostubeWorld!.quality);
   console.log(
     `quality=${quality} avg fps=${avg.toFixed(1)} min=${Math.min(...samples.map((s) => s.fps)).toFixed(1)} cpu=${cpu.toFixed(2)} ms`,
     JSON.stringify(info),

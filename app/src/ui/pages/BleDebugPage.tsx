@@ -213,7 +213,7 @@ export function BleDebugPage() {
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `swizt-ble-${(device?.name ?? 'device').replace(/\W+/g, '_')}-${Date.now()}.json`;
+    a.download = `velostube-ble-${(device?.name ?? 'device').replace(/\W+/g, '_')}-${Date.now()}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
   }

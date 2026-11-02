@@ -100,13 +100,13 @@ function cookiesFrom(res: Response): Record<string, string> {
 async function login(): Promise<string> {
   const start = await req('/api/auth/strava/login');
   const state = new URL(start.headers.get('Location')!).searchParams.get('state')!;
-  const stateCookie = cookiesFrom(start).swizt_oauth_state!;
+  const stateCookie = cookiesFrom(start).velostube_oauth_state!;
   const cb = await req(`/api/auth/strava/callback?code=abc&state=${state}&scope=read,activity:write`, {
-    headers: { Cookie: `swizt_oauth_state=${stateCookie}` },
+    headers: { Cookie: `velostube_oauth_state=${stateCookie}` },
   });
   expect(cb.status).toBe(302);
   expect(cb.headers.get('Location')).toBe('http://localhost:5173/einstellungen?login=ok');
-  return `swizt_session=${cookiesFrom(cb).swizt_session}`;
+  return `velostube_session=${cookiesFrom(cb).velostube_session}`;
 }
 
 describe('Strava OAuth login', () => {
@@ -119,7 +119,7 @@ describe('Strava OAuth login', () => {
     expect(loc.searchParams.get('client_id')).toBe('test-client');
     expect(loc.searchParams.get('redirect_uri')).toBe('http://localhost:5173/api/auth/strava/callback');
     const setCookie = res.headers.getSetCookie().join(';');
-    expect(setCookie).toContain('swizt_oauth_state=');
+    expect(setCookie).toContain('velostube_oauth_state=');
     expect(setCookie).toContain('HttpOnly');
   });
 
@@ -144,11 +144,11 @@ describe('Strava OAuth login', () => {
 
   it('rejects a mismatching state and missing session', async () => {
     const res = await req('/api/auth/strava/callback?code=abc&state=forged&scope=activity:write', {
-      headers: { Cookie: 'swizt_oauth_state=bogus' },
+      headers: { Cookie: 'velostube_oauth_state=bogus' },
     });
     expect(res.headers.get('Location')).toContain('login=state');
     expect((await req('/api/me')).status).toBe(401);
-    expect((await req('/api/me', { headers: { Cookie: 'swizt_session=forged.sig' } })).status).toBe(401);
+    expect((await req('/api/me', { headers: { Cookie: 'velostube_session=forged.sig' } })).status).toBe(401);
   });
 });
 

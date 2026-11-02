@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 type SimState = { mode: string; sim: { gradePct: number }; commands: number; power: number };
 const sim = (page: Page) =>
-  page.evaluate(() => (window as unknown as { __swiztSim: () => SimState }).__swiztSim());
+  page.evaluate(() => (window as unknown as { __velostubeSim: () => SimState }).__velostubeSim());
 const gear = async (page: Page) => Number(await page.getByTestId('gear-value').textContent());
 
 async function pairTrainer(page: Page) {

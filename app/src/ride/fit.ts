@@ -1,6 +1,6 @@
 /**
  * FIT activity export (SPEC §10.3) with the Garmin FIT SDK.
- * file_id.manufacturer = "development" (255) — Swizt never spoofs Garmin.
+ * file_id.manufacturer = "development" (255) — VeloStube never spoofs Garmin.
  * Messages: file_id, developer_data_id + field_description (VS debug), device_info, event start/stop,
  * record (1 Hz), lap, session (cycling / virtual_activity), activity.
  */
@@ -12,7 +12,7 @@ type Loose = Record<string, unknown>;
 const m = (x: Loose): Mesg => x as unknown as Mesg;
 
 const SEMICIRCLES = 2 ** 31 / 180;
-const SWIZT_APP_ID = [
+const VELOSTUBE_APP_ID = [
   0x53, 0x77, 0x69, 0x7a, 0x74, 0x2d, 0x76, 0x73, 0x2d, 0x64, 0x65, 0x62, 0x75, 0x67, 0x00, 0x01,
 ];
 
@@ -75,7 +75,7 @@ export function encodeRideFit(ride: RideRecord, samples: RideSample[]): Uint8Arr
 
   const developerDataIdMesg = m({
     developerDataIndex: 0,
-    applicationId: SWIZT_APP_ID,
+    applicationId: VELOSTUBE_APP_ID,
     applicationVersion: 1,
   });
   const fieldDescriptions = {
@@ -134,7 +134,7 @@ export function encodeRideFit(ride: RideRecord, samples: RideSample[]): Uint8Arr
       deviceIndex: 'creator',
       manufacturer: 'development',
       product: 1,
-      productName: 'Swizt',
+      productName: 'VeloStube',
       softwareVersion: 0.1,
     }),
   );
@@ -277,5 +277,5 @@ export function decodeFit(bytes: Uint8Array): DecodedFit {
 export function fitFileName(ride: RideRecord): string {
   const d = new Date(ride.startedAt);
   const pad = (n: number) => String(n).padStart(2, '0');
-  return `swizt-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.fit`;
+  return `velostube-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.fit`;
 }

@@ -14,7 +14,7 @@ import {
   type RoomPhase,
   type RouteRef,
   type ServerMessage,
-} from '@swizt/shared';
+} from '@velostube/shared';
 import type { Env } from './env';
 
 interface RoomMeta {
@@ -90,8 +90,8 @@ export class Room extends DurableObject<Env> {
     if (!this.meta) return Response.json({ error: 'not_found' }, { status: 404 });
     if (url.pathname.endsWith('/info')) return Response.json(this.lobby());
     if (request.headers.get('Upgrade') === 'websocket') {
-      const riderId = request.headers.get('X-Swizt-User');
-      const name = decodeURIComponent(request.headers.get('X-Swizt-Name') ?? 'Fahrer');
+      const riderId = request.headers.get('X-VeloStube-User');
+      const name = decodeURIComponent(request.headers.get('X-VeloStube-Name') ?? 'Fahrer');
       if (!riderId) return new Response('unauthorized', { status: 401 });
       const pair = new WebSocketPair();
       const [client, server] = [pair[0], pair[1]];

@@ -15,7 +15,7 @@ async function setStatus(rideId: string, strava: StravaStatus): Promise<void> {
 export function rideDescription(r: RideRecord): string {
   const s = r.summary;
   const parts = [
-    `Swizt indoor ride${r.routeName ? ` – ${r.routeName}` : ''}${r.workoutName ? ` – ${r.workoutName}` : ''}`,
+    `VeloStube indoor ride${r.routeName ? ` – ${r.routeName}` : ''}${r.workoutName ? ` – ${r.workoutName}` : ''}`,
     `NP ${Math.round(s.np)} W · IF ${s.if.toFixed(2)} · TSS ${Math.round(s.tss)}`,
   ];
   return parts.join('\n');

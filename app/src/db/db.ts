@@ -28,7 +28,7 @@ export interface KvRow {
 }
 
 /** Local-first storage (SPEC §13). */
-export class SwiztDB extends Dexie {
+export class VeloStubeDB extends Dexie {
   settings!: EntityTable<SettingsRow, 'key'>;
   workouts!: EntityTable<Workout, 'id'>;
   plans!: EntityTable<PlannedRide, 'id'>;
@@ -39,7 +39,7 @@ export class SwiztDB extends Dexie {
   elevationCache!: EntityTable<ElevationCacheRow, 'hash'>;
   kv!: EntityTable<KvRow, 'key'>;
 
-  constructor(name = 'swizt') {
+  constructor(name = 'velostube') {
     super(name);
     this.version(1).stores({
       settings: 'key',
@@ -55,4 +55,4 @@ export class SwiztDB extends Dexie {
   }
 }
 
-export const db = new SwiztDB();
+export const db = new VeloStubeDB();

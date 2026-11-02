@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Swizt — one-command Cloudflare setup and deploy (README → "Deploy").
+ * VeloStube — one-command Cloudflare setup and deploy (README → "Deploy").
  *
  * Idempotent: every run only creates what is missing, then deploys the Worker and the Pages app.
  *
@@ -33,10 +33,10 @@ const WRANGLER = join(
   process.platform === 'win32' ? 'wrangler.cmd' : 'wrangler',
 );
 
-const D1_NAME = 'swizt';
-const R2_BUCKET = 'swizt-files';
-const PAGES_PROJECT = 'swizt';
-const WORKER_NAME = 'swizt-api';
+const D1_NAME = 'velostube';
+const R2_BUCKET = 'velostube-files';
+const PAGES_PROJECT = 'velostube';
+const WORKER_NAME = 'velostube-api';
 const PLACEHOLDER_DB_ID = '00000000-0000-0000-0000-000000000000';
 
 const args = process.argv.slice(2);
@@ -267,7 +267,7 @@ function deployApp() {
   step(`Build + deploy Pages app "${PAGES_PROJECT}"`);
   // `pnpm run deploy`, not `pnpm deploy` (that is pnpm's own built-in command).
   mustSucceed(
-    run('pnpm', ['--filter', '@swizt/app', 'run', 'deploy'], { cwd: ROOT, mutating: true }),
+    run('pnpm', ['--filter', '@velostube/app', 'run', 'deploy'], { cwd: ROOT, mutating: true }),
     'app deploy',
   );
   done('deployed');
@@ -314,7 +314,7 @@ async function ensureStravaWebhook(origin, strava) {
 // ---------------------------------------------------------------------------------------------------------
 
 async function main() {
-  console.log(bold(`Swizt → Cloudflare${DRY ? ' (dry run)' : ''}`));
+  console.log(bold(`VeloStube → Cloudflare${DRY ? ' (dry run)' : ''}`));
   checkLogin();
   ensureD1();
   ensureR2();
@@ -328,7 +328,7 @@ async function main() {
   const host = new URL(origin).host;
   if (DRY)
     return console.log(`\n${bold('Dry run finished')} — nothing was changed. Target origin: ${origin}`);
-  console.log(`\n${green(bold('Done.'))} Swizt runs at ${bold(origin)}\n`);
+  console.log(`\n${green(bold('Done.'))} VeloStube runs at ${bold(origin)}\n`);
   console.log('Next steps (once):');
   console.log(`  • Strava app settings → "Authorization Callback Domain" = ${bold(host)}`);
   console.log('  • Strava API dashboard → raise athlete capacity to 10 for your friends (SPEC §11.3).');
