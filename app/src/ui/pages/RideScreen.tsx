@@ -10,6 +10,8 @@ import { RideHud } from '@/ui/hud/RideHud';
 import { SimPanel } from '@/ui/components/SimPanel';
 import { RideStage } from '@/ui/hud/RideStage';
 import { WorkoutPanel } from '@/ui/hud/WorkoutPanel';
+import { RouteMapPanel, RouteProfilePanel } from '@/ui/hud/RouteHud';
+import { FpsBadge } from '@/ui/hud/FpsBadge';
 import type { RideMode } from '@/store/settingsModel';
 
 export function RideScreen() {
@@ -63,13 +65,19 @@ export function RideScreen() {
     <div className="ride-screen" data-testid="ride-screen">
       <RideStage />
       <RideHud />
-      {view.workout && stage === '3d' && (
-        <div className="ride-bottom">
+      <div className="ride-bottom">
+        {view.workout && stage === '3d' && (
           <div style={{ flex: '0 1 760px' }}>
             <WorkoutPanel />
           </div>
+        )}
+        <div style={{ marginLeft: 'auto' }}>
+          <RouteProfilePanel />
         </div>
-      )}
+      </div>
+      <div className="ride-right">
+        <RouteMapPanel />
+      </div>
       <div className="ride-topbar">
         <span className="badge" data-testid="ride-mode">
           {t(`mode.${view.effectiveMode}` as 'mode.erg')}
@@ -78,6 +86,7 @@ export function RideScreen() {
         </span>
         {view.ergFactor < 0.999 && <span className="badge warn">{t('ride.lowCadence')}</span>}
         {view.lap > 1 && <span className="badge">{t('ride.lap', { n: view.lap })}</span>}
+        <FpsBadge />
         <button className="ghost" onClick={() => setMenu(true)} data-testid="ride-menu-open">
           {t('ride.menu')} (Esc)
         </button>

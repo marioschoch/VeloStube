@@ -216,6 +216,11 @@ export class RideSession {
   /** ERG on/off toggle for workouts (SPEC §7.2): off → VS, target shown only. */
   workoutErgEnabled = true;
 
+  /** performance.now() of the last physics tick (for render extrapolation). */
+  get lastTickMs(): number {
+    return this.lastTick;
+  }
+
   get power3s(): number {
     if (this.power3.length === 0) return 0;
     return this.power3.reduce((s, x) => s + x.p, 0) / this.power3.length;

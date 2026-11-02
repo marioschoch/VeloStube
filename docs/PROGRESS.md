@@ -10,7 +10,7 @@ Status legend: ✅ done & tested · 🟡 done, **unverified on real hardware** �
 | P1    | Device layer: FTMS, CPS, HR, Wahoo legacy, write queue, reconnect, simulator, BLE debug page, basic HUD | ✅ 🟡  |
 | P2    | Ride session, recorder, crash recovery, metrics, summary, FIT export                                    | ✅     |
 | P3    | Workouts: model, runner, editor, templates (both FTP tests), .zwo, planner                              | ✅     |
-| P4    | Routes + physics + world: GPX/swisstopo, demo route, Three.js, landmarks, minimap, profile, SIM         | ⬜     |
+| P4    | Routes + physics + world: GPX/swisstopo, demo route, Three.js, landmarks, minimap, profile, SIM         | ✅ 🟡  |
 | P5    | Virtual shifting A + B, estimator, Click (flag), button mapping, keyboard                               | ⬜     |
 | P6    | Backend: Strava auth, D1/R2 sync, Strava upload + webhook, elevation proxy                              | ⬜     |
 | P7    | Multiplayer: DO rooms, lobby, interpolation, avatars, drafting, rider list                              | ⬜     |
@@ -83,6 +83,29 @@ Status legend: ✅ done & tested · 🟡 done, **unverified on real hardware** �
 - Tests: +16 unit (flatten/ramps/runner/ramp-test termination through a session, FTP proposals, `.zwo`
   round-trip under jsdom), +2 E2E (plan → start from home → 3-min workout → summary/FIT/laps → plan done;
   ramp test → FTP proposal → accept).
+
+### P4 — Routes, world, SIM mode ✅ (🟡 SIM feel on the KICKR unverified)
+
+- Route pipeline: GPX (trk/rte + named wpt) → LV95 (proj4, tested against official REFRAME points, < 2 m) →
+  uniform ≈10 m resampling (loops periodic) → swisstopo profile (POST, ≤ 2000 points/chunk, cached by geometry
+  hash in IndexedDB, Worker-proxy retry on network/CORS errors, GPX `<ele>` fallback outside CH or on failure) →
+  median(5) + Gaussian(σ 30 m) → grade over ±25 m clamped ±25 % → ascent, climbs (≥ 500 m, ≥ 3 %), loop flag
+  (≤ 100 m). Named waypoints within 300 m become signposts.
+- Built-in synthetic **Demo-Rundkurs Emmental** (~12 km loop, rolling hills + 2 km climb), works offline.
+- Three.js world: 500 m chunks kept within ±2 km (disposed outside), Catmull-Rom road ribbon with edge/centre
+  markings, 300 m terrain strip with valley slopes + noise (vertex-coloured meadow), fog, Alps silhouette ring,
+  seeded landmarks from primitives (fir forests via InstancedMesh, chalets with balcony, chapel, cows on flat
+  sections, km markers, climb banners, summit signs with Swiss flag, start/finish arch, waypoint signposts),
+  low-poly avatar with cadence-driven pedalling + name tag, chase/high/first-person camera (C), origin
+  re-centring > 20 km, quality presets, FPS meter + auto-downgrade (< 45 fps for 5 s).
+- Leaflet minimap with swisstopo WMTS + attribution; elevation profile (whole route, climbs, marker,
+  next 2 km by grade); Routes page with step progress; route picker.
+- **Benchmark**: headless Chromium with ANGLE/Metal on the dev Mac uses the real _Intel Iris Plus_ GPU:
+  **60 fps (vsync cap) at 1920×1080 on "low"**, 0.5 ms CPU/frame, ~30 draw calls (`e2e/bench.spec.ts`; skipped
+  where only SwiftShader exists, e.g. Linux CI).
+- Tests: +15 unit (LV95, GPX, resampling/filters/grades/climbs, swisstopo chunking/cache/fallback/proxy with
+  mocked fetch, demo loop continuity), +3 E2E (GPX import → 1-min free ride with trainer grade updates; demo
+  route grade = road × difficulty + camera toggle; fps benchmark).
 
 ## Decisions
 

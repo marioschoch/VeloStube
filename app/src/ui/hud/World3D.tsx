@@ -1,0 +1,111 @@
+import { useEffect, useRef } from 'react';
+import { World } from '@/world/World';
+import { FpsMeter } from '@/world/fps';
+import { downgrade } from '@/world/quality';
+import { getOthers } from '@/world/others';
+import { cameraEvents } from '@/ride/actions';
+import { getSession } from '@/ride/manager';
+import { getSettings, useSettings } from '@/store/settings';
+
+declare global {
+  interface Window {
+    __swiztWorld?: {
+      fps: number;
+      frameMs: number;
+      quality: string;
+      chunks: number[];
+      info: () => unknown;
+      camera: string;
+    };
+  }
+}
+
+/** Mounts the Three.js world and drives it from the active session (imperative, no React in the hot path). */
+export function World3D() {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const quality = useSettings((s) => s.settings.quality);
+  const worldRef = useRef<World | null>(null);
+
+  useEffect(() => {
+    const canvas = ref.current;
+    const session = getSession();
+    if (!canvas || !session || !session.course.route) return;
+    const world = new World(canvas, session.course, getSettings().quality);
+    worldRef.current = world;
+    const meter = new FpsMeter();
+    const resize = () => world.resize(canvas.clientWidth, canvas.clientHeight);
+    resize();
+    const ro = new ResizeObserver(resize);
+    ro.observe(canvas);
+    const offCam = cameraEvents.on(() => world.toggleCamera());
+    let renderD = session.courseD;
+    let last = performance.now();
+    let raf = 0;
+    const L = session.course.length;
+    const loop = (now: number) => {
+      raf = requestAnimationFrame(loop);
+      const s = getSession();
+      if (!s) return;
+      const dt = Math.min(0.1, (now - last) / 1000);
+      last = now;
+      const t0 = performance.now();
+      // Extrapolate the 20 Hz physics position, then chase it smoothly.
+      const ahead = Math.min(0.1, Math.max(0, (now - s.lastTickMs) / 1000));
+      let target = s.courseD + s.v * s.direction * ahead;
+      if (s.course.loop && Number.isFinite(L)) {
+        let delta = target - renderD;
+        if (delta > L / 2) delta -= L;
+        if (delta < -L / 2) delta += L;
+        target = renderD + delta;
+      }
+      renderD += s.v * s.direction * dt;
+      renderD += (target - renderD) * (1 - Math.exp(-dt * 8));
+      if (s.course.loop && Number.isFinite(L)) renderD = ((renderD % L) + L) % L;
+      const st = getSettings();
+      world.frame(
+        dt,
+        {
+          id: 'self',
+          name: st.displayName,
+          color: st.riderColor,
+          d: renderD,
+          lane: 0.9,
+          cadence: s.live.cadenceRpm,
+          speed: s.v,
+          direction: s.direction,
+          opacity: 1,
+        },
+        getOthers(),
+      );
+      if (meter.tick(dt, performance.now() - t0)) {
+        const next = downgrade(world.quality);
+        if (next) {
+          world.setQuality(next);
+          void useSettings.getState().update({ quality: next });
+        }
+      }
+      window.__swiztWorld = {
+        fps: meter.fps,
+        frameMs: meter.frameMs,
+        quality: world.quality,
+        chunks: world.loadedChunks,
+        info: () => world.info(),
+        camera: world.rig.mode,
+      };
+    };
+    raf = requestAnimationFrame(loop);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      offCam();
+      world.dispose();
+      worldRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    worldRef.current?.setQuality(quality);
+  }, [quality]);
+
+  return <canvas ref={ref} className="world-canvas" data-testid="world-canvas" />;
+}

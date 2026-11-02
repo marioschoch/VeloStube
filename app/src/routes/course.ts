@@ -91,8 +91,14 @@ export class RouteCourse implements Course {
       };
     }
     const i = Math.min(this.index(d), p.length - 2);
-    const a = p[i]!;
-    const b = p[i + 1]!;
+    let a = p[i]!;
+    let b = p[i + 1]!;
+    // Loops are periodic (no duplicated closing point): past the last point, interpolate towards the start.
+    const lastP = p[p.length - 1]!;
+    if (this.loop && d >= lastP.d) {
+      a = lastP;
+      b = { ...p[0]!, d: this.length };
+    }
     const seg = b.d - a.d || 1;
     const t = Math.max(0, Math.min(1, (d - a.d) / seg));
     const lerp = (u: number, v: number) => u + (v - u) * t;

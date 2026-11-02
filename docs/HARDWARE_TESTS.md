@@ -69,4 +69,16 @@ Run them in order; each step says what to look for and what to send back (usuall
 2. Stop pedalling hard (cadence < 50 rpm for 5 s) at exhaustion → "Workout beendet (Kadenz < 50 rpm)".
 3. Finish → the summary shows **Neue FTP: … W** = 0.75 × best 1-min power. Accept or ignore.
 
+## 6. SIM mode on the demo route + frame rate on the Intel Mac
+
+1. **Einstellungen**: trainer difficulty 50 %, quality **Tief**. **Fahren → Demo-Rundkurs Emmental**, mode **SIM**.
+2. Expected: on the 2 km climb (orange in the profile) the resistance rises noticeably; downhill it gets light.
+   The grade in the HUD vs. what you feel should be roughly "half" (difficulty 50 %).
+3. Set difficulty to 100 % and 0 % (Einstellungen) and repeat a short climb: 0 % should feel flat.
+4. FPS: the badge at the top right shows e.g. `60 fps · low`. Run fullscreen at 1080p for 10 min.
+   Expected ≥ 55 fps on "low". Try "Mittel"/"Hoch": if it drops below 45 fps for 5 s Swizt switches down
+   automatically (badge changes).
+5. Import one of your own Swiss GPX files under **Routen**. Expected: progress through all six steps, source
+   "swisstopo", climbs listed; the swisstopo map shows the route. Ride it for a few minutes.
+
 _Further sections are added phase by phase._

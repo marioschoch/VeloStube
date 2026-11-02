@@ -1,0 +1,59 @@
+import type { QualityPreset } from '@/store/settingsModel';
+
+/** Quality presets (SPEC §9.5): draw distance, shadows, instance density. */
+export interface QualityConfig {
+  pixelRatioMax: number;
+  antialias: boolean;
+  /** Camera far plane / fog end (m). */
+  drawDistance: number;
+  fogNear: number;
+  shadows: boolean;
+  /** 0..1 multiplier for trees/props. */
+  density: number;
+  /** Lateral terrain resolution (m). */
+  terrainStep: number;
+  /** Along-route terrain resolution (m). */
+  terrainAlong: number;
+}
+
+export const QUALITY: Record<QualityPreset, QualityConfig> = {
+  low: {
+    pixelRatioMax: 1,
+    antialias: false,
+    drawDistance: 1600,
+    fogNear: 250,
+    shadows: false,
+    density: 0.6,
+    terrainStep: 25,
+    terrainAlong: 20,
+  },
+  medium: {
+    pixelRatioMax: 1.25,
+    antialias: false,
+    drawDistance: 2100,
+    fogNear: 400,
+    shadows: false,
+    density: 0.85,
+    terrainStep: 15,
+    terrainAlong: 10,
+  },
+  high: {
+    pixelRatioMax: 2,
+    antialias: true,
+    drawDistance: 2400,
+    fogNear: 500,
+    shadows: true,
+    density: 1.2,
+    terrainStep: 10,
+    terrainAlong: 10,
+  },
+};
+
+export const CHUNK_M = 500;
+/** Chunks kept loaded around the rider: ±2 km (SPEC §9.1). */
+export const LOAD_RADIUS_M = 2000;
+export const RECENTER_M = 20_000;
+
+export function downgrade(q: QualityPreset): QualityPreset | null {
+  return q === 'high' ? 'medium' : q === 'medium' ? 'low' : null;
+}
