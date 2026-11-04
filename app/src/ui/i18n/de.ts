@@ -233,6 +233,7 @@ export const de = {
   'routes.demo': 'Demo-Rundkurs',
   'routes.loop': 'Rundkurs',
   'routes.oneWay': 'Einweg',
+  'routes.outAndBack': 'Hin und zurück',
   'routes.ascent': 'Aufstieg',
   'routes.climbs': 'Anstiege',
   'routes.elevationSource': 'Höhenquelle',

@@ -63,13 +63,18 @@ test('free ride on the demo route: grade follows terrain × difficulty, camera t
   await expect.poll(() => page.evaluate(() => window.__velostubeWorld!.camera)).not.toBe(cam0);
 });
 
-test('built-in Chasseral route: real swisstopo terrain, map and profile', async ({ page }) => {
-  test.setTimeout(120_000);
+test('built-in Nods – Chasseral – Nods: real terrain, U-turn at the summit, same road back', async ({
+  page,
+}) => {
+  test.setTimeout(150_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
   await pairSim(page);
   await page.getByRole('link', { name: 'Routen', exact: true }).click();
-  await expect(page.getByTestId('routes-list')).toContainText('Chasseral ab Nods');
-  await page.getByTestId('routes-list').locator('tr', { hasText: 'Chasseral ab Nods' }).click();
-  await expect(page.getByTestId('route-preview')).toContainText('Chasseral ab Nods');
+  const row = page.getByTestId('routes-list').locator('tr', { hasText: 'Nods – Chasseral – Nods' });
+  await expect(row).toContainText('Hin und zurück');
+  await row.click();
+  await expect(page.getByTestId('route-preview')).toContainText('Nods – Chasseral – Nods');
   await expect(page.getByTestId('route-map')).toContainText('swisstopo');
 
   await page.goto('/fahren?route=builtin-chasseral');
@@ -82,18 +87,28 @@ test('built-in Chasseral route: real swisstopo terrain, map and profile', async 
   await expect
     .poll(() => page.evaluate(() => window.__velostubeWorld?.terrainTiles ?? 0), { timeout: 60_000 })
     .toBeGreaterThan(3);
-  // jump up the climb: altitude follows the real road
-  await page.evaluate(() =>
-    (window as unknown as { __velostubeTeleport: (d: number) => void }).__velostubeTeleport(14_500),
-  );
+  const teleport = (d: number) =>
+    page.evaluate(
+      (x) => (window as unknown as { __velostubeTeleport: (d: number) => void }).__velostubeTeleport(x),
+      d,
+    );
+  const elevation = async () =>
+    Number(
+      ((await page.getByTestId('ride-elevation').locator('.value').textContent()) ?? '0').replace(/\D/g, ''),
+    );
+  // up the climb: altitude follows the real road
+  await teleport(9_500);
+  await expect.poll(elevation).toBeGreaterThan(1400);
+  // ride through the U-turn at the summit (10.7 km)
+  await teleport(10_700);
+  await page.waitForTimeout(3000);
+  // on the way down the world reuses the road of the way up (chunks 0–21 cover the first 10.7 km)
+  await teleport(15_000);
+  await expect.poll(elevation).toBeLessThan(1400);
   await expect
-    .poll(async () =>
-      Number(
-        ((await page.getByTestId('ride-elevation').locator('.value').textContent()) ?? '0').replace(
-          /\D/g,
-          '',
-        ),
-      ),
-    )
-    .toBeGreaterThan(1400);
+    .poll(() => page.evaluate(() => window.__velostubeWorld!.chunks), { timeout: 20_000 })
+    .toContain(12);
+  const chunks = await page.evaluate(() => window.__velostubeWorld!.chunks);
+  expect(chunks.every((k) => k <= 21)).toBe(true);
+  expect(errors).toEqual([]);
 });

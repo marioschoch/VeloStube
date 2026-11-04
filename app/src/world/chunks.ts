@@ -10,6 +10,7 @@ import { CHUNK_M, LOAD_RADIUS_M, type QualityConfig } from './quality';
 import { COVER } from './terrain/data';
 import { flatRadius, type TerrainSampler } from './terrain/sampler';
 import { fbm, rng } from './rng';
+import { canonicalD, drawnAt, wantedChunks, type CourseLayout } from './retrace';
 import {
   chalet,
   chapel,
@@ -60,6 +61,8 @@ export function createMaterials(opts: { distanceBias?: boolean } = {}): WorldMat
 }
 
 interface Frame {
+  /** Course distance. */
+  d: number;
   p: THREE.Vector3;
   /** Unit lateral vector (to the right of travel direction). */
   r: THREE.Vector3;
@@ -119,6 +122,40 @@ export interface ChunkContext {
   offset: THREE.Vector3;
   /** Real terrain (built-in routes): no generated terrain strip or random forests; props sit on the terrain. */
   terrain?: TerrainSampler | null;
+  /** Repeated road (out-and-back, lollipops): built once, by the chunk of its first pass. */
+  layout: CourseLayout;
+  /** Signs of the whole course, each owned by the chunk that builds its road (set by the ChunkManager). */
+  signs?: SignEvent[];
+}
+
+/** A sign on the course: own course distance `d`, placed on the road at `at` (the first pass of that road). */
+export interface SignEvent {
+  chunk: number;
+  d: number;
+  at: number;
+  lateral: number;
+  rotate: number;
+  make: () => THREE.Object3D;
+}
+
+/** Indices of control points where the course turns back on itself (U-turns). */
+function cusps(ctrl: THREE.Vector3[]): number[] {
+  const chord = (k: number, dir: 1 | -1): THREE.Vector3 | null => {
+    for (let s = 1; s <= 2; s++) {
+      const j = k + dir * s;
+      if (j < 0 || j >= ctrl.length) return null;
+      const v = new THREE.Vector3(ctrl[j]!.x - ctrl[k]!.x, 0, ctrl[j]!.z - ctrl[k]!.z).multiplyScalar(dir);
+      if (v.lengthSq() >= 0.25) return v.normalize();
+    }
+    return null;
+  };
+  const out: number[] = [];
+  for (let k = 1; k < ctrl.length - 1; k++) {
+    const a = chord(k, -1);
+    const b = chord(k, 1);
+    if (a && b && a.dot(b) < -0.95 && (out.length === 0 || k - out[out.length - 1]! > 1)) out.push(k);
+  }
+  return out;
 }
 
 function framesFor(course: Course, d0: number, d1: number, step: number): Frame[] {
@@ -130,18 +167,55 @@ function framesFor(course: Course, d0: number, d1: number, step: number): Frame[
     const s = course.sample(j * 10);
     ctrl.push(new THREE.Vector3(s.x, s.y, s.z));
   }
-  const curve = new THREE.CatmullRomCurve3(ctrl, false, 'centripetal');
-  const segs = ctrl.length - 1;
+  // A spline through a U-turn hooks: split it there and run each piece straight on past the turning point.
+  const cuts = cusps(ctrl);
+  const bounds = [0, ...cuts, ctrl.length - 1];
+  const pieces = bounds.slice(0, -1).map((start, k) => {
+    const end = bounds[k + 1]!;
+    const pts = ctrl.slice(start, end + 1);
+    const pre = start > 0 && pts.length > 1;
+    const post = end < ctrl.length - 1 && pts.length > 1;
+    if (pre) pts.unshift(pts[0]!.clone().multiplyScalar(2).sub(pts[1]!));
+    if (post)
+      pts.push(
+        pts[pts.length - 1]!.clone()
+          .multiplyScalar(2)
+          .sub(pts[pts.length - 2]!),
+      );
+    return { start, end, pre, curve: new THREE.CatmullRomCurve3(pts, false, 'centripetal'), n: pts.length };
+  });
   const frames: Frame[] = [];
   for (let d = d0; d <= d1 + 1e-6; d += step) {
-    const u = Math.min(1, (d / 10 - first) / segs);
-    const p = curve.getPoint(u);
-    const t = curve.getTangent(u);
+    const f = d / 10 - first;
+    const piece = pieces.find((pc) => f <= pc.end + 1e-9) ?? pieces[pieces.length - 1]!;
+    const u = Math.max(0, Math.min(1, (f - piece.start + (piece.pre ? 1 : 0)) / (piece.n - 1)));
+    const p = piece.curve.getPoint(u);
+    const t = piece.curve.getTangent(u);
     t.y = 0;
+    if (t.lengthSq() < 1e-9) t.set(1, 0, 0);
     t.normalize();
-    frames.push({ p, t, r: new THREE.Vector3(-t.z, 0, t.x) });
+    frames.push({ d, p, t, r: new THREE.Vector3(-t.z, 0, t.x) });
   }
   return frames;
+}
+
+/** Consecutive frames whose road this chunk builds (repeated road is left to the chunk of its first pass). */
+function runsOf(frames: Frame[], layout: CourseLayout): Frame[][] {
+  const runs: Frame[][] = [];
+  let cur: Frame[] = [];
+  for (let i = 0; i < frames.length - 1; i++) {
+    const a = frames[i]!;
+    const b = frames[i + 1]!;
+    if (drawnAt(layout, (a.d + b.d) / 2)) {
+      if (cur.length === 0) cur.push(a);
+      cur.push(b);
+    } else if (cur.length) {
+      runs.push(cur);
+      cur = [];
+    }
+  }
+  if (cur.length) runs.push(cur);
+  return runs;
 }
 
 function ribbon(
@@ -150,13 +224,13 @@ function ribbon(
   offsetB: number,
   dy: number,
   color: THREE.Color,
-  every?: { on: number; period: number; step: number },
+  every?: { on: number; period: number },
 ): Geo | null {
   const pos: number[] = [];
   const col: number[] = [];
   for (let i = 0; i < frames.length - 1; i++) {
     if (every) {
-      const along = (i * every.step) % every.period;
+      const along = (((frames[i]!.d % every.period) + every.period) % every.period) + 1e-6;
       if (along >= every.on) continue;
     }
     const a = frames[i]!;
@@ -178,7 +252,7 @@ function ribbon(
   return g;
 }
 
-function buildRoad(frames: Frame[], step: number): Geo {
+function buildRoad(frames: Frame[]): Geo {
   const parts: Geo[] = [];
   const asphalt = new THREE.Color(0x3b3f45);
   const white = new THREE.Color(0xe8e8e2);
@@ -188,7 +262,7 @@ function buildRoad(frames: Frame[], step: number): Geo {
   parts.push(ribbon(frames, ROAD_HALF_WIDTH, ROAD_HALF_WIDTH + 0.7, -0.05, shoulder)!);
   parts.push(ribbon(frames, -ROAD_HALF_WIDTH + 0.15, -ROAD_HALF_WIDTH + 0.27, 0.02, white)!);
   parts.push(ribbon(frames, ROAD_HALF_WIDTH - 0.27, ROAD_HALF_WIDTH - 0.15, 0.02, white)!);
-  const dashes = ribbon(frames, -0.06, 0.06, 0.02, white, { on: 3, period: 9, step });
+  const dashes = ribbon(frames, -0.06, 0.06, 0.02, white, { on: 3, period: 9 });
   if (dashes) parts.push(dashes);
   return mergeAll(parts);
 }
@@ -259,9 +333,13 @@ export function buildChunk(index: number, ctx: ChunkContext): Chunk {
   const d1 = Math.min(L, d0 + CHUNK_M);
   const chunk = new Chunk(index, ctx.offset.clone());
   const roadStep = 2.5;
+  const lay = ctx.layout;
   const frames = framesFor(course, d0, d1, roadStep).map((f) => ({ ...f, p: f.p.clone().sub(ctx.offset) }));
-  const roadGeo = chunk.own(buildRoad(frames, roadStep));
-  chunk.group.add(new THREE.Mesh(roadGeo, ctx.mats.road));
+  const roadParts = runsOf(frames, lay).map(buildRoad);
+  for (const r of lay.reversals)
+    if (r >= d0 && r < d1 && drawnAt(lay, r - lay.step / 2))
+      roadParts.push(turningCircle(course, r, ctx.offset));
+  if (roadParts.length) chunk.group.add(new THREE.Mesh(chunk.own(mergeAll(roadParts)), ctx.mats.road));
 
   const tFrames = framesFor(course, d0, d1, q.terrainAlong).map((f) => ({
     ...f,
@@ -269,10 +347,14 @@ export function buildChunk(index: number, ctx: ChunkContext): Chunk {
   }));
   const real = ctx.terrain ?? null;
   if (!real) {
-    const terrain = new THREE.Mesh(chunk.own(buildTerrain(tFrames, ctx)), ctx.mats.terrain);
-    terrain.receiveShadow = q.shadows;
-    chunk.group.add(terrain);
+    for (const run of runsOf(tFrames, lay)) {
+      const terrain = new THREE.Mesh(chunk.own(buildTerrain(run, ctx)), ctx.mats.terrain);
+      terrain.receiveShadow = q.shadows;
+      chunk.group.add(terrain);
+    }
   }
+  /** Props only along road this chunk builds, so repeated road doesn't get a second set. */
+  const along = (f: Frame) => drawnAt(lay, f.d);
 
   const R = rng(ctx.seed ^ Math.imul(index + 1, 2654435761));
   const absE = route.meta.originE + ctx.offset.x;
@@ -301,7 +383,7 @@ export function buildChunk(index: number, ctx: ChunkContext): Chunk {
     const f = frameAt(tFrames, d0, q.terrainAlong, d0 + R() * (d1 - d0));
     const side = R() < 0.5 ? -1 : 1;
     const centerL = side * (30 + R() * 100);
-    const n = Math.round((15 + R() * 30) * q.density);
+    const n = along(f) ? Math.round((15 + R() * 30) * q.density) : 0;
     for (let k = 0; k < n; k++) {
       const l = centerL + (R() - 0.5) * 50;
       if (Math.abs(l) < 10) continue;
@@ -332,14 +414,14 @@ export function buildChunk(index: number, ctx: ChunkContext): Chunk {
     const f = frameAt(tFrames, d0, q.terrainAlong, d0 + 50 + R() * (d1 - d0 - 100));
     const side = R() < 0.5 ? -1 : 1;
     const p = yAt(f, side * (24 + R() * 14));
-    if (fits(p.x, p.z, [COVER.open, COVER.settlement]))
+    if (along(f) && fits(p.x, p.z, [COVER.open, COVER.settlement]))
       props.push(...transformParts(chalet(), p.x, p.y - 0.4, p.z, faceRoad(f, side)));
   }
   if (R() < 0.08) {
     const f = frameAt(tFrames, d0, q.terrainAlong, d0 + 50 + R() * (d1 - d0 - 100));
     const side = R() < 0.5 ? -1 : 1;
     const p = yAt(f, side * (30 + R() * 20));
-    if (fits(p.x, p.z, [COVER.open, COVER.settlement]))
+    if (along(f) && fits(p.x, p.z, [COVER.open, COVER.settlement]))
       props.push(...transformParts(chapel(), p.x, p.y - 0.3, p.z, faceRoad(f, side) + Math.PI / 2));
   }
   const avgGrade = Math.abs(course.sample((d0 + d1) / 2).gradePct);
@@ -347,7 +429,7 @@ export function buildChunk(index: number, ctx: ChunkContext): Chunk {
     const f = frameAt(tFrames, d0, q.terrainAlong, d0 + R() * (d1 - d0));
     const side = R() < 0.5 ? -1 : 1;
     const centerL = side * (18 + R() * 30);
-    const n = 3 + Math.floor(R() * 4);
+    const n = along(f) ? 3 + Math.floor(R() * 4) : 0;
     for (let k = 0; k < n; k++) {
       const p = yAt(f, centerL + (R() - 0.5) * 16);
       const along = (R() - 0.5) * 20;
@@ -363,18 +445,96 @@ export function buildChunk(index: number, ctx: ChunkContext): Chunk {
     chunk.group.add(mesh);
   }
 
-  // Signs: start/finish arch, km markers, climbs, waypoints
-  const placeSign = (obj: THREE.Object3D, d: number, lateral: number, rotate = 0) => {
-    const f = frameAt(frames, d0, roadStep, d);
-    const p = f.p.clone().addScaledVector(f.r, lateral);
-    obj.position.copy(p);
-    obj.rotation.y = Math.atan2(f.t.x, f.t.z) + rotate;
+  // Signs: start/finish arch, km markers, climbs, waypoints (owned by the chunk that builds their road)
+  for (const ev of ctx.signs ?? []) {
+    if (ev.chunk !== index) continue;
+    const s = course.sample(ev.at);
+    const t = directionAt(course, ev.d);
+    const r = new THREE.Vector3(-t.z, 0, t.x);
+    const obj = ev.make();
+    obj.position.set(s.x, s.y, s.z).sub(ctx.offset).addScaledVector(r, ev.lateral);
+    obj.rotation.y = Math.atan2(t.x, t.z) + ev.rotate;
     chunk.group.add(obj);
+  }
+  return chunk;
+}
+
+/** Unit travel direction at course distance d (x/z); at a U-turn the direction of approach. */
+function directionAt(course: Course, d: number): THREE.Vector3 {
+  const a = course.sample(d - 2);
+  const b = course.sample(d + 2);
+  const v = new THREE.Vector3(b.x - a.x, 0, b.z - a.z);
+  if (v.lengthSq() < 0.25) {
+    const c = course.sample(d - 6);
+    const e = course.sample(d);
+    v.set(e.x - c.x, 0, e.z - c.z);
+  }
+  if (v.lengthSq() < 1e-9) v.set(1, 0, 0);
+  return v.normalize();
+}
+
+/** Rounded end of the road where the course turns around: half a disc of asphalt with its shoulder. */
+function turningCircle(course: Course, r: number, offset: THREE.Vector3): Geo {
+  const s = course.sample(r);
+  const c = new THREE.Vector3(s.x, s.y, s.z).sub(offset);
+  const t = directionAt(course, r);
+  const side = new THREE.Vector3(-t.z, 0, t.x);
+  const pos: number[] = [];
+  const col: number[] = [];
+  const asphalt = new THREE.Color(0x3b3f45);
+  const shoulder = new THREE.Color(0x8f8a78);
+  const rim = (rad: number, phi: number, dy: number) =>
+    c
+      .clone()
+      .addScaledVector(t, rad * Math.cos(phi))
+      .addScaledVector(side, rad * Math.sin(phi))
+      .add(new THREE.Vector3(0, dy, 0));
+  const tri = (a: THREE.Vector3, b: THREE.Vector3, d: THREE.Vector3, color: THREE.Color) => {
+    // counter-clockwise seen from above (normal +y)
+    const up = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(d, a)).y > 0;
+    for (const v of up ? [a, b, d] : [a, d, b]) pos.push(v.x, v.y, v.z);
+    for (let k = 0; k < 3; k++) col.push(color.r, color.g, color.b);
   };
-  if (index === 0) placeSign(startArch(), 2, 0);
-  for (let km = Math.ceil(d0 / 1000) * 1000; km < d1; km += 1000) {
-    if (km === 0) continue;
-    placeSign(
+  const SEG = 14;
+  for (let k = 0; k < SEG; k++) {
+    const p0 = -Math.PI / 2 + (Math.PI * k) / SEG;
+    const p1 = -Math.PI / 2 + (Math.PI * (k + 1)) / SEG;
+    tri(c, rim(ROAD_HALF_WIDTH, p0, 0), rim(ROAD_HALF_WIDTH, p1, 0), asphalt);
+    const i0 = rim(ROAD_HALF_WIDTH, p0, -0.05);
+    const i1 = rim(ROAD_HALF_WIDTH, p1, -0.05);
+    const o0 = rim(ROAD_HALF_WIDTH + 0.7, p0, -0.05);
+    const o1 = rim(ROAD_HALF_WIDTH + 0.7, p1, -0.05);
+    tri(i0, o0, o1, shoulder);
+    tri(i0, o1, i1, shoulder);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+/**
+ * Every sign of the course with the chunk that places it. Signs on repeated road (the way back of an
+ * out-and-back) stand on the road of the first pass but face their own riders.
+ */
+export function signEvents(
+  course: Course,
+  route: ProcessedRoute,
+  layout: CourseLayout,
+  count: number,
+): SignEvent[] {
+  const L = course.length;
+  const out: SignEvent[] = [];
+  const add = (d: number, lateral: number, rotate: number, make: () => THREE.Object3D) => {
+    if (!(d >= 0 && d <= L)) return;
+    const at = canonicalD(layout, d);
+    const chunk = Math.max(0, Math.min(count - 1, Math.floor(at / CHUNK_M)));
+    out.push({ chunk, d, at, lateral, rotate, make });
+  };
+  add(Math.min(2, L), 0, 0, startArch);
+  for (let km = 1000; km < L; km += 1000) {
+    add(km, ROAD_HALF_WIDTH + 1.3, Math.PI, () =>
       signBoard(`${km / 1000} km`, {
         width: 1.2,
         height: 0.6,
@@ -383,59 +543,41 @@ export function buildChunk(index: number, ctx: ChunkContext): Chunk {
         fg: '#1b1b1b',
         posts: 1,
       }),
-      km,
-      ROAD_HALF_WIDTH + 1.3,
-      Math.PI,
     );
   }
   for (const c of route.climbs) {
-    if (c.startD >= d0 && c.startD < d1) {
-      placeSign(
-        signBoard(`Anstieg ${fmtNumber(c.lengthM / 1000, 1)} km · Ø ${fmtNumber(c.avgGradePct, 1)} %`, {
-          width: 7.4,
-          height: 1,
-          postHeight: 4.2,
-        }),
-        c.startD,
-        0,
-        Math.PI,
-      );
-    }
-    if (c.endD >= d0 && c.endD < d1) {
-      const alt = Math.round(course.sample(c.endD).y);
-      placeSign(
-        signBoard(`Passhöhe ${alt} m`, {
-          width: 2.6,
-          height: 0.9,
-          postHeight: 1.6,
-          bg: '#ffffff',
-          fg: '#d52b1e',
-          flag: true,
-        }),
-        c.endD,
-        ROAD_HALF_WIDTH + 2,
-        Math.PI,
-      );
-    }
+    add(c.startD, 0, Math.PI, () =>
+      signBoard(`Anstieg ${fmtNumber(c.lengthM / 1000, 1)} km · Ø ${fmtNumber(c.avgGradePct, 1)} %`, {
+        width: 7.4,
+        height: 1,
+        postHeight: 4.2,
+      }),
+    );
+    const alt = Math.round(course.sample(c.endD).y);
+    add(c.endD, ROAD_HALF_WIDTH + 2, Math.PI, () =>
+      signBoard(`Passhöhe ${alt} m`, {
+        width: 2.6,
+        height: 0.9,
+        postHeight: 1.6,
+        bg: '#ffffff',
+        fg: '#d52b1e',
+        flag: true,
+      }),
+    );
   }
   for (const w of route.waypoints) {
-    if (w.d >= d0 && w.d < d1) {
-      placeSign(
-        signBoard(w.name, {
-          width: 2.2,
-          height: 0.5,
-          postHeight: 1.8,
-          bg: '#8a5a33',
-          fg: '#fff6e0',
-          posts: 1,
-        }),
-        w.d,
-        -(ROAD_HALF_WIDTH + 2),
-        Math.PI,
-      );
-    }
+    add(w.d, -(ROAD_HALF_WIDTH + 2), Math.PI, () =>
+      signBoard(w.name, {
+        width: 2.2,
+        height: 0.5,
+        postHeight: 1.8,
+        bg: '#8a5a33',
+        fg: '#fff6e0',
+        posts: 1,
+      }),
+    );
   }
-  return chunk;
+  return out;
 }
 
 let sharedTree: THREE.BufferGeometry | null = null;
@@ -452,6 +594,7 @@ export class ChunkManager {
 
   constructor(private ctx: ChunkContext) {
     this.count = Math.max(1, Math.ceil(ctx.course.length / CHUNK_M));
+    this.ctx.signs = signEvents(ctx.course, ctx.route, ctx.layout, this.count);
   }
 
   setQuality(q: QualityConfig): void {
@@ -464,15 +607,9 @@ export class ChunkManager {
     for (const c of this.chunks.values()) c.group.position.copy(c.builtOffset).sub(offset);
   }
 
+  /** Chunks holding the road within ±LOAD_RADIUS of the rider, nearest first. */
   wanted(d: number): number[] {
-    const lo = Math.floor((d - LOAD_RADIUS_M) / CHUNK_M);
-    const hi = Math.floor((d + LOAD_RADIUS_M) / CHUNK_M);
-    const out = new Set<number>();
-    for (let k = lo; k <= hi; k++) {
-      if (this.ctx.course.loop) out.add(((k % this.count) + this.count) % this.count);
-      else if (k >= 0 && k < this.count) out.add(k);
-    }
-    return [...out];
+    return wantedChunks(this.ctx.layout, d, LOAD_RADIUS_M, CHUNK_M, this.count);
   }
 
   /** Load/unload around d. Builds at most `maxBuilds` chunks per call (nearest first) to avoid stutter. */
@@ -485,13 +622,7 @@ export class ChunkManager {
         this.chunks.delete(k);
       }
     }
-    const cur = Math.floor(d / CHUNK_M);
     const missing = want.filter((k) => !this.chunks.has(k));
-    const dist = (k: number) => {
-      const raw = Math.abs(k - (this.ctx.course.loop ? ((cur % this.count) + this.count) % this.count : cur));
-      return this.ctx.course.loop ? Math.min(raw, this.count - raw) : raw;
-    };
-    missing.sort((a, b) => dist(a) - dist(b));
     for (const k of missing.slice(0, maxBuilds)) {
       const c = buildChunk(k, this.ctx);
       c.group.position.copy(c.builtOffset).sub(this.ctx.offset);

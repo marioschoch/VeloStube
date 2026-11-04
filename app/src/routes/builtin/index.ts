@@ -5,7 +5,7 @@ import chasseralTerrain from './chasseral.terrain.bin?url';
 export const BUILTIN_ROUTES: BuiltinRouteDef[] = [
   {
     id: 'builtin-chasseral',
-    name: 'Chasseral ab Nods',
+    name: 'Nods – Chasseral – Nods',
     load: () => import('./chasseral.route.json').then((m) => m.default as BuiltinRouteData),
     terrainUrl: chasseralTerrain,
   },

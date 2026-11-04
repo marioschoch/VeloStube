@@ -5,6 +5,7 @@ import { deleteRoute, listRoutes } from '@/routes/library';
 import type { ProcessedRoute } from '@/routes/model';
 import { fmtNumber, useT, type MessageKey } from '@/ui/i18n';
 import { useAsync } from '@/ui/useAsync';
+import { ROUTE_KIND, routeKind } from '@/ui/routeKind';
 import { Minimap } from '@/ui/components/Minimap';
 import { ElevationProfile } from '@/ui/components/ElevationProfile';
 
@@ -109,7 +110,7 @@ export function RoutesPage() {
                   <td>
                     <strong>{r.meta.name}</strong>
                     <div className="dim small">
-                      {r.meta.loop ? t('routes.loop') : t('routes.oneWay')} · {t('routes.elevationSource')}:{' '}
+                      {t(ROUTE_KIND[routeKind(r)])} · {t('routes.elevationSource')}:{' '}
                       {t(`routes.source.${r.meta.elevationSource}` as MessageKey)} · {r.climbs.length}{' '}
                       {t('routes.climbs')}
                     </div>

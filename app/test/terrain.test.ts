@@ -16,21 +16,29 @@ const terrain = parseTerrain(
 );
 const route = processBuiltin(data);
 
-describe('built-in route Chasseral ab Nods', () => {
-  it('is the GPX track from Nods to the Chasseral with swisstopo elevations', () => {
+describe('built-in route Nods – Chasseral – Nods', () => {
+  it('is the GPX track from Nods up the Chasseral and back with swisstopo elevations', () => {
     expect(route.id).toBe('builtin-chasseral');
+    expect(route.meta.name).toBe('Nods – Chasseral – Nods');
     expect(route.meta.builtin).toBe(true);
     expect(route.meta.elevationSource).toBe('swisstopo');
-    expect(route.meta.distanceM / 1000).toBeGreaterThan(28.5);
-    expect(route.meta.distanceM / 1000).toBeLessThan(29.8);
-    expect(route.meta.loop).toBe(false); // start and finish are ~340 m apart in Nods
+    expect(route.meta.distanceM / 1000).toBeGreaterThan(21);
+    expect(route.meta.distanceM / 1000).toBeLessThan(21.9);
+    // starts and finishes in Nods, but is ridden once (out-and-back, not a loop)
+    expect(route.meta.loop).toBe(false);
+    const first = route.points[0]!;
+    const last = route.points[route.points.length - 1]!;
+    expect(Math.hypot(first.x - last.x, first.z - last.z)).toBeLessThan(5);
     const top = Math.max(...route.points.map((p) => p.y));
     expect(top).toBeGreaterThan(1580);
     expect(top).toBeLessThan(1610);
-    expect(route.points[0]!.y).toBeGreaterThan(850);
-    expect(route.points[0]!.y).toBeLessThan(880);
-    expect(route.meta.ascentM).toBeGreaterThan(700);
+    expect(first.y).toBeGreaterThan(880);
+    expect(first.y).toBeLessThan(920);
+    expect(route.meta.ascentM).toBeGreaterThan(650);
+    expect(route.meta.ascentM).toBeLessThan(800);
+    // the climbs are all on the way up
     expect(route.climbs.length).toBeGreaterThan(0);
+    for (const c of route.climbs) expect(c.endD).toBeLessThan(route.meta.distanceM / 2 + 100);
     expect(route.waypoints.map((w) => w.name)).toEqual(['Nods', 'Chasseral']);
     // 10 m points, grades within the clamp
     for (const p of route.points) expect(Math.abs(p.grade)).toBeLessThanOrEqual(25);

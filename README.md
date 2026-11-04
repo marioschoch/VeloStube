@@ -60,8 +60,9 @@ Open **http://localhost:5173** in Chrome (Web Bluetooth needs `localhost` or HTT
 GPX files in `GPX/` become built-in routes with the real swisstopo landscape in 3D:
 
 ```sh
-node scripts/build-routes.mjs            # all routes listed in ROUTES in the script
-node scripts/build-routes.mjs chasseral  # one route
+node scripts/build-routes.mjs                         # all routes listed in ROUTES in the script
+node scripts/build-routes.mjs chasseral               # one route
+node scripts/build-routes.mjs chasseral --route-only  # corrected GPX, keep the terrain (it must still cover it)
 ```
 
 The script samples swisstopo once (elevation along the track, elevation grids and land cover around it) and writes

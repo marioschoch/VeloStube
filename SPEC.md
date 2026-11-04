@@ -352,23 +352,28 @@ Map Warmup, Cooldown, SteadyState, IntervalsT, Ramp and FreeRide. In .zwo, power
    - If CORS blocks the request, proxy it through the Worker (`/api/elevation`).
    - Fall back to GPX `<ele>` if outside Switzerland or the API fails.
 5. Smooth: median filter (5) then Gaussian (σ ≈ 30 m). Compute grade over a ±25 m window and clamp to ±25 %.
-6. Derived data: total distance, total ascent, climbs (≥500 m long, ≥3 % average) with start/end/average grade, a loop flag (start and end within 100 m).
+6. Derived data: total distance, total ascent, climbs (≥500 m long, ≥3 % average) with start/end/average grade, a loop flag (start and end within 100 m **and** the route arrives heading the way it left; a route that ends at its start but arrives from the opposite direction is an out-and-back, not a loop).
 7. Store the processed route `{points: [{d, x, y, z, grade, lat, lon}], climbs, waypoints, meta}`. Save locally, and to R2 when logged in.
 
 ### 8.2 Route behavior
 
 - Loop routes repeat with a lap counter.
 - One-way routes end with a "finish" screen; offer "turn around".
+- Out-and-back routes (start = finish, e.g. up a pass and back down) are one-way routes that finish at the start.
+  Their U-turn is ridden on the road: riders swing from their lane to the opposite lane on a rounded road end.
+- Route lists label routes as *Rundkurs*, *Hin und zurück* or *Einweg*.
 
 ### 8.3 Built-in routes
 
 - A **synthetic** demo loop with rolling hills and one 2 km climb, generated in code, so the app works offline.
-- **Real routes from `/GPX`** (first: *Chasseral ab Nods*, 29 km, ≈ 960 m): `node scripts/build-routes.mjs` samples
+- **Real routes from `/GPX`** (first: *Nods – Chasseral – Nods*, 21.4 km, ≈ 720 m, out-and-back with the U-turn at
+  the summit): `node scripts/build-routes.mjs` samples
   swisstopo once (elevation every ≤ 10 m along the track, a 20 m elevation grid around the route, a 100 m grid
   ±12 km for the far view, VECTOR25 land cover) and writes `app/src/routes/builtin/`. The 3D world for these routes
   is the **real terrain**: 400 m tiles at 10 m around the rider with the road corridor carved in, forests from the
   land-cover map as instanced trees, far blocks out to ≈ 15 km (lakes included), and landmarks such as the Chasseral
-  transmitter. Imported GPX routes keep the generated strip world.
+  transmitter. Imported GPX routes keep the generated strip world. A corrected track that stays inside the existing
+  terrain can be rebuilt with `--route-only` (the terrain file is kept and checked to still cover the track).
 
 ### 8.4 UI
 
@@ -383,6 +388,10 @@ Map Warmup, Cooldown, SteadyState, IntervalsT, Ramp and FreeRide. In .zwo, power
 
 - Coordinates: x = E − originE, z = −(N − originN), y = height. The origin is the route start.
 - Chunks of 500 m along the route. Keep about ±2 km loaded around the rider, and dispose of everything else.
+- **Repeated road** (the way back of an out-and-back, the stem of a lollipop): stretches that run within 5 m of, and
+  parallel to, earlier route for ≥ 50 m are the same road. Its road, terrain strip and props are built once, by the
+  chunk of the first pass; riding the repeat loads those chunks. Its signs (km markers) stand on that road and face
+  their own riders. Hairpin legs are never merged (minimum run length).
 - Re-center the origin if the rider gets more than 20 km from it.
 
 ### 9.2 Geometry

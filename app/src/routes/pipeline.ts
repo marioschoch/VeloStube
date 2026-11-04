@@ -1,12 +1,14 @@
 /**
  * GPX import pipeline (SPEC §8.1):
  * parse → LV95 → resample 10 m → swisstopo elevation (cached, fallback GPX ele) → smooth → grades/climbs/loop → save.
+ * A loop must also carry on in its starting direction; an out-and-back ending at its start is ridden once.
  */
 import { db } from '@/db/db';
 import type { ElevationSource, ProcessedRoute, RoutePoint, Waypoint } from './model';
 import { parseGpx } from './gpx';
 import { insideSwitzerland, lv95ToWgs84, wgs84ToLv95 } from './lv95';
 import {
+  closesAsLoop,
   computeGrades,
   detectClimbs,
   resample,
@@ -33,8 +35,6 @@ export interface ImportResult {
   elevationSource: ElevationSource;
   warnings: string[];
 }
-
-export const LOOP_THRESHOLD_M = 100;
 
 /** Build the processed route from LV95 vertices + elevations (shared by GPX import and the demo route). */
 export function buildRoute(args: {
@@ -63,17 +63,12 @@ export function buildRoute(args: {
   const waypoints: Waypoint[] = [];
   for (const w of args.waypoints) {
     const p = wgs84ToLv95(w.lat, w.lon);
-    let best = 0;
-    let bestDist = Infinity;
-    for (let i = 0; i < e.length; i++) {
-      const dd = (e[i]! - p.e) ** 2 + (n[i]! - p.n) ** 2;
-      if (dd < bestDist) {
-        bestDist = dd;
-        best = i;
-      }
-    }
+    const dist = e.map((x, i) => Math.hypot(x - p.e, n[i]! - p.n));
+    const bestDist = dist.reduce((m, x) => Math.min(m, x), Infinity);
+    // Where the route passes twice (out-and-back), the waypoint belongs to the first pass.
+    const best = dist.findIndex((x) => x <= bestDist + 6);
     // Named waypoints become signposts if they are near the route (≤ 300 m).
-    if (bestDist <= 300 * 300) waypoints.push({ name: w.name, d: d[best]!, lat: w.lat, lon: w.lon });
+    if (bestDist <= 300) waypoints.push({ name: w.name, d: d[best]!, lat: w.lat, lon: w.lon });
   }
   return {
     id: args.id,
@@ -107,9 +102,7 @@ export async function importGpx(xml: string, opts: ImportOptions = {}): Promise<
     const { e, n } = wgs84ToLv95(p.lat, p.lon);
     return p.ele !== undefined ? { e, n, ele: p.ele } : { e, n };
   });
-  const first = planar[0]!;
-  const last = planar[planar.length - 1]!;
-  const loop = Math.hypot(last.e - first.e, last.n - first.n) <= LOOP_THRESHOLD_M;
+  const loop = closesAsLoop(planar);
   progress('project', 1);
 
   progress('resample', 0);

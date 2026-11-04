@@ -232,6 +232,23 @@ Status legend: ✅ done & tested · 🟡 done, **unverified on real hardware** �
   aborted tests), E2E: global onboarding state (Playwright `storageState` incl. IndexedDB), onboarding test, ramp
   test applies FTP automatically, Chasseral ride with real terrain.
 
+### P9.1 — Nods – Chasseral – Nods (out-and-back) ✅
+
+- The built-in route is now the intended GPX `GPX/nods-chasseral-nods.gpx`: Nods → Chasseral → Nods, 21.4 km,
+  ≈ 720 m, U-turn at the summit. The terrain file is unchanged (`build-routes.mjs --route-only` checks it still
+  covers the track by the full 1.6 km margin); route id `builtin-chasseral` kept.
+- **Out-and-back ≠ loop**: a route is a loop only if it also arrives heading the way it left (D43); otherwise it is
+  ridden once and finishes at the start. Lists say _Hin und zurück_.
+- **Repeated road built once** (`world/retrace.ts`, D44): every 10 m point is mapped to the first point on the same
+  road; chunks build road/terrain/props only for new road, riding the way back loads the chunks of the way up, signs
+  are owned by the chunk that builds their road. Previously the summit area had two overlapping road ribbons.
+- **U-turn**: the spline is split at the turning point (no hook), the road ends in a rounded turning circle, riders
+  follow a half ellipse from their lane to the other lane, the chase camera turns by angle around the rider, and the
+  look-ahead does not jump onto the way back. Waypoints on a road ridden twice belong to the first pass.
+- Tests: +7 unit (loop vs out-and-back, U-turn and repeated road on synthetic routes, hairpin legs stay apart,
+  lollipop, U-turn pose, the built-in route), E2E: Chasseral ride through the summit U-turn and down on the road of
+  the way up.
+
 ## Decisions
 
 | #   | Decision                                                                                                            | Why                                                                                                                                                                     |
@@ -278,11 +295,13 @@ Status legend: ✅ done & tested · 🟡 done, **unverified on real hardware** �
 | D40 | FTP: entered once, then only completed FTP tests change it (applied without confirmation)                           | Mario's call. Completion rules keep an aborted test from wiping a good FTP.                                                                                             |
 | D41 | Real terrain baked at build time from swisstopo (profile service + WMS), not fetched at ride time                   | Works offline, deterministic, ~400 profile requests once instead of on every ride; no GeoTIFF dependency.                                                               |
 | D42 | Terrain = carved 10 m tiles near the rider + holed far blocks, not per-route strips                                 | Strips overlap on switchbacks; one heightfield with the road corridor carved in keeps every road leg on the ground.                                                     |
+| D43 | Loop = same start/finish **and** same direction; out-and-back is one-way                                            | Riding an out-and-back "again" would start with a U-turn at the finish; laps make no sense there.                                                                       |
+| D44 | Repeated road is mapped to its first pass and built once (not de-duplicated by position at render time)             | Chunks follow course distance, so the way back would rebuild the same road: two ribbons z-fight and props double. The mapping keeps chunking as it is.                  |
 
 ## Open issues
 
-- **Not deployed yet.** The setup script was only run with `--dry-run` (read-only) against Mario's account; creating
-  resources and publishing is left to Mario (`pnpm cf:setup`, README §4). The Pages→Worker proxy is verified locally.
+- Deployed with `pnpm run deploy`: Pages `velostube` (velostube.pages.dev) and Worker `velostube-api`
+  (`/api/health` checked after each deploy).
 - Strava webhook registration in `cf:setup` is untested (needs real credentials) → HARDWARE_TESTS §12 step 6.
 - FE-C: page 71 status-code meanings come from one source (🟡); reserved bytes `0xFF` vs `0x00` (D10) 🔬 →
   HARDWARE_TESTS §11.

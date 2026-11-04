@@ -3,6 +3,7 @@ import { listRoutes } from '@/routes/library';
 import { DEMO_ROUTE_ID } from '@/routes/demo';
 import { fmtNumber, useT } from '@/ui/i18n';
 import { useAsync } from '@/ui/useAsync';
+import { ROUTE_KIND, routeKind } from '@/ui/routeKind';
 import { ElevationProfile } from './ElevationProfile';
 
 export function RoutePicker({
@@ -28,7 +29,7 @@ export function RoutePicker({
         {(routes ?? []).map((r) => (
           <option key={r.id} value={r.id}>
             {r.meta.name} · {fmtNumber(r.meta.distanceM / 1000, 1)} km · {Math.round(r.meta.ascentM)} hm ·{' '}
-            {r.meta.loop ? t('routes.loop') : t('routes.oneWay')}
+            {t(ROUTE_KIND[routeKind(r)])}
           </option>
         ))}
       </select>

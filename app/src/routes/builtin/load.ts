@@ -3,8 +3,8 @@
  * with the same pipeline as a GPX import (LV95 → 10 m resampling → smoothing → grades/climbs), but from
  * elevations sampled from swisstopo at build time, so it works offline.
  */
-import { buildRoute, LOOP_THRESHOLD_M } from '../pipeline';
-import { resample, type PlanarPoint } from '../geometry';
+import { buildRoute } from '../pipeline';
+import { closesAsLoop, resample, type PlanarPoint } from '../geometry';
 import { wgs84ToLv95 } from '../lv95';
 import type { ProcessedRoute } from '../model';
 import { BUILTIN_ROUTES } from './index';
@@ -22,9 +22,7 @@ export function builtinDef(id: string): BuiltinRouteDef | undefined {
 
 export function processBuiltin(data: BuiltinRouteData): ProcessedRoute {
   const planar: PlanarPoint[] = data.points.map(([lat, lon, ele]) => ({ ...wgs84ToLv95(lat, lon), ele }));
-  const first = planar[0]!;
-  const last = planar[planar.length - 1]!;
-  const loop = Math.hypot(last.e - first.e, last.n - first.n) <= LOOP_THRESHOLD_M;
+  const loop = closesAsLoop(planar);
   const rs = resample(planar, 10, loop);
   const route = buildRoute({
     id: data.id,

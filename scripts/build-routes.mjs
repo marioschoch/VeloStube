@@ -2,8 +2,9 @@
 /**
  * Builds the built-in routes from the GPX files in /GPX (run once per new GPX; output is committed):
  *
- *   node scripts/build-routes.mjs            # all GPX files listed in ROUTES below
- *   node scripts/build-routes.mjs chasseral  # one of them
+ *   node scripts/build-routes.mjs                         # all GPX files listed in ROUTES below
+ *   node scripts/build-routes.mjs chasseral               # one of them
+ *   node scripts/build-routes.mjs chasseral --route-only  # new track, keep the terrain file (must still cover it)
  *
  * For each route it writes to app/src/routes/builtin/:
  *   <slug>.route.json   — the GPX track densified to ≤ 10 m with swisstopo elevations (swissALTI3D via the
@@ -17,7 +18,7 @@ import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { deflateRawSync } from 'node:zlib';
+import { deflateRawSync, inflateRawSync } from 'node:zlib';
 import { decodePng } from './lib/png.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -30,8 +31,9 @@ const ROUTES = [
   {
     slug: 'chasseral',
     id: 'builtin-chasseral',
-    gpx: 'GPX/Chasseral from Nods.gpx',
-    name: 'Chasseral ab Nods',
+    // Out-and-back: up from Nods to the summit and back down the same road (U-turn at the top).
+    gpx: 'GPX/nods-chasseral-nods.gpx',
+    name: 'Nods – Chasseral – Nods',
     waypoints: [
       { name: 'Nods', at: 'start' },
       { name: 'Chasseral', at: 'highest' },
@@ -275,8 +277,27 @@ function alignedGrid(minE, minN, maxE, maxN, cell, align) {
   return { e0, n0: n1, cell, cols: Math.round((e1 - e0) / cell) + 1, rows: Math.round((n1 - s0) / cell) + 1 };
 }
 
+/** Header of an existing terrain file (grids, landmarks). */
+function readTerrainHeader(file) {
+  const raw = inflateRawSync(readFileSync(file));
+  const len = raw.readUInt32LE(0);
+  return JSON.parse(raw.subarray(4, 4 + len).toString('utf8'));
+}
+
+function writeRoute(cfg, dense, waypoints) {
+  mkdirSync(OUT, { recursive: true });
+  const route = {
+    id: cfg.id,
+    name: cfg.name,
+    source: 'swisstopo',
+    points: dense.map((p) => [+p.lat.toFixed(6), +p.lon.toFixed(6), +p.ele.toFixed(1)]),
+    waypoints,
+  };
+  writeFileSync(join(OUT, `${cfg.slug}.route.json`), JSON.stringify(route));
+}
+
 // ---------- one route ----------
-async function build(cfg) {
+async function build(cfg, { routeOnly = false } = {}) {
   console.log(`\n${cfg.name} (${cfg.gpx})`);
   const xml = readFileSync(join(ROOT, cfg.gpx), 'utf8');
   const raw = [...xml.matchAll(/<(?:trkpt|rtept)\s+lat="([-\d.]+)"\s+lon="([-\d.]+)"/g)].map((m) => ({
@@ -326,6 +347,34 @@ async function build(cfg) {
     const p = at(w);
     return { name: w.name, lat: +p.lat.toFixed(6), lon: +p.lon.toFixed(6) };
   });
+
+  if (routeOnly) {
+    // Keep the terrain: it must still cover the new track with the full near margin, landmarks off the road.
+    const terrainFile = join(OUT, `${cfg.slug}.terrain.bin`);
+    const head = readTerrainHeader(terrainFile);
+    if (head.routeId !== cfg.id) throw new Error(`${terrainFile} belongs to ${head.routeId}`);
+    const near = head.grids.find((g) => g.name === 'near');
+    const minE = near.e0;
+    const maxE = near.e0 + (near.cols - 1) * near.cell;
+    const maxN = near.n0;
+    const minN = near.n0 - (near.rows - 1) * near.cell;
+    const outside = dense.filter(
+      (p) =>
+        p.e - NEAR_MARGIN_M < minE ||
+        p.e + NEAR_MARGIN_M > maxE ||
+        p.n - NEAR_MARGIN_M < minN ||
+        p.n + NEAR_MARGIN_M > maxN,
+    ).length;
+    if (outside)
+      throw new Error(`${outside} track points too close to the terrain edge — rebuild without --route-only`);
+    for (const l of head.landmarks ?? []) {
+      const dmin = Math.min(...dense.map((p) => Math.hypot(p.e - l.e, p.n - l.n)));
+      if (dmin < 35) console.warn(`  ! landmark ${l.name} is ${dmin.toFixed(0)} m from the new track`);
+    }
+    writeRoute(cfg, dense, waypoints);
+    console.log(`  wrote ${cfg.slug}.route.json (${dense.length} points), kept ${cfg.slug}.terrain.bin`);
+    return;
+  }
 
   // Keep landmarks off the road (≥ 35 m from any track point).
   const landmarks = (cfg.landmarks ?? []).map((l) => {
@@ -434,14 +483,7 @@ async function build(cfg) {
 
   mkdirSync(OUT, { recursive: true });
   writeFileSync(join(OUT, `${cfg.slug}.terrain.bin`), file);
-  const route = {
-    id: cfg.id,
-    name: cfg.name,
-    source: 'swisstopo',
-    points: dense.map((p) => [+p.lat.toFixed(6), +p.lon.toFixed(6), +p.ele.toFixed(1)]),
-    waypoints,
-  };
-  writeFileSync(join(OUT, `${cfg.slug}.route.json`), JSON.stringify(route));
+  writeRoute(cfg, dense, waypoints);
   console.log(
     `  wrote ${cfg.slug}.route.json (${dense.length} points) and ${cfg.slug}.terrain.bin (${(file.length / 1024).toFixed(0)} KB)`,
   );
@@ -472,7 +514,9 @@ function camel(s) {
   return s.replace(/-(\w)/g, (_, c) => c.toUpperCase());
 }
 
-const only = process.argv[2];
-for (const cfg of ROUTES) if (!only || cfg.slug === only) await build(cfg);
+const args = process.argv.slice(2);
+const routeOnly = args.includes('--route-only');
+const only = args.find((a) => !a.startsWith('--'));
+for (const cfg of ROUTES) if (!only || cfg.slug === only) await build(cfg, { routeOnly });
 writeIndex();
 console.log('\nDone. Data © swisstopo.');

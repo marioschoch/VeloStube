@@ -12,6 +12,7 @@ import { CameraRig, type CameraMode } from './camera';
 import { ChunkManager, createMaterials, ROAD_HALF_WIDTH, type WorldMaterials } from './chunks';
 import { QUALITY, RECENTER_M, type QualityConfig } from './quality';
 import { hashSeed } from './rng';
+import { analyseCourse, reversalBetween, uTurnPose, type CourseLayout } from './retrace';
 import type { TerrainData } from './terrain/data';
 import { TerrainSampler } from './terrain/sampler';
 import { TerrainManager, type TerrainQuality } from './terrain/manager';
@@ -57,6 +58,8 @@ export class World {
   /** Real terrain (built-in routes with a terrain file), else the generated strip world. */
   private readonly terrain: TerrainManager | null = null;
   private readonly sampler: TerrainSampler | null = null;
+  /** Repeated road and U-turns of the course (out-and-back routes). */
+  private readonly layout: CourseLayout;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -81,6 +84,7 @@ export class World {
     this.camera = new THREE.PerspectiveCamera(62, 16 / 9, 0.3, real ? 45_000 : 9500);
     this.rig = new CameraRig(this.camera);
     this.seed = hashSeed(route.id);
+    this.layout = analyseCourse(route);
     this.minAlt = route.points.reduce((m, p) => Math.min(m, p.y), Infinity);
     if (real) {
       this.sampler = new TerrainSampler(terrainData, route);
@@ -145,6 +149,7 @@ export class World {
       mats: this.mats,
       offset: this.offset.clone(),
       terrain: this.sampler,
+      layout: this.layout,
     });
     return m;
   }
@@ -190,9 +195,31 @@ export class World {
   /** World position on the road at course distance d with a lateral offset. */
   positionAt(d: number, lateral: number, dir: 1 | -1): { p: THREE.Vector3; fwd: THREE.Vector3 } {
     const c = this.course;
+    const s = c.sample(d);
+    // Through a U-turn the rider rides a half ellipse to the other lane instead of flipping on the spot.
+    const r = reversalBetween(
+      this.layout,
+      d - 3 * Math.max(1, Math.abs(lateral)),
+      d + 3 * Math.max(1, Math.abs(lateral)),
+    );
+    const turn = r === null ? null : uTurnPose(r, d, lateral, dir);
+    if (r !== null && turn) {
+      const tip = c.sample(r);
+      const back = c.sample(r - 6);
+      const t = new THREE.Vector3(tip.x - back.x, 0, tip.z - back.z);
+      if (t.lengthSq() < 1e-6) t.set(Math.cos(tip.heading), 0, Math.sin(tip.heading));
+      t.normalize();
+      const right = new THREE.Vector3(-t.z, 0, t.x);
+      // relative to the plain course position, so the pose joins it seamlessly at the edges of the turn
+      const p = new THREE.Vector3(s.x, s.y + 0.02, s.z)
+        .sub(this.offset)
+        .addScaledVector(t, turn.along + Math.abs(d - r))
+        .addScaledVector(right, turn.right);
+      const fwd = t.clone().multiplyScalar(turn.fwdAlong).addScaledVector(right, turn.fwdRight).normalize();
+      return { p, fwd };
+    }
     const a = c.sample(d - 2);
     const b = c.sample(d + 2);
-    const s = c.sample(d);
     const fwd = new THREE.Vector3(b.x - a.x, 0, b.z - a.z);
     if (fwd.lengthSq() < 1e-6) fwd.set(Math.cos(s.heading), 0, Math.sin(s.heading));
     fwd.normalize().multiplyScalar(dir);
@@ -245,7 +272,12 @@ export class World {
       }
     }
 
-    const ahead = this.positionAt(self.d + 15 * self.direction, 0, self.direction).p;
+    // Look up the road; just before a U-turn "15 m on" is already on the way back, so look straight ahead.
+    const aheadD = self.d + 15 * self.direction;
+    const ahead =
+      reversalBetween(this.layout, self.d, aheadD) === null
+        ? this.positionAt(aheadD, 0, self.direction).p
+        : me.p.clone().addScaledVector(me.fwd, 15);
     this.rig.update(dt, me.p, me.fwd, ahead);
     const cam = this.camera.position;
     this.alps.position.set(cam.x, this.minAlt - this.offset.y - 150, cam.z);

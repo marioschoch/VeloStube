@@ -1,5 +1,5 @@
 /** Resampling, smoothing, grades, climbs (SPEC §8.1 steps 3, 5, 6). Pure functions on metric LV95 data. */
-import type { Climb } from './model';
+import type { Climb, ProcessedRoute } from './model';
 
 export interface PlanarPoint {
   e: number;
@@ -16,9 +16,49 @@ export interface Resampled {
 }
 
 export const RESAMPLE_M = 10;
+/** Start and finish closer than this: a loop or an out-and-back. */
+export const LOOP_THRESHOLD_M = 100;
 
 export function dist2(a: PlanarPoint, b: PlanarPoint): number {
   return Math.hypot(b.e - a.e, b.n - a.n);
+}
+
+/** Direction of the first (dir = 1) or last (dir = −1) ≈ `overM` metres, pointing in the direction of travel. */
+function endDirection(pts: PlanarPoint[], dir: 1 | -1, overM = 50): [number, number] | null {
+  const i0 = dir === 1 ? 0 : pts.length - 1;
+  const p = pts[i0]!;
+  let q = p;
+  for (let k = 1; k < pts.length; k++) {
+    q = pts[i0 + dir * k]!;
+    if (dist2(p, q) >= overM) break;
+  }
+  const de = (q.e - p.e) * dir;
+  const dn = (q.n - p.n) * dir;
+  const len = Math.hypot(de, dn);
+  return len > 1 ? [de / len, dn / len] : null;
+}
+
+/**
+ * A loop ends where it started *and* rides on in the starting direction. An out-and-back (Nods – Chasseral – Nods)
+ * also ends at its start, but arrives from the opposite direction: riding on would be a U-turn, so it is ridden
+ * once and finishes at the start.
+ */
+export function closesAsLoop(pts: PlanarPoint[], thresholdM = LOOP_THRESHOLD_M): boolean {
+  if (pts.length < 3 || dist2(pts[0]!, pts[pts.length - 1]!) > thresholdM) return false;
+  const out = endDirection(pts, 1);
+  const arrive = endDirection(pts, -1);
+  if (!out || !arrive) return true;
+  return out[0] * arrive[0] + out[1] * arrive[1] > -0.5;
+}
+
+export type RouteKind = 'loop' | 'outAndBack' | 'oneWay';
+
+/** Loop (laps), out-and-back (finishes where it started, e.g. up a pass and back down) or one-way (A → B). */
+export function routeKind(route: ProcessedRoute): RouteKind {
+  if (route.meta.loop) return 'loop';
+  const a = route.points[0];
+  const b = route.points[route.points.length - 1];
+  return a && b && Math.hypot(a.x - b.x, a.z - b.z) <= LOOP_THRESHOLD_M ? 'outAndBack' : 'oneWay';
 }
 
 /** Drop consecutive points closer than `minM`. */
