@@ -4,6 +4,8 @@ const withWorker = process.env.VELOSTUBE_E2E_WORKER === '1';
 
 export default defineConfig({
   testDir: './e2e',
+  // Every test starts as a rider who already entered their FTP once (see e2e/onboarding.spec.ts).
+  globalSetup: './e2e/global-setup.ts',
   timeout: 240_000,
   expect: { timeout: 15_000 },
   fullyParallel: false,
@@ -14,6 +16,7 @@ export default defineConfig({
     trace: 'retain-on-failure',
     acceptDownloads: true,
     viewport: { width: 1600, height: 900 },
+    storageState: 'e2e/.auth/onboarded.json',
   },
   projects: [
     {

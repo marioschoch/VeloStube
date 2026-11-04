@@ -6,13 +6,14 @@ import { draftReduction } from '@/physics/draft';
 import { VirtualShifter } from '@/trainer/virtualShifting';
 import { SimTrainerDevice } from '@/devices/sim/SimTrainerDevice';
 import { DEFAULT_SETTINGS, type Settings } from '@/store/settingsModel';
+import { BIKE, DRAFT, GEARS } from '@/physics/bike';
 import { G } from '@/physics/constants';
 
 const settings = (patch: Partial<Settings> = {}): Settings => ({ ...DEFAULT_SETTINGS, ...patch });
 
 describe('virtual gears (SPEC §5.2)', () => {
   it('24 gears, geometric 0.75 → 4.8', () => {
-    const r = gearRatios(DEFAULT_SETTINGS.gears);
+    const r = gearRatios(GEARS);
     expect(r).toHaveLength(24);
     expect(r[0]).toBeCloseTo(0.75, 10);
     expect(r[23]).toBeCloseTo(4.8, 10);
@@ -20,7 +21,7 @@ describe('virtual gears (SPEC §5.2)', () => {
     for (let i = 1; i < r.length; i++) expect(r[i]! / r[i - 1]!).toBeCloseTo(q, 10);
   });
   it('default gear is the one closest to chainring/cog (50/14)', () => {
-    const r = gearRatios(DEFAULT_SETTINGS.gears);
+    const r = gearRatios(GEARS);
     const g = defaultGear(r, physicalRatio(50, 14));
     for (const x of r) expect(Math.abs(r[g - 1]! - 50 / 14)).toBeLessThanOrEqual(Math.abs(x - 50 / 14));
   });
@@ -60,7 +61,7 @@ describe('VS force identity (SPEC §6.5)', () => {
 
 describe('shifting changes the required power as specified', () => {
   it('higher gear at the same cadence → higher P_req; matches v_virt physics', () => {
-    const vs = new VirtualShifter(settings());
+    const vs = new VirtualShifter();
     const base = {
       dt: 0.25,
       cadenceRpm: 90,
@@ -87,7 +88,7 @@ describe('shifting changes the required power as specified', () => {
         virtualRatio: vs.ratio,
         physicalRatio: 50 / 14,
         wheelM: 2.105,
-        rider: { massKg: 84, cda: 0.32 },
+        rider: { massKg: 75 + BIKE.massKg, cda: BIKE.cda },
         road: { gradePct: 0, difficultyPct: 50, altitudeM: 500, draft: 0 },
       }).pReq,
       6,
@@ -96,7 +97,7 @@ describe('shifting changes the required power as specified', () => {
   });
 
   it('a shift is applied immediately (no smoothing delay)', () => {
-    const vs = new VirtualShifter(settings());
+    const vs = new VirtualShifter();
     const inp = {
       dt: 0.25,
       cadenceRpm: 90,
@@ -122,7 +123,7 @@ describe('shifting changes the required power as specified', () => {
 function closedLoop(hiddenMassKg: number, minutes: number) {
   // Difficulty 100 % and real climbs: the trainer grade must vary enough to separate mass from offset.
   const s = settings({ vsStrategy: 'A', trainerDifficultyPct: 100 });
-  const vs = new VirtualShifter(s);
+  const vs = new VirtualShifter();
   const trainer = new SimTrainerDevice('t', 'sim', { massKg: hiddenMassKg, autoTick: false, tauSec: 1 });
   trainer.mode = 'sim';
   trainer.riderOverride = { mode: 'cadence', cadenceRpm: 90, powerW: 0, coasting: false };
@@ -188,7 +189,7 @@ describe('online estimator (SPEC §6.5)', () => {
 
 describe('strategy B (cadence-driven ERG)', () => {
   it('ERG target follows P_req with a low-pass, immediate on shift', () => {
-    const vs = new VirtualShifter(settings({ vsStrategy: 'B' }));
+    const vs = new VirtualShifter();
     const inp = {
       dt: 0.25,
       cadenceRpm: 90,
@@ -209,7 +210,7 @@ describe('strategy B (cadence-driven ERG)', () => {
 });
 
 describe('draft model (SPEC §9.4)', () => {
-  const cfg = DEFAULT_SETTINGS.draft;
+  const cfg = DRAFT;
   it('full at ≤ 1.5 m, linear to 0 at 8 m', () => {
     expect(draftReduction([1], cfg)).toBeCloseTo(0.3, 10);
     expect(draftReduction([1.5], cfg)).toBeCloseTo(0.3, 10);

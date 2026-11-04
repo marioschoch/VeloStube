@@ -40,9 +40,9 @@ export function RidesPage() {
                   <td>{Math.round(r.summary.tss)}</td>
                   <td>
                     {r.strava.state === 'done' ? (
-                      <span className="badge ok">✓</span>
+                      <span className="badge ok">Hochgeladen</span>
                     ) : r.strava.state === 'error' ? (
-                      <span className="badge err">!</span>
+                      <span className="badge err">Fehler</span>
                     ) : (
                       <span className="dim">–</span>
                     )}

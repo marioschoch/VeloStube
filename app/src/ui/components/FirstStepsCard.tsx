@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { getRemembered } from '@/ble/registry';
 import { useDevices } from '@/store/devices';
 import { useSettings } from '@/store/settings';
+import { needsFtp } from '@/store/settingsModel';
 import { useT } from '@/ui/i18n';
 
 const DISMISS_KEY = 'velostube.firstStepsDismissed';
@@ -15,22 +16,33 @@ function dismissed(): boolean {
   }
 }
 
-/** First-run checklist on the home page until the first ride is saved (or it is dismissed). */
+/** First-run setup strip on the home page until the first ride is saved (or it is dismissed). */
 export function FirstStepsCard({ hasRides }: { hasRides: boolean }) {
   const t = useT();
   const [hidden, setHidden] = useState(dismissed);
-  const settingsTouched = useSettings((s) => s.settings.updatedAt > 0);
+  const ftpSet = useSettings((s) => !needsFtp(s.settings));
   const trainerKnown = useDevices((s) => s.trainer.state === 'connected') || !!getRemembered('trainer');
   if (hidden || hasRides) return null;
   const steps = [
-    { done: settingsTouched, to: '/einstellungen', label: t('first.settings') },
+    { done: ftpSet, to: '/einstellungen', label: t('first.settings') },
     { done: trainerKnown, to: '/geraete', label: t('first.trainer') },
     { done: false, to: '/fahren', label: t('first.ride') },
   ];
+  const done = steps.filter((s) => s.done).length;
   return (
-    <div className="card" data-testid="first-steps">
+    <section
+      className="card grid"
+      style={{ gap: 14 }}
+      data-testid="first-steps"
+      aria-labelledby="first-title"
+    >
       <div className="spread">
-        <h3>{t('first.title')}</h3>
+        <h2 id="first-title" style={{ margin: 0, fontSize: 16 }}>
+          {t('first.title')}{' '}
+          <span className="dim num">
+            · {done} / {steps.length}
+          </span>
+        </h2>
         <button
           className="ghost small"
           onClick={() => {
@@ -45,14 +57,20 @@ export function FirstStepsCard({ hasRides }: { hasRides: boolean }) {
           {t('first.dismiss')}
         </button>
       </div>
-      <ol className="first-steps">
+      <div className="progress" aria-hidden>
+        <span style={{ width: `${(done / steps.length) * 100}%` }} />
+      </div>
+      <ol className="setup-steps">
         {steps.map((s) => (
           <li key={s.to} className={s.done ? 'done' : ''}>
-            <span aria-hidden>{s.done ? '✓' : '○'}</span> <Link to={s.to}>{s.label}</Link>
+            <span className="tick" aria-hidden />
+            <Link to={s.to}>{s.label}</Link>
           </li>
         ))}
       </ol>
-      <p className="dim small">{t('first.hint')}</p>
-    </div>
+      <p className="dim small" style={{ margin: 0 }}>
+        {t('first.hint')}
+      </p>
+    </section>
   );
 }

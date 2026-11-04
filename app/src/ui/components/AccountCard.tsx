@@ -24,7 +24,8 @@ export function PoweredByStrava() {
   return <span className="powered-by-strava">Powered by Strava</span>;
 }
 
-export function AccountCard() {
+/** `embedded`: inside a settings section that already names it (no own card frame or title). */
+export function AccountCard({ embedded = false }: { embedded?: boolean }) {
   const t = useT();
   const acc = useAccount();
   const [params] = useSearchParams();
@@ -36,9 +37,9 @@ export function AccountCard() {
   }, [login]);
 
   return (
-    <div className="card grid" data-testid="account-card">
+    <div className={embedded ? 'grid' : 'card grid'} data-testid="account-card">
       <div className="spread">
-        <h2>{t('settings.account')}</h2>
+        {!embedded && <h2>{t('settings.account')}</h2>}
         <PoweredByStrava />
       </div>
       {login && login !== 'ok' && (

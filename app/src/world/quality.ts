@@ -14,6 +14,10 @@ export interface QualityConfig {
   terrainStep: number;
   /** Along-route terrain resolution (m). */
   terrainAlong: number;
+  /** Real-terrain routes: radius (m) of detailed 10 m terrain tiles with trees. */
+  terrainRadius: number;
+  /** Real-terrain routes: tree probability per 10 m forest cell. */
+  forestDensity: number;
 }
 
 export const QUALITY: Record<QualityPreset, QualityConfig> = {
@@ -26,6 +30,8 @@ export const QUALITY: Record<QualityPreset, QualityConfig> = {
     density: 0.6,
     terrainStep: 25,
     terrainAlong: 20,
+    terrainRadius: 800,
+    forestDensity: 0.28,
   },
   medium: {
     pixelRatioMax: 1.25,
@@ -36,6 +42,8 @@ export const QUALITY: Record<QualityPreset, QualityConfig> = {
     density: 0.85,
     terrainStep: 15,
     terrainAlong: 10,
+    terrainRadius: 1200,
+    forestDensity: 0.45,
   },
   high: {
     pixelRatioMax: 2,
@@ -46,6 +54,8 @@ export const QUALITY: Record<QualityPreset, QualityConfig> = {
     density: 1.2,
     terrainStep: 10,
     terrainAlong: 10,
+    terrainRadius: 1600,
+    forestDensity: 0.65,
   },
 };
 

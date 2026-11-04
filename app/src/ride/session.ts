@@ -9,6 +9,7 @@ import { stepSpeed } from '@/physics/rider';
 import type { Course, CourseSample } from '@/routes/course';
 import { getSettings } from '@/store/settings';
 import { totalMassKg, type RideMode, type Settings } from '@/store/settingsModel';
+import { BIKE } from '@/physics/bike';
 import { ErgProtection } from '@/trainer/ergProtection';
 import type { LiveData } from '@/store/devices';
 import type { SimParams } from '@/trainer/types';
@@ -341,7 +342,7 @@ export class RideSession {
       altitudeM: this.sample.y,
       draft: this.draft,
     };
-    this.v = stepSpeed(this.v, powerW, dt, { massKg: totalMassKg(s), cda: s.cda }, env);
+    this.v = stepSpeed(this.v, powerW, dt, { massKg: totalMassKg(s), cda: BIKE.cda }, env);
     if (this.routeFinished) this.v = 0;
     const ds = this.v * dt;
     this.distanceM += ds;
@@ -372,7 +373,7 @@ export class RideSession {
     const mode = this.effectiveMode;
     const roadGrade = this.workoutDirective?.flatGrade ? 0 : this.sample.gradePct * this.direction;
     const rho = airDensity(this.sample.y);
-    const cwEff = 0.5 * rho * s.cda * (1 - this.draft);
+    const cwEff = 0.5 * rho * BIKE.cda * (1 - this.draft);
     const vsAvailable = !!this.vs;
     if (mode === 'erg') {
       const base = this.workoutDirective?.targetW ?? this.ergTarget;

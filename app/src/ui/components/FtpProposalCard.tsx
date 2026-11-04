@@ -1,42 +1,36 @@
-import { db } from '@/db/db';
 import type { RideRecord } from '@/ride/model';
-import { useSettings } from '@/store/settings';
-import { useT } from '@/ui/i18n';
+import { fmtNumber, useT } from '@/ui/i18n';
 
-/** FTP proposal after a ramp or 20-min test — the user confirms (SPEC §7.5). */
-export function FtpProposalCard({ ride, onChange }: { ride: RideRecord; onChange: () => void }) {
+/** Result of an FTP test on the summary page. The new FTP was applied automatically (SPEC §7.5). */
+export function FtpProposalCard({ ride }: { ride: RideRecord }) {
   const t = useT();
-  const current = useSettings((s) => s.settings.ftp);
   const p = ride.ftpProposal;
-  if (!p) return null;
-  if (p.accepted) {
+  if (!p) {
+    if (!ride.ftpTestIncomplete) return null;
     return (
-      <p className="notice" data-testid="ftp-accepted">
-        {t('summary.ftpAccepted')} ({p.proposedFtp} W)
+      <p className="notice warn" data-testid="ftp-incomplete">
+        {t('summary.ftpIncomplete')}
       </p>
     );
   }
+  const delta = p.previousFtp !== undefined ? p.proposedFtp - p.previousFtp : null;
   return (
-    <div className="card spread" data-testid="ftp-proposal">
-      <div>
-        <h2 style={{ margin: 0 }}>{t('summary.ftpProposal', { ftp: p.proposedFtp, old: current })}</h2>
+    <div className="card ftp-result" data-testid="ftp-result">
+      <div className="ftp-result-main">
+        <h2>{t('summary.ftpUpdated', { ftp: p.proposedFtp })}</h2>
         <p className="dim small">
+          {p.previousFtp !== undefined && t('summary.ftpUpdatedFrom', { old: p.previousFtp })}{' '}
           {p.kind === 'ramp-test'
             ? `0,75 × beste 1-Min.-Leistung (${Math.round(p.basisWatts)} W)`
             : `0,95 × 20-Min.-Schnitt (${Math.round(p.basisWatts)} W)`}
         </p>
       </div>
-      <button
-        className="primary big"
-        onClick={async () => {
-          await useSettings.getState().update({ ftp: p.proposedFtp });
-          await db.rides.update(ride.id, { ftpProposal: { ...p, accepted: true }, updatedAt: Date.now() });
-          onChange();
-        }}
-        data-testid="ftp-accept"
-      >
-        {t('summary.ftpAccept')}
-      </button>
+      {delta !== null && delta !== 0 && (
+        <span className={`ftp-delta ${delta > 0 ? 'up' : 'down'}`}>
+          {delta > 0 ? '+' : '−'}
+          {fmtNumber(Math.abs(delta))} W
+        </span>
+      )}
     </div>
   );
 }

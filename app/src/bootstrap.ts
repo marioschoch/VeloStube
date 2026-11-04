@@ -11,6 +11,7 @@ import { uploadRideToStrava } from './sync/strava';
 import { onRideSaved } from './ride/manager';
 import { SIM_MODE } from './env';
 import { getSimTrainer } from './devices/sim/simDevices';
+import { getSession } from './ride/manager';
 
 let started = false;
 /** The Zwift Click module is experimental and only active behind its settings flag (SPEC §5.1). */
@@ -30,7 +31,7 @@ export async function bootstrap(): Promise<void> {
   started = true;
   registerRideHooks();
   await useSettings.getState().load();
-  setVsFactory(() => new VirtualShifter(getSettings()));
+  setVsFactory(() => new VirtualShifter());
   applyClickFlag();
   useSettings.subscribe((st, prev) => {
     if (
@@ -59,6 +60,14 @@ export async function bootstrap(): Promise<void> {
       if (useAccount.getState().status === 'loggedIn') startBackgroundSync();
     });
   if (SIM_MODE) {
+    // Test/debug hook: jump to a course distance (m) — screenshots and E2E of long routes.
+    (window as unknown as { __velostubeTeleport: unknown }).__velostubeTeleport = (d: number) => {
+      const s = getSession();
+      if (!s) return false;
+      s.courseD = d;
+      s.sample = s.course.sample(d);
+      return true;
+    };
     // Test/debug hook: inspect what the simulated trainer received.
     (window as unknown as { __velostubeSim: unknown }).__velostubeSim = () => {
       const t = getSimTrainer();

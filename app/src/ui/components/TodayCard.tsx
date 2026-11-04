@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { localDate, plansForDay } from '@/plan/repo';
 import { getWorkout } from '@/workouts/repo';
 import { workoutStats } from '@/workouts/stats';
@@ -26,18 +26,33 @@ export function TodayCard() {
   }, []);
 
   return (
-    <div className="card" data-testid="today-card">
-      <h3>{t('home.today')}</h3>
+    <section className="card" data-testid="today-card" aria-labelledby="today-title">
+      <div className="panel-head">
+        <h2 id="today-title">{t('home.today')}</h2>
+        <Link to="/kalender">{t('home.plan')}</Link>
+      </div>
       {!data || data.length === 0 ? (
-        <p className="dim">{t('home.noToday')}</p>
+        <div className="grid" style={{ gap: 12 }}>
+          <p className="empty-line" style={{ margin: 0 }}>
+            {t('home.noToday')}
+          </p>
+          <div className="row">
+            <Link className="btn" to="/fahren?workout=tpl-ramp-test">
+              {t('settings.rampTest')}
+            </Link>
+            <Link className="btn ghost" to="/workouts">
+              {t('home.workout')}
+            </Link>
+          </div>
+        </div>
       ) : (
         data.map(({ plan, workout }) => (
-          <div key={plan.id} className="grid" style={{ gap: 8 }}>
+          <div key={plan.id} className="grid" style={{ gap: 12 }}>
             <div className="spread">
-              <strong style={{ fontSize: 22 }}>{workout.name}</strong>
-              <span className="dim">{fmtDuration(workoutStats(workout.steps, ftp).durationSec)}</span>
+              <strong style={{ fontSize: 18, fontWeight: 600 }}>{workout.name}</strong>
+              <span className="dim num">{fmtDuration(workoutStats(workout.steps, ftp).durationSec)}</span>
             </div>
-            <WorkoutGraph steps={workout.steps} ftp={ftp} height={70} />
+            <WorkoutGraph steps={workout.steps} ftp={ftp} height={96} />
             <button
               className="primary big"
               onClick={async () => {
@@ -53,6 +68,6 @@ export function TodayCard() {
           </div>
         ))
       )}
-    </div>
+    </section>
   );
 }

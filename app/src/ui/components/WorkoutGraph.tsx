@@ -59,7 +59,7 @@ export function WorkoutGraph({ steps, segments, ftp, height = 120, elapsedSec, t
               y={h}
               width={Math.max(0.5, x1 - x0)}
               height={H - h}
-              fill="#3b4655"
+              fill="#3a3734"
               opacity={0.8}
             />
           );

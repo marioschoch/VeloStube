@@ -6,6 +6,21 @@ import { getOthers, getSelfLane } from '@/world/others';
 import { cameraEvents } from '@/ride/actions';
 import { getSession } from '@/ride/manager';
 import { getSettings, useSettings } from '@/store/settings';
+import { builtinDef } from '@/routes/builtin/load';
+import { loadTerrain, type TerrainData } from '@/world/terrain/data';
+import type { ProcessedRoute } from '@/routes/model';
+
+/** Terrain for routes that ship with one (built-in routes); null → generated world. */
+async function terrainFor(route: ProcessedRoute): Promise<TerrainData | null> {
+  const def = builtinDef(route.id);
+  if (!def) return null;
+  try {
+    return await loadTerrain(def.terrainUrl);
+  } catch (err) {
+    console.warn('terrain unavailable, using the generated world', err);
+    return null;
+  }
+}
 
 declare global {
   interface Window {
@@ -16,6 +31,8 @@ declare global {
       chunks: number[];
       info: () => unknown;
       camera: string;
+      realTerrain: boolean;
+      terrainTiles: number;
     };
   }
 }
@@ -30,7 +47,24 @@ export function World3D() {
     const canvas = ref.current;
     const session = getSession();
     if (!canvas || !session || !session.course.route) return;
-    const world = new World(canvas, session.course, getSettings().quality);
+    let cancelled = false;
+    let teardown: (() => void) | null = null;
+    void terrainFor(session.course.route).then((terrain) => {
+      if (cancelled) return;
+      teardown = mount(canvas, session, terrain);
+    });
+    return () => {
+      cancelled = true;
+      teardown?.();
+    };
+  }, []);
+
+  function mount(
+    canvas: HTMLCanvasElement,
+    session: NonNullable<ReturnType<typeof getSession>>,
+    terrain: TerrainData | null,
+  ): () => void {
+    const world = new World(canvas, session.course, getSettings().quality, terrain);
     worldRef.current = world;
     const meter = new FpsMeter();
     const resize = () => world.resize(canvas.clientWidth, canvas.clientHeight);
@@ -92,6 +126,8 @@ export function World3D() {
         chunks: world.loadedChunks,
         info: () => world.info(),
         camera: world.rig.mode,
+        realTerrain: world.realTerrain,
+        terrainTiles: world.terrainTiles,
       };
     };
     raf = requestAnimationFrame(loop);
@@ -102,7 +138,7 @@ export function World3D() {
       world.dispose();
       worldRef.current = null;
     };
-  }, []);
+  }
 
   useEffect(() => {
     worldRef.current?.setQuality(quality);

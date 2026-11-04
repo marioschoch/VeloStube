@@ -221,7 +221,7 @@ export function RideScreen() {
             <p className="dim small">
               Space: {t('action.pause')} · ←/→: {t('ride.gear')} · ↑/↓: ERG ±5 W · L: {t('action.lap')} · C:{' '}
               {t('action.camera')} · F: {t('ride.fullscreen')}
-              {settings.autoPause ? ` · ${t('settings.autoPause')} ✓` : ''}
+              {settings.autoPause ? ` · ${t('settings.autoPause')} an` : ''}
             </p>
           </div>
         </div>

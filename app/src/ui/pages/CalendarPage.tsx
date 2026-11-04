@@ -163,8 +163,8 @@ function PlanItem({
       data-status={plan.status}
     >
       <span>
-        {plan.status === 'done' ? '✓ ' : plan.status === 'skipped' ? '⤫ ' : ''}
         {workout?.name ?? '?'}
+        {plan.status === 'done' ? ' · erledigt' : plan.status === 'skipped' ? ' · ausgelassen' : ''}
       </span>
       {open && (
         <div className="grid" style={{ gap: 4, marginTop: 6 }} onClick={(e) => e.stopPropagation()}>

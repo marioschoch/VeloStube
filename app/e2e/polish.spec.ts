@@ -4,12 +4,13 @@ test('first-steps card guides a new user and can be hidden', async ({ page }) =>
   await page.goto('/?sim=1');
   const card = page.getByTestId('first-steps');
   await expect(card).toBeVisible();
-  await expect(card.locator('li.done')).toHaveCount(0);
+  // the FTP was entered at the first start
+  await expect(card.locator('li.done')).toHaveCount(1);
   await card.getByRole('link', { name: /Trainer koppeln/ }).click();
   await page.getByTestId('pair-trainer').click();
   await expect(page.getByTestId('device-trainer').getByText('Verbunden')).toBeVisible();
   await page.getByRole('link', { name: 'Start', exact: true }).click();
-  await expect(card.locator('li.done')).toHaveCount(1);
+  await expect(card.locator('li.done')).toHaveCount(2);
   await card.getByRole('button', { name: 'Ausblenden' }).click();
   await expect(card).toHaveCount(0);
   await page.reload();

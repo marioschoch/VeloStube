@@ -58,7 +58,7 @@ test('plan a 3-minute workout, start it from home, finish, summary + FIT', async
   await expect(page.getByTestId(`day-${today()}`).locator('[data-status="done"]')).toBeVisible();
 });
 
-test('ramp test in the simulator proposes a new FTP', async ({ page }) => {
+test('a completed ramp test sets the FTP automatically', async ({ page }) => {
   test.setTimeout(240_000);
   await pairSim(page);
   await page.goto('/fahren?workout=tpl-ramp-test');
@@ -73,8 +73,14 @@ test('ramp test in the simulator proposes a new FTP', async ({ page }) => {
   await expect(page.getByTestId('workout-done')).toBeVisible({ timeout: 20_000 });
   await page.keyboard.press('Escape');
   await page.getByTestId('ride-finish').click();
-  await expect(page.getByTestId('ftp-proposal')).toBeVisible();
-  await expect(page.getByTestId('ftp-proposal')).toContainText(/Neue FTP: \d+ W/);
-  await page.getByTestId('ftp-accept').click();
-  await expect(page.getByTestId('ftp-accepted')).toBeVisible();
+  const result = page.getByTestId('ftp-result');
+  await expect(result).toBeVisible();
+  await expect(result).toContainText(/Neue FTP: \d+ W/);
+  await expect(result).toContainText('bisher 250 W');
+  const ftp = (await result.locator('h2').textContent())!.match(/(\d+) W/)![1]!;
+  // applied without a confirmation, and it is what the settings show (read-only)
+  await page.goto('/einstellungen');
+  await expect(page.getByTestId('set-ftp')).toContainText(`${ftp} W`);
+  await expect(page.getByTestId('set-ftp')).toContainText('aus FTP-Test');
+  await expect(page.getByTestId('settings-profile').locator('input[type="number"]')).toHaveCount(1); // weight only
 });

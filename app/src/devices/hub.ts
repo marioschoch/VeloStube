@@ -10,6 +10,7 @@ import { SIM_MODE } from '@/env';
 import { useDevices, type HubRole, type LiveData } from '@/store/devices';
 import { getSettings, useSettings } from '@/store/settings';
 import type { Settings } from '@/store/settingsModel';
+import { BIKE } from '@/physics/bike';
 import { TrainerController } from '@/trainer/controller';
 import { Emitter, type AnyTrainer, type TrainerData } from '@/trainer/types';
 import { CpsSensor } from './cps/CpsSensor';
@@ -23,7 +24,7 @@ type Sensor = HrSensor | CpsSensor;
 type UserConfig = { riderKg: number; bikeKg: number; wheelCircumferenceM: number };
 
 function userConfigOf(s: Settings): UserConfig {
-  return { riderKg: s.riderWeightKg, bikeKg: s.bikeWeightKg, wheelCircumferenceM: s.wheelCircumferenceM };
+  return { riderKg: s.riderWeightKg, bikeKg: BIKE.massKg, wheelCircumferenceM: BIKE.wheelCircumferenceM };
 }
 type ClickFactory = (device: BleDevice) => ConnectableController;
 
@@ -99,12 +100,7 @@ export class DeviceHub {
             useSettings.subscribe((st, prev) => {
               const a = userConfigOf(st.settings);
               const b = userConfigOf(prev.settings);
-              if (
-                a.riderKg !== b.riderKg ||
-                a.bikeKg !== b.bikeKg ||
-                a.wheelCircumferenceM !== b.wheelCircumferenceM
-              )
-                void t.setUserConfig?.(a);
+              if (a.riderKg !== b.riderKg) void t.setUserConfig?.(a);
             }),
           );
         }

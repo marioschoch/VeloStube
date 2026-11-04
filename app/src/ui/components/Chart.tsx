@@ -35,9 +35,9 @@ export function Chart({ x, series, height = 200, xIsSeconds = true, yLabel, test
     const el = ref.current;
     if (!el) return;
     const axisStyle = {
-      stroke: '#93a1b3',
-      grid: { stroke: '#1f2a37', width: 1 },
-      ticks: { stroke: '#1f2a37' },
+      stroke: '#b4b4b4',
+      grid: { stroke: '#2a2827', width: 1 },
+      ticks: { stroke: '#2a2827' },
     };
     const opts: uPlot.Options = {
       width: el.clientWidth || 600,

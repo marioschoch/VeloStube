@@ -15,6 +15,7 @@ import { FlatCourse, RouteCourse } from '@/routes/course';
 import type { ProcessedRoute } from '@/routes/model';
 import { useSettings } from '@/store/settings';
 import { steadyStateSpeed } from '@/physics/rider';
+import { BIKE } from '@/physics/bike';
 
 let live = { powerW: 200, cadenceRpm: 90, hrBpm: 130, speedKmh: 30 };
 
@@ -28,9 +29,7 @@ beforeEach(async () => {
   await db.rides.clear();
   await db.rideData.clear();
   await db.activeRide.clear();
-  await useSettings
-    .getState()
-    .update({ autoPause: true, ftp: 250, riderWeightKg: 75, bikeWeightKg: 9, cda: 0.32 });
+  await useSettings.getState().update({ autoPause: true, ftp: 250, riderWeightKg: 75 });
 });
 
 afterEach(() => {
@@ -78,7 +77,11 @@ describe('RideSession', () => {
     s.start(0);
     run(s, 120, clock);
     expect(s.recorder.samples).toHaveLength(120);
-    const vSs = steadyStateSpeed(200, { massKg: 84, cda: 0.32 }, { gradePct: 0, altitudeM: 500 });
+    const vSs = steadyStateSpeed(
+      200,
+      { massKg: 75 + BIKE.massKg, cda: BIKE.cda },
+      { gradePct: 0, altitudeM: 500 },
+    );
     expect(s.v).toBeCloseTo(vSs, 1);
     const last = s.recorder.samples.at(-1)!;
     expect(last).toMatchObject({ power: 200, cadence: 90, hr: 130, el: 120, mode: 'sim' });

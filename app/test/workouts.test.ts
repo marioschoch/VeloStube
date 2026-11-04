@@ -225,7 +225,12 @@ describe('ramp test in a session → FTP proposal', () => {
     }
     expect(runner.done).toBe(true);
     expect(runner.view().doneReason).toBe('ramp-cadence');
-    const p = computeFtpProposal(TEMPLATES[0]!, s.recorder.samples, s.recorder.laps)!;
+    const p = computeFtpProposal(
+      TEMPLATES[0]!,
+      s.recorder.samples,
+      s.recorder.laps,
+      runner.view().doneReason,
+    )!;
     expect(p.kind).toBe('ramp-test');
     // best 1-min ≈ the 300 W step (a full minute) → FTP ≈ 225 W
     expect(p.basisWatts).toBeGreaterThanOrEqual(295);
@@ -263,8 +268,33 @@ describe('ramp test in a session → FTP proposal', () => {
         label: FTP20_LABEL,
       },
     ];
-    const p = computeFtpProposal(TEMPLATES[1]!, samples, laps)!;
+    const p = computeFtpProposal(TEMPLATES[1]!, samples, laps, 'completed')!;
     expect(p.basisWatts).toBeCloseTo(280, 6);
     expect(p.proposedFtp).toBe(266);
+    // A block shorter than 19 min doesn't count.
+    const short = [{ ...laps[0]!, endEl: 200 + 18 * 60 }];
+    expect(computeFtpProposal(TEMPLATES[1]!, samples, short, 'manual')).toBeNull();
+  });
+
+  it('an aborted ramp test yields no FTP', () => {
+    const t0 = Date.now();
+    const samples = Array.from({ length: 400 }, (_, i) => ({
+      t: t0 + i * 1000,
+      el: i,
+      power: 200,
+      cadence: 90,
+      hr: 150,
+      speed: 9,
+      dist: i * 9,
+      alt: 500,
+      lat: 0,
+      lon: 0,
+      grade: 0,
+      gear: 10,
+      mode: 'erg' as const,
+    }));
+    expect(computeFtpProposal(TEMPLATES[0]!, samples, [], 'manual')).toBeNull();
+    expect(computeFtpProposal(TEMPLATES[0]!, samples, [], null)).toBeNull();
+    expect(computeFtpProposal(TEMPLATES[0]!, samples, [], 'ramp-cadence')!.proposedFtp).toBe(150);
   });
 });

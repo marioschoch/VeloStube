@@ -4,8 +4,8 @@
  * B (fallback): cadence-driven ERG with target P_req, low-pass filtered.
  */
 import type { VsHook, VsInput, VsOutput } from '@/ride/session';
-import type { Settings } from '@/store/settingsModel';
 import { totalMassKg } from '@/store/settingsModel';
+import { BIKE, GEARS } from '@/physics/bike';
 import { defaultGear, gearRatios, physicalRatio } from '@/physics/gearing';
 import { plausibleTrainerSpeed, solveGrade, speedFromCadence, vsTargets } from '@/physics/vs';
 import { TrainerModelEstimator, type EstimatorOptions } from '@/physics/estimator';
@@ -31,9 +31,9 @@ export class VirtualShifter implements VsHook {
   /** Ratio of the last shift for the HUD animation. */
   lastShiftAt = 0;
 
-  constructor(settings: Settings, estimatorOpts: Partial<EstimatorOptions> = {}) {
-    this.ratios = gearRatios(settings.gears);
-    this.gear = defaultGear(this.ratios, physicalRatio(settings.chainringTeeth, settings.cogTeeth));
+  constructor(estimatorOpts: Partial<EstimatorOptions> = {}) {
+    this.ratios = gearRatios(GEARS);
+    this.gear = defaultGear(this.ratios, physicalRatio(BIKE.chainringTeeth, BIKE.cogTeeth));
     this.estimator = new TrainerModelEstimator(estimatorOpts);
   }
 
@@ -51,21 +51,21 @@ export class VirtualShifter implements VsHook {
 
   compute(input: VsInput): VsOutput {
     const s = input.settings;
-    const rp = physicalRatio(s.chainringTeeth, s.cogTeeth);
+    const rp = physicalRatio(BIKE.chainringTeeth, BIKE.cogTeeth);
     const rv = this.ratio;
     const cad = input.cadenceRpm;
     if (cad < MIN_CADENCE) {
       // Not pedalling: hold the last command (no meaningful force target).
       return this.last ? { ...this.last, gear: this.gear } : { gear: this.gear };
     }
-    const vPhysCad = speedFromCadence(cad, rp, s.wheelCircumferenceM);
+    const vPhysCad = speedFromCadence(cad, rp, BIKE.wheelCircumferenceM);
     const vPhysMeasured = plausibleTrainerSpeed(input.trainerSpeedKmh, vPhysCad);
     const t = vsTargets({
       cadenceRpm: cad,
       virtualRatio: rv,
       physicalRatio: rp,
-      wheelM: s.wheelCircumferenceM,
-      rider: { massKg: totalMassKg(s), cda: s.cda },
+      wheelM: BIKE.wheelCircumferenceM,
+      rider: { massKg: totalMassKg(s), cda: BIKE.cda },
       road: {
         gradePct: input.gradePct,
         difficultyPct: s.trainerDifficultyPct,

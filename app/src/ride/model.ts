@@ -64,6 +64,8 @@ export interface FtpProposal {
   kind: 'ramp-test' | 'ftp20';
   proposedFtp: number;
   basisWatts: number;
+  /** FTP before the test (the new one is applied automatically). */
+  previousFtp?: number;
   accepted?: boolean;
 }
 
@@ -86,6 +88,8 @@ export interface RideRecord {
   laps: Lap[];
   summary: RideSummary;
   ftpProposal?: FtpProposal;
+  /** An FTP test workout that was ended before it counted (FTP unchanged). */
+  ftpTestIncomplete?: boolean;
   strava: StravaStatus;
   updatedAt: number;
   deleted?: boolean;

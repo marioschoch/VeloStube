@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { importGpx, type ImportStep } from '@/routes/pipeline';
 import { deleteRoute, listRoutes } from '@/routes/library';
 import type { ProcessedRoute } from '@/routes/model';
@@ -14,7 +14,8 @@ export function RoutesPage() {
   const t = useT();
   const fileRef = useRef<HTMLInputElement>(null);
   const { data: routes, reload } = useAsync(() => listRoutes(), []);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [params] = useSearchParams();
+  const [selectedId, setSelectedId] = useState<string | null>(params.get('route'));
   const [progress, setProgress] = useState<Partial<Record<ImportStep, number>> | null>(null);
   const [messages, setMessages] = useState<string[]>([]);
   const selected: ProcessedRoute | undefined = (routes ?? []).find((r) => r.id === selectedId) ?? routes?.[0];
@@ -133,8 +134,9 @@ export function RoutesPage() {
                             await deleteRoute(r.id);
                             reload();
                           }}
+                          aria-label={`${r.meta.name} löschen`}
                         >
-                          ✕
+                          {t('common.delete')}
                         </button>
                       )}
                     </div>

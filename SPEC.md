@@ -201,9 +201,10 @@ Use Wahoo's proprietary trainer characteristic (`a026e005-0a7d-4ab3-97fa-f1500f9
 
 ### 5.2 Virtual gears
 
-- **24 gears**, ratios in a geometric progression from about 0.75 to 4.8 (chainring/cog equivalent). Configurable.
+- **24 gears**, ratios in a geometric progression from about 0.75 to 4.8 (chainring/cog equivalent). **Fixed**, not a setting.
 - Default gear = the gear closest to the physical ratio.
-- **Settings**: chainring teeth (ask the user; default 50), cog teeth (default 14), wheel circumference (default 2.105 m).
+- **Fixed standard bike** (`app/src/physics/bike.ts`, no settings): chainring 50, cog 14 (Zwift Cog), wheel circumference
+  2.105 m (700×25C). Everyone rides identical equipment so times and group rides compare.
 - **HUD**: big gear number plus ratio, with a small animation when shifting.
 
 ---
@@ -218,10 +219,11 @@ Integrate at 20 Hz:
 m_total · dv/dt = η·P/v − [ m_total·g·(sinθ + Crr·cosθ) + ½·ρ·CdA_eff·v² ]
 ```
 
-- `m_total` = rider + bike (from settings)
+- `m_total` = rider weight (setting) + **7.2 kg** standard road bike (fixed)
 - `η` = 0.98
 - `Crr` = 0.004
-- `CdA` = 0.32 by default
+- `CdA` = **0.36 m²**, fixed: a road rider with the hands on the brake hoods (published hoods range ≈ 0.32–0.40 m²,
+  drops ≈ 0.30–0.35 m²)
 - `ρ` = 1.225·exp(−h/8500)
 - Use the low-speed form `v = max(v, 0.5)` to avoid division blow-up. Allow coasting and stopping.
 - `CdA_eff = CdA · (1 − draft)` (§9.4)
@@ -313,11 +315,16 @@ type Workout = { id: string; name: string; description?: string; tags: string[];
 - **Ramp test**:
   - 5 min warm-up @ 100 W, then steps of 1 min starting at 100 W, +20 W per step.
   - Ends when cadence < 50 for 5 s, or on a manual stop.
-  - FTP = 0.75 × best 1-min power. Propose the new FTP in the summary; the user confirms.
+  - FTP = 0.75 × best 1-min power. Counts only when ridden to exhaustion (the cadence criterion ended it); the new
+    FTP is **applied automatically** and shown in the summary.
 - **20-min FTP test**:
   - Warm-up 20 min with 3×1 min high-cadence efforts, 5 min hard, 10 min easy.
   - 20 min **all-out in VS mode**, not ERG (flat grade, rider shifts).
-  - Cooldown. FTP = 0.95 × 20-min average power. Propose it, user confirms.
+  - Cooldown. FTP = 0.95 × 20-min average power. Counts only if the block was ridden for ≥ 19 min; applied
+    automatically.
+- **FTP rule**: the rider enters the FTP **once**, on the first start (before any other screen; a logged-in rider on a
+  new device waits for the first sync instead). After that the FTP is read-only and changes **only** through a
+  completed FTP test.
 - **Also include**:
   - Endurance 60'
   - Sweet Spot 3×12'
@@ -353,9 +360,15 @@ Map Warmup, Cooldown, SteadyState, IntervalsT, Ramp and FreeRide. In .zwo, power
 - Loop routes repeat with a lap counter.
 - One-way routes end with a "finish" screen; offer "turn around".
 
-### 8.3 Built-in demo route
+### 8.3 Built-in routes
 
-A **synthetic** loop with rolling hills and one 2 km climb, generated in code, so the app works offline without any GPX.
+- A **synthetic** demo loop with rolling hills and one 2 km climb, generated in code, so the app works offline.
+- **Real routes from `/GPX`** (first: *Chasseral ab Nods*, 29 km, ≈ 960 m): `node scripts/build-routes.mjs` samples
+  swisstopo once (elevation every ≤ 10 m along the track, a 20 m elevation grid around the route, a 100 m grid
+  ±12 km for the far view, VECTOR25 land cover) and writes `app/src/routes/builtin/`. The 3D world for these routes
+  is the **real terrain**: 400 m tiles at 10 m around the rider with the road corridor carved in, forests from the
+  land-cover map as instanced trees, far blocks out to ≈ 15 km (lakes included), and landmarks such as the Chasseral
+  transmitter. Imported GPX routes keep the generated strip world.
 
 ### 8.4 UI
 
@@ -504,7 +517,9 @@ Computed locally from the interpolated positions (§9.4). Riders count only on t
 - **Local-first** in Dexie: settings, workouts, plans, routes, rides (samples + summary + FIT blob).
 - When logged in, sync to D1/R2: last-write-wins by `updatedAt`. FIT files and processed routes go to R2.
 - **D1 tables**: users, strava_tokens, workouts, plans, routes (meta + R2 key), rides (summary + R2 key + strava_activity_id), rooms (optional).
-- **Settings**: display name, FTP, rider weight, bike weight, CdA, chainring, cog, wheel circumference, trainer difficulty, VS strategy (A/B), auto-pause, upload policy, quality preset, language.
+- **Settings**: display name, rider weight, colour, trainer difficulty, VS strategy (A/B), default mode, auto-pause,
+  upload policy, quality preset, language. The FTP is shown read-only (§7.5). Bike weight, CdA, gears, wheel and
+  draft are fixed values, not settings.
 
 ---
 

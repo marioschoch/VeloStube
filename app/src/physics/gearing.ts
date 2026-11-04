@@ -1,5 +1,5 @@
 /** Virtual gears (SPEC §5.2): geometric progression, default = closest to the physical ratio. */
-import type { GearConfig } from '@/store/settingsModel';
+import type { GearConfig } from './bike';
 
 export function gearRatios(cfg: GearConfig): number[] {
   const n = Math.max(2, Math.round(cfg.count));

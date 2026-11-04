@@ -15,6 +15,7 @@ import {
 } from '@velostube/shared';
 import { create } from 'zustand';
 import { draftReduction } from '@/physics/draft';
+import { DRAFT } from '@/physics/bike';
 import { getSession } from '@/ride/manager';
 import { getSettings } from '@/store/settings';
 import type { Course } from '@/routes/course';
@@ -287,7 +288,7 @@ export class MultiplayerClient {
     const gaps = this.views
       .filter((v) => v.opacity > 0.5 && v.lap === s.routeLap)
       .map((v) => v.d - s.courseD);
-    return draftReduction(gaps, getSettings().draft);
+    return draftReduction(gaps, DRAFT);
   }
 
   /** Renderable avatars for the world (with lane offsets). */

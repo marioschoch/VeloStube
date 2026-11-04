@@ -68,7 +68,7 @@ export function RideSummaryPage() {
         </div>
       </div>
 
-      <FtpProposalCard ride={ride} onChange={reload} />
+      <FtpProposalCard ride={ride} />
       <StravaCard ride={ride} onChange={reload} />
 
       <div className="card grid cols-4" data-testid="summary-metrics">
@@ -150,25 +150,25 @@ export function RideSummaryPage() {
           <>
             <Chart
               x={charts.x}
-              series={[{ label: 'W', values: charts.power, color: '#f4a261', fill: 'rgba(244,162,97,0.15)' }]}
+              series={[{ label: 'W', values: charts.power, color: '#e2372a', fill: 'rgba(226,55,42,0.14)' }]}
               yLabel="W"
               testId="chart-power"
             />
             <Chart
               x={charts.x}
-              series={[{ label: 'bpm', values: charts.hr, color: '#e63946' }]}
+              series={[{ label: 'bpm', values: charts.hr, color: '#e8e6e3' }]}
               height={140}
               yLabel="bpm"
             />
             <Chart
               x={charts.x}
-              series={[{ label: 'rpm', values: charts.cadence, color: '#4ea8de' }]}
+              series={[{ label: 'rpm', values: charts.cadence, color: '#b4b4b4' }]}
               height={140}
               yLabel="rpm"
             />
             <Chart
               x={charts.x}
-              series={[{ label: 'm', values: charts.alt, color: '#2ec27e', fill: 'rgba(46,194,126,0.15)' }]}
+              series={[{ label: 'm', values: charts.alt, color: '#b4b4b4', fill: 'rgba(180,180,180,0.12)' }]}
               height={140}
               yLabel="m"
             />

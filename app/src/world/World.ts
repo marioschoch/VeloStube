@@ -12,6 +12,9 @@ import { CameraRig, type CameraMode } from './camera';
 import { ChunkManager, createMaterials, ROAD_HALF_WIDTH, type WorldMaterials } from './chunks';
 import { QUALITY, RECENTER_M, type QualityConfig } from './quality';
 import { hashSeed } from './rng';
+import type { TerrainData } from './terrain/data';
+import { TerrainSampler } from './terrain/sampler';
+import { TerrainManager, type TerrainQuality } from './terrain/manager';
 
 export interface RiderRender {
   id: string;
@@ -28,6 +31,12 @@ export interface RiderRender {
 }
 
 const SKY = 0xa9cbe8;
+/** Haze for real terrain: ~95 % clear at 2 km, ~45 % at 10 km — the view from a summit reaches the lakes. */
+const TERRAIN_FOG_DENSITY = 0.00009;
+
+function terrainQuality(q: QualityConfig): TerrainQuality {
+  return { radius: q.terrainRadius, trees: q.forestDensity, shadows: q.shadows };
+}
 
 export class World {
   readonly renderer: THREE.WebGLRenderer;
@@ -45,11 +54,15 @@ export class World {
   private preset: QualityPreset;
   readonly seed: number;
   private minAlt: number;
+  /** Real terrain (built-in routes with a terrain file), else the generated strip world. */
+  private readonly terrain: TerrainManager | null = null;
+  private readonly sampler: TerrainSampler | null = null;
 
   constructor(
     canvas: HTMLCanvasElement,
     readonly course: Course,
     preset: QualityPreset,
+    terrainData: TerrainData | null = null,
   ) {
     const route = course.route as ProcessedRoute;
     this.preset = preset;
@@ -63,13 +76,20 @@ export class World {
     this.renderer.setClearColor(SKY);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = this.q.shadows;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.camera = new THREE.PerspectiveCamera(62, 16 / 9, 0.3, 9500);
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    const real = !!terrainData && terrainData.routeId === route.id;
+    this.camera = new THREE.PerspectiveCamera(62, 16 / 9, 0.3, real ? 45_000 : 9500);
     this.rig = new CameraRig(this.camera);
     this.seed = hashSeed(route.id);
     this.minAlt = route.points.reduce((m, p) => Math.min(m, p.y), Infinity);
+    if (real) {
+      this.sampler = new TerrainSampler(terrainData, route);
+      this.minAlt = Math.min(this.minAlt, this.sampler.minFarHeight);
+    }
 
-    this.scene.fog = new THREE.Fog(SKY, this.q.fogNear, this.q.drawDistance);
+    this.scene.fog = real
+      ? new THREE.FogExp2(SKY, TERRAIN_FOG_DENSITY)
+      : new THREE.Fog(SKY, this.q.fogNear, this.q.drawDistance);
     this.scene.add(new THREE.HemisphereLight(0xcfe4ff, 0x4a6b33, 1.1));
     // Fixed pleasant afternoon sun from the south-west
     this.sun = new THREE.DirectionalLight(0xfff1d6, 1.6);
@@ -84,14 +104,36 @@ export class World {
     sc.far = 300;
     this.scene.add(this.sun, this.sun.target);
 
-    this.alps = createAlpsRing(this.seed);
+    this.alps = real
+      ? createAlpsRing(this.seed, 30_000, { scale: 2.6, southEast: true, depth: 2500 })
+      : createAlpsRing(this.seed);
     this.scene.add(this.alps);
-    this.ground = createGround();
+    this.ground = createGround(real ? 42_000 : 9000);
     this.scene.add(this.ground);
 
-    this.mats = createMaterials();
+    this.mats = createMaterials({ distanceBias: real });
     this.chunks = this.makeChunks();
     this.scene.add(this.chunks.root);
+    if (this.sampler && terrainData) {
+      this.terrain = new TerrainManager(
+        this.sampler,
+        terrainData,
+        route.meta.originE,
+        route.meta.originN,
+        terrainQuality(this.q),
+        this.seed,
+      );
+      this.scene.add(this.terrain.root);
+    }
+  }
+
+  /** True when the world shows the real swisstopo terrain. */
+  get realTerrain(): boolean {
+    return !!this.terrain;
+  }
+
+  get terrainTiles(): number {
+    return this.terrain?.tileCount ?? 0;
   }
 
   private makeChunks(): ChunkManager {
@@ -102,6 +144,7 @@ export class World {
       quality: this.q,
       mats: this.mats,
       offset: this.offset.clone(),
+      terrain: this.sampler,
     });
     return m;
   }
@@ -125,11 +168,13 @@ export class World {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.q.pixelRatioMax));
     this.renderer.shadowMap.enabled = this.q.shadows;
     this.sun.castShadow = this.q.shadows;
-    const fog = this.scene.fog as THREE.Fog;
-    fog.near = this.q.fogNear;
-    fog.far = this.q.drawDistance;
+    if (this.scene.fog instanceof THREE.Fog) {
+      this.scene.fog.near = this.q.fogNear;
+      this.scene.fog.far = this.q.drawDistance;
+    }
     this.chunks.setQuality(this.q);
     this.chunks.setOffset(this.offset);
+    this.terrain?.setQuality(terrainQuality(this.q));
   }
 
   resize(w: number, h: number): void {
@@ -164,9 +209,18 @@ export class World {
       const shift = new THREE.Vector3(me.p.x, 0, me.p.z);
       this.offset.add(shift);
       this.chunks.setOffset(this.offset);
+      this.terrain?.setOffset(this.offset);
       me.p.sub(shift);
     }
     this.chunks.update(self.d, 1);
+    if (this.terrain) {
+      const route = this.course.route as ProcessedRoute;
+      this.terrain.update(
+        route.meta.originE + this.offset.x + me.p.x,
+        route.meta.originN - (this.offset.z + me.p.z),
+        2,
+      );
+    }
 
     const seen = new Set<string>();
     for (const r of [self, ...others]) {
@@ -195,7 +249,7 @@ export class World {
     this.rig.update(dt, me.p, me.fwd, ahead);
     const cam = this.camera.position;
     this.alps.position.set(cam.x, this.minAlt - this.offset.y - 150, cam.z);
-    this.ground.position.set(cam.x, this.minAlt - 30, cam.z);
+    this.ground.position.set(cam.x, this.minAlt - (this.terrain ? 80 : 30), cam.z);
     this.sun.position.set(me.p.x - 60, me.p.y + 80, me.p.z + 40);
     this.sun.target.position.copy(me.p);
     this.renderer.render(this.scene, this.camera);
@@ -210,6 +264,7 @@ export class World {
     for (const av of this.avatars.values()) av.dispose();
     this.avatars.clear();
     this.chunks.dispose();
+    this.terrain?.dispose();
     this.alps.geometry.dispose();
     (this.alps.material as THREE.Material).dispose();
     this.ground.geometry.dispose();

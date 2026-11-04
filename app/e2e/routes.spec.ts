@@ -62,3 +62,38 @@ test('free ride on the demo route: grade follows terrain × difficulty, camera t
   await page.keyboard.press('c');
   await expect.poll(() => page.evaluate(() => window.__velostubeWorld!.camera)).not.toBe(cam0);
 });
+
+test('built-in Chasseral route: real swisstopo terrain, map and profile', async ({ page }) => {
+  test.setTimeout(120_000);
+  await pairSim(page);
+  await page.getByRole('link', { name: 'Routen', exact: true }).click();
+  await expect(page.getByTestId('routes-list')).toContainText('Chasseral ab Nods');
+  await page.getByTestId('routes-list').locator('tr', { hasText: 'Chasseral ab Nods' }).click();
+  await expect(page.getByTestId('route-preview')).toContainText('Chasseral ab Nods');
+  await expect(page.getByTestId('route-map')).toContainText('swisstopo');
+
+  await page.goto('/fahren?route=builtin-chasseral');
+  await page.getByTestId('setup-mode').selectOption('sim');
+  await page.getByTestId('setup-start').click();
+  await expect(page.getByTestId('world-canvas')).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => window.__velostubeWorld?.realTerrain ?? false), { timeout: 60_000 })
+    .toBe(true);
+  await expect
+    .poll(() => page.evaluate(() => window.__velostubeWorld?.terrainTiles ?? 0), { timeout: 60_000 })
+    .toBeGreaterThan(3);
+  // jump up the climb: altitude follows the real road
+  await page.evaluate(() =>
+    (window as unknown as { __velostubeTeleport: (d: number) => void }).__velostubeTeleport(14_500),
+  );
+  await expect
+    .poll(async () =>
+      Number(
+        ((await page.getByTestId('ride-elevation').locator('.value').textContent()) ?? '0').replace(
+          /\D/g,
+          '',
+        ),
+      ),
+    )
+    .toBeGreaterThan(1400);
+});

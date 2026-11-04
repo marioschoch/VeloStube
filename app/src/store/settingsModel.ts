@@ -1,4 +1,5 @@
 import type { Language } from '@/ui/i18n';
+import { systemMassKg } from '@/physics/bike';
 
 export type VsStrategy = 'A' | 'B';
 export type UploadPolicy = 'auto' | 'ask' | 'off';
@@ -9,29 +10,19 @@ export type RideMode = 'erg' | 'sim' | 'vs';
 export type ControlAction =
   'shiftUp' | 'shiftDown' | 'ergUp' | 'ergDown' | 'skip' | 'pause' | 'lap' | 'camera' | 'none';
 
-export interface GearConfig {
-  count: number;
-  minRatio: number;
-  maxRatio: number;
-}
-
-export interface DraftConfig {
-  fullGapM: number;
-  zeroGapM: number;
-  maxReduction: number;
-  multiBonus: number;
-  cap: number;
-}
+/**
+ * Where the current FTP comes from. The rider enters it exactly once (onboarding); after that only a
+ * completed FTP test changes it.
+ */
+export type FtpSource = 'onboarding' | 'test';
 
 export interface Settings {
   displayName: string;
   ftp: number;
+  /** When the FTP was last set (Unix ms); 0 = never → the app asks for it once. */
+  ftpSetAt: number;
+  ftpSource: FtpSource | null;
   riderWeightKg: number;
-  bikeWeightKg: number;
-  cda: number;
-  chainringTeeth: number;
-  cogTeeth: number;
-  wheelCircumferenceM: number;
   /** 0–100 % */
   trainerDifficultyPct: number;
   vsStrategy: VsStrategy;
@@ -40,8 +31,6 @@ export interface Settings {
   uploadPolicy: UploadPolicy;
   quality: QualityPreset;
   language: Language;
-  gears: GearConfig;
-  draft: DraftConfig;
   /** Zwift Click module is experimental and behind this flag (SPEC §5.1). */
   clickEnabled: boolean;
   clickEncryptedHandshake: boolean;
@@ -53,15 +42,15 @@ export interface Settings {
   updatedAt: number;
 }
 
+export const FTP_MIN = 50;
+export const FTP_MAX = 600;
+
 export const DEFAULT_SETTINGS: Settings = {
   displayName: '',
-  ftp: 250,
+  ftp: 200,
+  ftpSetAt: 0,
+  ftpSource: null,
   riderWeightKg: 75,
-  bikeWeightKg: 9,
-  cda: 0.32,
-  chainringTeeth: 50,
-  cogTeeth: 14,
-  wheelCircumferenceM: 2.105,
   trainerDifficultyPct: 50,
   vsStrategy: 'A',
   defaultFreeRideMode: 'vs',
@@ -69,8 +58,6 @@ export const DEFAULT_SETTINGS: Settings = {
   uploadPolicy: 'ask',
   quality: 'low',
   language: 'de',
-  gears: { count: 24, minRatio: 0.75, maxRatio: 4.8 },
-  draft: { fullGapM: 1.5, zeroGapM: 8, maxReduction: 0.3, multiBonus: 0.05, cap: 0.4 },
   clickEnabled: false,
   clickEncryptedHandshake: false,
   buttonMapping: {
@@ -82,14 +69,37 @@ export const DEFAULT_SETTINGS: Settings = {
   updatedAt: 0,
 };
 
+/**
+ * Former settings that are now fixed values (physics/bike.ts). They are dropped from stored and synced
+ * settings so an old device can't bring them back.
+ */
+const RETIRED_KEYS = [
+  'bikeWeightKg',
+  'cda',
+  'chainringTeeth',
+  'cogTeeth',
+  'wheelCircumferenceM',
+  'gears',
+  'draft',
+] as const;
+
 /** Merge stored (possibly older-schema) settings over defaults. */
 export function normalizeSettings(stored: Partial<Settings> | undefined): Settings {
   const s = { ...DEFAULT_SETTINGS, ...(stored ?? {}) };
-  s.gears = { ...DEFAULT_SETTINGS.gears, ...(stored?.gears ?? {}) };
-  s.draft = { ...DEFAULT_SETTINGS.draft, ...(stored?.draft ?? {}) };
+  for (const k of RETIRED_KEYS) delete (s as Record<string, unknown>)[k];
   s.buttonMapping = { ...DEFAULT_SETTINGS.buttonMapping, ...(stored?.buttonMapping ?? {}) };
   s.trainerDifficultyPct = Math.min(100, Math.max(0, s.trainerDifficultyPct));
+  if (!Number.isFinite(s.ftpSetAt) || s.ftpSetAt < 0) s.ftpSetAt = 0;
   return s;
+}
+
+/** True until the rider has entered an FTP once (or a test has set one). */
+export function needsFtp(s: Pick<Settings, 'ftpSetAt'>): boolean {
+  return !(s.ftpSetAt > 0);
+}
+
+export function isValidFtp(w: number): boolean {
+  return Number.isFinite(w) && w >= FTP_MIN && w <= FTP_MAX;
 }
 
 /** Name to show for the local rider: the one set in settings, else the Strava account name. */
@@ -97,6 +107,7 @@ export function resolveDisplayName(local: string, accountName?: string | null): 
   return local.trim() || accountName?.trim() || '';
 }
 
-export function totalMassKg(s: Pick<Settings, 'riderWeightKg' | 'bikeWeightKg'>): number {
-  return s.riderWeightKg + s.bikeWeightKg;
+/** Rider + the fixed standard bike (kg). */
+export function totalMassKg(s: Pick<Settings, 'riderWeightKg'>): number {
+  return systemMassKg(s.riderWeightKg);
 }

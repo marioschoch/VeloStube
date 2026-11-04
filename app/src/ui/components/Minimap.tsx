@@ -60,7 +60,7 @@ export function Minimap({
     }).addTo(m);
     const latlngs = route.points.map((p) => [p.lat, p.lon] as [number, number]);
     if (route.meta.loop && latlngs.length) latlngs.push(latlngs[0]!);
-    const line = L.polyline(latlngs, { color: '#e63946', weight: 4, opacity: 0.85 }).addTo(m);
+    const line = L.polyline(latlngs, { color: '#e2372a', weight: 4, opacity: 0.9 }).addTo(m);
     if (highlightClimbs) {
       for (const c of route.climbs) {
         const seg = route.points

@@ -55,6 +55,20 @@ Open **http://localhost:5173** in Chrome (Web Bluetooth needs `localhost` or HTT
    (generate `SESSION_SECRET` / `TOKEN_ENC_KEY` with `openssl rand -base64 32`).
 3. Restart `pnpm dev`, then **Einstellungen → Mit Strava verbinden**.
 
+### Built-in routes (GPX → real terrain)
+
+GPX files in `GPX/` become built-in routes with the real swisstopo landscape in 3D:
+
+```sh
+node scripts/build-routes.mjs            # all routes listed in ROUTES in the script
+node scripts/build-routes.mjs chasseral  # one route
+```
+
+The script samples swisstopo once (elevation along the track, elevation grids and land cover around it) and writes
+`app/src/routes/builtin/` (route JSON + compressed terrain + generated `index.ts`); commit those files. To add a
+route, put the GPX into `GPX/` and add an entry (slug, id, name, waypoints, optional landmarks) to `ROUTES`.
+Data © swisstopo.
+
 ## 3. Tests
 
 ```sh

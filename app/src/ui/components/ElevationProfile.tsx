@@ -100,16 +100,16 @@ export function ElevationProfile({ route, positionM, showAhead = true, height = 
       >
         <path
           d={path}
-          fill="rgba(46,194,126,0.35)"
-          stroke="#2ec27e"
-          strokeWidth={1}
+          fill="rgba(255,255,255,0.14)"
+          stroke="rgba(255,255,255,0.85)"
+          strokeWidth={1.5}
           vectorEffect="non-scaling-stroke"
         />
         {route.climbs.map((c, i) => {
           const seg = pts.filter((p) => p.d >= c.startD && p.d <= c.endD);
           if (seg.length < 2) return null;
           const d = `M${(c.startD / L) * W},100 ${seg.map((p) => `L${(p.d / L) * W},${y(p.y)}`).join(' ')} L${(c.endD / L) * W},100 Z`;
-          return <path key={i} d={d} fill="rgba(247,127,0,0.55)" stroke="none" />;
+          return <path key={i} d={d} fill="rgba(226,55,42,0.6)" stroke="none" />;
         })}
         {positionM !== undefined && (
           <line

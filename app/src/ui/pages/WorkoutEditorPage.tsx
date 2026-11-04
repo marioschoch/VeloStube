@@ -419,15 +419,17 @@ export function WorkoutEditorPage() {
                       steps: [...w.steps.slice(0, i + 1), structuredClone(s), ...w.steps.slice(i + 1)],
                     })
                   }
+                  aria-label="Block duplizieren"
                 >
-                  ⧉
+                  Kopie
                 </button>
                 <button
                   className="ghost"
                   onClick={() => update({ steps: w.steps.filter((_, j) => j !== i) })}
                   data-testid={`del-${i}`}
+                  aria-label="Block löschen"
                 >
-                  ✕
+                  Löschen
                 </button>
               </span>
             )}

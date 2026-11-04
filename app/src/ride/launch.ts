@@ -8,6 +8,7 @@ import type { Course } from '@/routes/course';
 import { WorkoutRunner } from '@/workouts/runner';
 import type { Workout } from '@/workouts/model';
 import { computeFtpProposal } from '@/workouts/ftpTest';
+import { applyTestedFtp } from '@/store/ftp';
 import { getWorkout } from '@/workouts/repo';
 import { localDate, plansForDay, setPlanStatus } from '@/plan/repo';
 import { actionHooks } from './actions';
@@ -85,13 +86,19 @@ let hooksRegistered = false;
 export function registerRideHooks(): void {
   if (hooksRegistered) return;
   hooksRegistered = true;
-  // FTP proposal after FTP tests
-  onRideSaved(async (ride, samples) => {
+  // FTP tests: a completed test sets the FTP automatically (the only way it changes after onboarding).
+  onRideSaved(async (ride, samples, session) => {
     if (!ride.workoutId) return;
     const w = await getWorkout(ride.workoutId);
     if (!w?.special) return;
-    const p = computeFtpProposal(w, samples, ride.laps);
-    if (p) ride.ftpProposal = p;
+    const doneReason = session?.workout?.view?.().doneReason ?? null;
+    const p = computeFtpProposal(w, samples, ride.laps, doneReason);
+    if (!p) {
+      ride.ftpTestIncomplete = true;
+      return;
+    }
+    const previousFtp = await applyTestedFtp(p.proposedFtp);
+    ride.ftpProposal = { ...p, previousFtp, accepted: true };
   });
   // Planner: mark the planned ride as done (explicit plan, or the same workout planned today)
   onRideSaved(async (ride) => {

@@ -225,15 +225,16 @@ describe('FE-C trainer against the simulated Tacx (real ANT frames end-to-end)',
     expect(seen).toEqual([200]);
   });
 
-  it('hub sends the settings weights, reconnects after a drop and re-applies ERG + user config', async () => {
-    await useSettings.getState().update({ riderWeightKg: 68, bikeWeightKg: 7.5 });
+  it('hub sends rider weight + the fixed bike, reconnects after a drop and re-applies ERG + user config', async () => {
+    await useSettings.getState().update({ riderWeightKg: 68 });
     const dev = tacx();
     dev.riderOverride = { mode: 'power', powerW: 150, cadenceRpm: 90, coasting: false };
     const hub = new DeviceHub();
     await hub.attach('trainer', dev);
     await until(() => dev.userConfig !== null);
     expect(dev.userConfig!.riderKg).toBeCloseTo(68, 2);
-    expect(dev.userConfig!.bikeKg).toBeCloseTo(7.5, 2);
+    expect(dev.userConfig!.bikeKg).toBeCloseTo(7.2, 2);
+    expect(dev.userConfig!.wheelDiameterM * Math.PI).toBeCloseTo(2.105, 1);
 
     hub.controller.setErg(205);
     await until(() => dev.ergTarget === 205);

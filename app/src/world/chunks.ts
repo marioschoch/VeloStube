@@ -7,6 +7,8 @@ import type { Course } from '@/routes/course';
 import type { ProcessedRoute } from '@/routes/model';
 import { fmtNumber } from '@/ui/i18n';
 import { CHUNK_M, LOAD_RADIUS_M, type QualityConfig } from './quality';
+import { COVER } from './terrain/data';
+import { flatRadius, type TerrainSampler } from './terrain/sampler';
 import { fbm, rng } from './rng';
 import {
   chalet,
@@ -31,14 +33,26 @@ export interface WorldMaterials {
   tree: THREE.Material;
 }
 
-export function createMaterials(): WorldMaterials {
+export function createMaterials(opts: { distanceBias?: boolean } = {}): WorldMaterials {
+  const road = new THREE.MeshLambertMaterial({
+    vertexColors: true,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+  if (opts.distanceBias) {
+    // On real terrain the far landscape is a coarser elevation model: pull the road towards the camera by a
+    // depth bias that grows with distance (≈ 4e-6·z² m: 4 cm at 100 m, 4 m at 1 km) so distant road
+    // stretches stay visible instead of dipping under the 50 m terrain facets.
+    road.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <project_vertex>',
+        '#include <project_vertex>\n  gl_Position.z -= 2.4e-6 * gl_Position.w;',
+      );
+    };
+  }
   return {
-    road: new THREE.MeshLambertMaterial({
-      vertexColors: true,
-      polygonOffset: true,
-      polygonOffsetFactor: -1,
-      polygonOffsetUnits: -1,
-    }),
+    road,
     terrain: new THREE.MeshLambertMaterial({ vertexColors: true }),
     props: new THREE.MeshLambertMaterial({ vertexColors: true }),
     tree: new THREE.MeshLambertMaterial({ vertexColors: true }),
@@ -103,6 +117,8 @@ export interface ChunkContext {
   mats: WorldMaterials;
   /** World offset (re-centered origin) subtracted from course coordinates. */
   offset: THREE.Vector3;
+  /** Real terrain (built-in routes): no generated terrain strip or random forests; props sit on the terrain. */
+  terrain?: TerrainSampler | null;
 }
 
 function framesFor(course: Course, d0: number, d1: number, step: number): Frame[] {
@@ -251,24 +267,36 @@ export function buildChunk(index: number, ctx: ChunkContext): Chunk {
     ...f,
     p: f.p.clone().sub(ctx.offset),
   }));
-  const terrain = new THREE.Mesh(chunk.own(buildTerrain(tFrames, ctx)), ctx.mats.terrain);
-  terrain.receiveShadow = q.shadows;
-  chunk.group.add(terrain);
+  const real = ctx.terrain ?? null;
+  if (!real) {
+    const terrain = new THREE.Mesh(chunk.own(buildTerrain(tFrames, ctx)), ctx.mats.terrain);
+    terrain.receiveShadow = q.shadows;
+    chunk.group.add(terrain);
+  }
 
   const R = rng(ctx.seed ^ Math.imul(index + 1, 2654435761));
   const absE = route.meta.originE + ctx.offset.x;
   const absN = route.meta.originN - ctx.offset.z;
+  const flatR = flatRadius(10);
   const yAt = (f: Frame, l: number) => {
     const x = f.p.x + f.r.x * l;
     const z = f.p.z + f.r.z * l;
-    return { x, z, y: terrainHeight(f.p.y, l, absE + x, absN - z, ctx.seed) };
+    return {
+      x,
+      z,
+      y: real
+        ? real.surface(absE + x, absN - z, flatR)
+        : terrainHeight(f.p.y, l, absE + x, absN - z, ctx.seed),
+    };
   };
+  /** On real terrain props only go where the map says they fit. */
+  const fits = (x: number, z: number, ok: number[]) => !real || ok.includes(real.cover(absE + x, absN - z));
   const props: Geo[] = [];
   const faceRoad = (f: Frame, side: number) => Math.atan2(-f.r.x * side, -f.r.z * side);
 
   // Fir forests (InstancedMesh)
   const treeMatrices: THREE.Matrix4[] = [];
-  const clusters = Math.round((1.2 + R() * 2.2) * q.density * 1.5);
+  const clusters = real ? 0 : Math.round((1.2 + R() * 2.2) * q.density * 1.5);
   for (let c = 0; c < clusters; c++) {
     const f = frameAt(tFrames, d0, q.terrainAlong, d0 + R() * (d1 - d0));
     const side = R() < 0.5 ? -1 : 1;
@@ -304,13 +332,15 @@ export function buildChunk(index: number, ctx: ChunkContext): Chunk {
     const f = frameAt(tFrames, d0, q.terrainAlong, d0 + 50 + R() * (d1 - d0 - 100));
     const side = R() < 0.5 ? -1 : 1;
     const p = yAt(f, side * (24 + R() * 14));
-    props.push(...transformParts(chalet(), p.x, p.y - 0.4, p.z, faceRoad(f, side)));
+    if (fits(p.x, p.z, [COVER.open, COVER.settlement]))
+      props.push(...transformParts(chalet(), p.x, p.y - 0.4, p.z, faceRoad(f, side)));
   }
   if (R() < 0.08) {
     const f = frameAt(tFrames, d0, q.terrainAlong, d0 + 50 + R() * (d1 - d0 - 100));
     const side = R() < 0.5 ? -1 : 1;
     const p = yAt(f, side * (30 + R() * 20));
-    props.push(...transformParts(chapel(), p.x, p.y - 0.3, p.z, faceRoad(f, side) + Math.PI / 2));
+    if (fits(p.x, p.z, [COVER.open, COVER.settlement]))
+      props.push(...transformParts(chapel(), p.x, p.y - 0.3, p.z, faceRoad(f, side) + Math.PI / 2));
   }
   const avgGrade = Math.abs(course.sample((d0 + d1) / 2).gradePct);
   if (avgGrade < 2 && R() < 0.35 * Math.max(0.5, q.density)) {
@@ -321,6 +351,7 @@ export function buildChunk(index: number, ctx: ChunkContext): Chunk {
     for (let k = 0; k < n; k++) {
       const p = yAt(f, centerL + (R() - 0.5) * 16);
       const along = (R() - 0.5) * 20;
+      if (!fits(p.x, p.z, [COVER.open])) continue;
       props.push(
         ...transformParts(cow(), p.x + f.t.x * along, p.y - 0.05, p.z + f.t.z * along, R() * Math.PI * 2),
       );

@@ -2,7 +2,7 @@
  * Draft model (SPEC §9.4): riders ahead on the same route (and lap) with gap g (route distance):
  * full 0.30 at g ≤ 1.5 m, linear to 0 at 8 m; several riders ahead → max + 0.05 bonus, capped at 0.40.
  */
-import type { DraftConfig } from '@/store/settingsModel';
+import type { DraftConfig } from './bike';
 
 export function draftForGap(gapM: number, cfg: DraftConfig): number {
   if (gapM <= 0 || gapM >= cfg.zeroGapM) return 0;

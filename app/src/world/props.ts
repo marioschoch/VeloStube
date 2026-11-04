@@ -105,6 +105,41 @@ export function firTreeGeometry(): Geo {
   return mergeAll(parts);
 }
 
+/** Lighter fir for whole forests: two open cones, 12 triangles, unit height (scaled per instance). */
+export function forestTreeGeometry(): Geo {
+  const parts = [
+    place(tint(new THREE.ConeGeometry(0.3, 0.68, 6, 1, true), 0x234f2c), 0, 0.4, 0),
+    place(tint(new THREE.ConeGeometry(0.21, 0.5, 6, 1, true), 0x2b5c33), 0, 0.75, 0),
+  ];
+  return mergeAll(parts);
+}
+
+/**
+ * Chasseral-style transmitter (≈ 120 m): concrete shaft, equipment platforms, red/white antenna mast.
+ * Origin at the foot.
+ */
+export function antennaTower(): Geo {
+  const concrete = 0xd9d6cf;
+  const grey = 0xb9b5ad;
+  const parts: Geo[] = [
+    place(tint(new THREE.CylinderGeometry(3.2, 4.2, 62, 12), concrete), 0, 31, 0),
+    place(tint(new THREE.CylinderGeometry(7.5, 6.5, 5, 14), grey), 0, 44, 0),
+    place(tint(new THREE.CylinderGeometry(8.5, 8.5, 6, 14), concrete), 0, 54, 0),
+    place(tint(new THREE.CylinderGeometry(6.2, 7.6, 4, 14), grey), 0, 59, 0),
+    place(tint(new THREE.CylinderGeometry(2.2, 3.0, 22, 10), concrete), 0, 73, 0),
+    place(tint(new THREE.CylinderGeometry(4.6, 4.6, 3, 12), grey), 0, 82, 0),
+    // low building at the foot
+    place(box(22, 7, 14, 0xc9c4b8), 9, 3.5, 4),
+  ];
+  // antenna mast in red/white bands
+  for (let k = 0; k < 6; k++)
+    parts.push(
+      place(tint(new THREE.CylinderGeometry(0.9, 1.1, 6, 8), k % 2 ? 0xffffff : 0xd52b1e), 0, 87 + k * 6, 0),
+    );
+  parts.push(place(tint(new THREE.CylinderGeometry(0.25, 0.4, 8, 6), 0xd52b1e), 0, 126, 0));
+  return mergeAll(parts);
+}
+
 export function mergeAll(parts: Geo[]): Geo {
   // Inline merge for non-indexed geometries with position/normal/color.
   let total = 0;

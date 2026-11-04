@@ -8,7 +8,10 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 test.skip(process.env.VELOSTUBE_E2E_WORKER !== '1', 'needs wrangler dev (VELOSTUBE_E2E_WORKER=1)');
 
 async function rider(browser: Browser, name: string): Promise<Page> {
-  const ctx = await browser.newContext({ viewport: { width: 1400, height: 850 } });
+  const ctx = await browser.newContext({
+    viewport: { width: 1400, height: 850 },
+    storageState: 'e2e/.auth/onboarded.json',
+  });
   const page = await ctx.newPage();
   await page.goto('/geraete?sim=1');
   await page.getByTestId('pair-trainer').click();
