@@ -195,7 +195,7 @@ describe('sync (last-write-wins)', () => {
 });
 
 describe('Strava upload', () => {
-  it('uploads the FIT (data_type fit, trainer 1, external_id) and polls until an activity id exists', async () => {
+  it('uploads the FIT (data_type fit, no trainer flag, external_id) and polls until an activity id exists', async () => {
     const cookie = await login();
     await req('/api/sync', {
       method: 'POST',
@@ -217,7 +217,7 @@ describe('Strava upload', () => {
     expect(upload.auth).toBe('Bearer access-1');
     expect(upload.body).toMatchObject({
       data_type: 'fit',
-      trainer: '1',
+      trainer: null,
       external_id: 'ride-1',
       name: 'Testfahrt',
       size: 2000,

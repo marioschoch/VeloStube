@@ -3,7 +3,7 @@ import { db } from '@/db/db';
 import { useAccount } from '@/store/account';
 import { useSettings } from '@/store/settings';
 import { samplesFromFit, syncNow, loadRideSamples } from '@/sync/sync';
-import { uploadRideToStrava } from '@/sync/strava';
+import { stravaErrorStatus, uploadRideToStrava } from '@/sync/strava';
 import { encodeRideFit } from '@/ride/fit';
 import { summarize } from '@/ride/metrics';
 import type { RideRecord, RideSample } from '@/ride/model';
@@ -45,10 +45,12 @@ function ride(id: string, updatedAt: number): { r: RideRecord; samples: RideSamp
 let calls: { url: string; method: string; body: unknown }[] = [];
 let syncResponse: unknown;
 let uploadPolls = 0;
+let pollError: string | null = null;
 
 beforeEach(async () => {
   calls = [];
   uploadPolls = 0;
+  pollError = null;
   await Promise.all([
     db.workouts.clear(),
     db.plans.clear(),
@@ -78,6 +80,7 @@ beforeEach(async () => {
       return Response.json({ id: 77, status: 'processing', error: null, activity_id: null });
     if (url.startsWith('/api/strava/upload/77')) {
       uploadPolls++;
+      if (pollError) return Response.json({ id: 77, status: 'error', error: pollError, activity_id: null });
       return Response.json({
         id: 77,
         status: 'ready',
@@ -175,5 +178,42 @@ describe('Strava upload flow', () => {
     const up = calls.find((c) => c.url.startsWith('/api/strava/upload?'))!;
     expect(up.url).toContain('rideId=ride-s');
     expect((await db.rides.get('ride-s'))!.strava).toEqual({ state: 'done', activityId: 555 });
+  });
+
+  it('treats a duplicate as uploaded and links the existing activity', async () => {
+    const { r, samples } = ride('ride-dup', 1);
+    await db.rides.put(r);
+    await db.rideData.put({ rideId: r.id, samples, fit: encodeRideFit(r, samples) });
+    pollError =
+      "ride-dup.fit duplicate of <a href='/activities/20860621748' target='_blank'>45' Z2 (VeloStube)</a>";
+    const st = await uploadRideToStrava(r, { pollMs: 1 });
+    expect(st).toEqual({ state: 'done', activityId: 20860621748 });
+    expect((await db.rides.get('ride-dup'))!.strava).toEqual({ state: 'done', activityId: 20860621748 });
+  });
+
+  it('uploads a ride only once when the button is pressed during the auto upload', async () => {
+    const { r, samples } = ride('ride-once', 1);
+    await db.rides.put(r);
+    await db.rideData.put({ rideId: r.id, samples, fit: encodeRideFit(r, samples) });
+    const [a, b] = await Promise.all([
+      uploadRideToStrava(r, { pollMs: 1 }),
+      uploadRideToStrava(r, { pollMs: 1 }),
+    ]);
+    expect(a).toEqual({ state: 'done', activityId: 555 });
+    expect(b).toEqual(a);
+    // A stale record (state "none") of a ride that is already on Strava does not upload again.
+    expect(await uploadRideToStrava(r, { pollMs: 1 })).toEqual({ state: 'done', activityId: 555 });
+    expect(calls.filter((c) => c.url.startsWith('/api/strava/upload?'))).toHaveLength(1);
+  });
+
+  it('parses both duplicate formats and strips HTML from other errors', () => {
+    expect(stravaErrorStatus('x.fit duplicate of activity 123456')).toEqual({
+      state: 'done',
+      activityId: 123456,
+    });
+    expect(stravaErrorStatus('Improperly formatted data. <a href="/help">Help</a>')).toEqual({
+      state: 'error',
+      message: 'Improperly formatted data. Help',
+    });
   });
 });

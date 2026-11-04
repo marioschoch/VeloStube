@@ -119,7 +119,8 @@ export async function uploadFit(
   form.append('data_type', 'fit');
   form.append('name', meta.name);
   if (meta.description) form.append('description', meta.description);
-  form.append('trainer', '1');
+  // No `trainer` flag: Strava drops the elevation gain of trainer activities. session.sub_sport
+  // virtual_activity still makes it a VirtualRide (like Zwift's uploads).
   form.append('external_id', meta.externalId);
   const res = await f(`${apiBase(env)}/api/v3/uploads`, {
     method: 'POST',
