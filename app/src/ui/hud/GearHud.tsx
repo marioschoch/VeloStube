@@ -25,6 +25,11 @@ export function GearHud() {
       {debug && (
         <div className="mono small vs-debug" data-testid="vs-debug">
           <div>cad {Math.round(v.cadenceRpm)} rpm</div>
+          {vs && (
+            <div>
+              g_road {fmtNumber(v.gradePct, 1)} % → g_felt {fmtNumber(vs.feltGradePct, 1)} %
+            </div>
+          )}
           <div>g_send {v.gSend !== undefined ? fmtNumber(v.gSend, 2) : '–'} %</div>
           <div>P {Math.round(v.powerW)} W</div>
           <div>P_req {v.pReq !== undefined ? Math.round(v.pReq) : '–'} W</div>

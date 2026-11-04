@@ -8,7 +8,7 @@ import type { ProcessedRoute } from '@/routes/model';
 import { fmtNumber } from '@/ui/i18n';
 import { CHUNK_M, LOAD_RADIUS_M, type QualityConfig } from './quality';
 import { COVER } from './terrain/data';
-import { flatRadius, type TerrainSampler } from './terrain/sampler';
+import { flatRadius, meshCell, type TerrainSampler } from './terrain/sampler';
 import { fbm, rng } from './rng';
 import { canonicalD, drawnAt, wantedChunks, type CourseLayout } from './retrace';
 import {
@@ -359,7 +359,10 @@ export function buildChunk(index: number, ctx: ChunkContext): Chunk {
   const R = rng(ctx.seed ^ Math.imul(index + 1, 2654435761));
   const absE = route.meta.originE + ctx.offset.x;
   const absN = route.meta.originN - ctx.offset.z;
-  const flatR = flatRadius(10);
+  // Same corridor as the terrain tiles, so props sit exactly on the ground they show.
+  const flatR = flatRadius(real ? meshCell(real.data) : 10);
+  /** Real buildings from the map replace the generated chalets and chapels. */
+  const realBuildings = !!real && real.data.buildings.length > 0;
   const yAt = (f: Frame, l: number) => {
     const x = f.p.x + f.r.x * l;
     const z = f.p.z + f.r.z * l;
@@ -414,14 +417,14 @@ export function buildChunk(index: number, ctx: ChunkContext): Chunk {
     const f = frameAt(tFrames, d0, q.terrainAlong, d0 + 50 + R() * (d1 - d0 - 100));
     const side = R() < 0.5 ? -1 : 1;
     const p = yAt(f, side * (24 + R() * 14));
-    if (along(f) && fits(p.x, p.z, [COVER.open, COVER.settlement]))
+    if (!realBuildings && along(f) && fits(p.x, p.z, [COVER.open, COVER.settlement]))
       props.push(...transformParts(chalet(), p.x, p.y - 0.4, p.z, faceRoad(f, side)));
   }
   if (R() < 0.08) {
     const f = frameAt(tFrames, d0, q.terrainAlong, d0 + 50 + R() * (d1 - d0 - 100));
     const side = R() < 0.5 ? -1 : 1;
     const p = yAt(f, side * (30 + R() * 20));
-    if (along(f) && fits(p.x, p.z, [COVER.open, COVER.settlement]))
+    if (!realBuildings && along(f) && fits(p.x, p.z, [COVER.open, COVER.settlement]))
       props.push(...transformParts(chapel(), p.x, p.y - 0.3, p.z, faceRoad(f, side) + Math.PI / 2));
   }
   const avgGrade = Math.abs(course.sample((d0 + d1) / 2).gradePct);

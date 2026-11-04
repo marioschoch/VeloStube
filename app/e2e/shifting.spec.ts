@@ -14,6 +14,9 @@ async function pairTrainer(page: Page) {
 async function startVsRide(page: Page) {
   await page.goto('/fahren');
   await page.getByTestId('setup-mode').selectOption('vs');
+  // The shifting chain is under test, not the 3D world: without a GPU (SwiftShader, CI) the world's frames delay
+  // every timer and the 0.5 s latency would measure the software renderer.
+  await page.getByTestId('setup-stage').selectOption('workout');
   await page.getByTestId('setup-start').click();
   await expect(page.getByTestId('gear-hud')).toBeVisible();
   // constant-cadence rider: the trainer load decides the power
@@ -40,15 +43,20 @@ test('keyboard shifting in VS: gear changes, trainer gets the new grade within 0
     .poll(async () => (await sim(page)).sim.gradePct, { intervals: [25], timeout: 2000 })
     .not.toBe(grade0);
   expect(Date.now() - t0).toBeLessThan(500);
-  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
-  expect(await gear(page)).toBe(g0 + 4);
+  // human taps (key held ~50 ms, ~100 ms apart): flips inside the 30 ms debounce merge into one (SPEC §5.1)
+  for (let i = 0; i < 3; i++) {
+    await page.waitForTimeout(100);
+    await page.keyboard.press('ArrowRight', { delay: 50 });
+  }
+  // the HUD shows the published ride view, which lags the shifter by up to one refresh
+  await expect.poll(() => gear(page)).toBe(g0 + 4);
   await page.waitForTimeout(4000);
   expect((await sim(page)).power).toBeGreaterThan(p0 * 1.15);
   // hold ← : auto-repeat shifts several gears
   await page.keyboard.down('ArrowLeft');
   await page.waitForTimeout(1000);
   await page.keyboard.up('ArrowLeft');
-  expect(await gear(page)).toBeLessThanOrEqual(g0 + 4 - 4);
+  await expect.poll(() => gear(page)).toBeLessThanOrEqual(g0 + 4 - 4);
 });
 
 test('Zwift Click behind the flag: encrypted handshake with the simulated Click, buttons shift', async ({
@@ -67,6 +75,7 @@ test('Zwift Click behind the flag: encrypted handshake with the simulated Click,
   await page.waitForTimeout(2000);
   const g0 = await gear(page);
   await page.getByTestId('sim-click-plus').click();
+  await expect.poll(() => gear(page)).toBe(g0 + 1);
   await page.getByTestId('sim-click-plus').click();
   await expect.poll(() => gear(page)).toBe(g0 + 2);
   await page.getByTestId('sim-click-minus').click();

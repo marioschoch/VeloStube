@@ -132,6 +132,14 @@ function key(i: number, j: number): number {
   return (i + 100_000) * 200_003 + (j + 100_000);
 }
 
+/**
+ * Vertex spacing (m) of the near terrain tiles: half the elevation grid, at most 10 m
+ * (standard 20 m grid → 10 m, detailed 10 m grid → 5 m).
+ */
+export function meshCell(data: Pick<TerrainData, 'near'>): number {
+  return Math.min(10, data.near.cell / 2);
+}
+
 /** Flattening radius for a mesh with the given vertex spacing. */
 export function flatRadius(cell: number): number {
   return ROAD_HALF + 0.7 + cell * Math.SQRT2;

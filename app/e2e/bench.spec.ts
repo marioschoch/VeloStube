@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 /**
- * Headless benchmark proxy (SPEC §16 P4): 1080p, quality "low", demo route, real GPU via ANGLE/Metal when
+ * Headless benchmark proxy (SPEC §16 P4): 1080p, quality "low", default route (Zugersee, detailed terrain), real GPU via ANGLE/Metal when
  * available (Intel Mac). Asserts ≥ 55 fps average. If only SwiftShader is available, the test reports the
  * CPU frame budget instead and is skipped (software rasterisation says nothing about a real GPU).
  */

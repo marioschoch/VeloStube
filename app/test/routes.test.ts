@@ -15,8 +15,6 @@ import {
 } from '@/routes/geometry';
 import { CHUNK_POINTS, mapProfile } from '@/routes/elevation';
 import { importGpx } from '@/routes/pipeline';
-import { DEMO_CLIMB, demoRoute } from '@/routes/demo';
-import { RouteCourse } from '@/routes/course';
 import { db } from '@/db/db';
 
 const fixture = (name: string) => readFileSync(join(process.cwd(), 'test', 'fixtures', name), 'utf8');
@@ -213,24 +211,5 @@ describe('import pipeline', () => {
       { dist: 30, alts: { COMB: 130 }, easting: 0, northing: 0 },
     ];
     expect(mapProfile(prof, [0, 5, 20, 30])).toEqual([100, 105, 120, 130]);
-  });
-});
-
-describe('demo route', () => {
-  it('is a closed loop with one 2 km climb and continuous elevation', () => {
-    const r = demoRoute();
-    expect(r.meta.loop).toBe(true);
-    expect(r.meta.distanceM).toBeGreaterThan(9000);
-    expect(r.climbs.length).toBeGreaterThanOrEqual(1);
-    const big = r.climbs.reduce((a, b) => (b.gainM > a.gainM ? b : a));
-    expect(big.lengthM).toBeGreaterThan(1500);
-    expect(big.lengthM).toBeLessThan(2600);
-    expect(big.gainM).toBeGreaterThan(DEMO_CLIMB.gainM * 0.8);
-    const c = new RouteCourse(r);
-    const a = c.sample(r.meta.distanceM - 1);
-    const b = c.sample(1);
-    expect(Math.abs(a.y - b.y)).toBeLessThan(1);
-    expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeLessThan(5);
-    expect(c.sample(r.meta.distanceM + 100).d).toBeCloseTo(100, 6);
   });
 });

@@ -6,8 +6,17 @@
 import type { VsHook, VsInput, VsOutput } from '@/ride/session';
 import { totalMassKg } from '@/store/settingsModel';
 import { BIKE, GEARS } from '@/physics/bike';
+import { airDensity } from '@/physics/constants';
 import { defaultGear, gearRatios, physicalRatio } from '@/physics/gearing';
-import { plausibleTrainerSpeed, solveGrade, speedFromCadence, vsTargets } from '@/physics/vs';
+import {
+  feltGrade,
+  followGrade,
+  momentumTauSec,
+  plausibleTrainerSpeed,
+  solveGrade,
+  speedFromCadence,
+  vsTargets,
+} from '@/physics/vs';
 import { TrainerModelEstimator, type EstimatorOptions } from '@/physics/estimator';
 
 export const MIN_CADENCE = 20;
@@ -28,6 +37,10 @@ export class VirtualShifter implements VsHook {
   private last: VsOutput | null = null;
   private controlSec = 0;
   private sinceShiftSec = Infinity;
+  /** Road grade after the bike's momentum (%), before the descent factor. */
+  private momentumGrade: number | null = null;
+  /** Grade the rider currently feels (%), for the debug overlay. */
+  feltGradePct = 0;
   /** Ratio of the last shift for the HUD animation. */
   lastShiftAt = 0;
 
@@ -54,6 +67,17 @@ export class VirtualShifter implements VsHook {
     const rp = physicalRatio(BIKE.chainringTeeth, BIKE.cogTeeth);
     const rv = this.ratio;
     const cad = input.cadenceRpm;
+    const mass = totalMassKg(s);
+    const cdaEff = BIKE.cda * (1 - input.draft);
+    const tau = momentumTauSec(
+      mass,
+      speedFromCadence(Math.max(0, cad), rv, BIKE.wheelCircumferenceM),
+      input.powerW,
+      airDensity(input.altitudeM),
+      cdaEff,
+    );
+    this.momentumGrade = followGrade(this.momentumGrade, input.gradePct, input.dt, tau);
+    this.feltGradePct = feltGrade(this.momentumGrade);
     if (cad < MIN_CADENCE) {
       // Not pedalling: hold the last command (no meaningful force target).
       return this.last ? { ...this.last, gear: this.gear } : { gear: this.gear };
@@ -65,9 +89,9 @@ export class VirtualShifter implements VsHook {
       virtualRatio: rv,
       physicalRatio: rp,
       wheelM: BIKE.wheelCircumferenceM,
-      rider: { massKg: totalMassKg(s), cda: BIKE.cda },
+      rider: { massKg: mass, cda: BIKE.cda },
       road: {
-        gradePct: input.gradePct,
+        gradePct: this.feltGradePct,
         difficultyPct: s.trainerDifficultyPct,
         altitudeM: input.altitudeM,
         draft: input.draft,
@@ -107,7 +131,7 @@ export class VirtualShifter implements VsHook {
         ? target
         : this.lastGrade + (target - this.lastGrade) * (1 - Math.exp(-input.dt / GRADE_SMOOTH_TAU));
     this.lastGrade = g;
-    this.estimator.trackCommand(g, input.dt);
+    this.estimator.trackCommand(g, input.dt, t.vPhys);
     const o = this.estimator.opts;
     this.last = {
       sim: { gradePct: Math.round(g * 100) / 100, crr: o.crrSent, cwKgPerM: o.cwSent, windMps: 0 },

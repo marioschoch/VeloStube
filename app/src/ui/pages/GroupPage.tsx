@@ -5,8 +5,7 @@ import { useAccount } from '@/store/account';
 import { useDevices } from '@/store/devices';
 import { api, ApiError } from '@/sync/api';
 import { db } from '@/db/db';
-import { getRoute } from '@/routes/library';
-import { DEMO_ROUTE_ID, demoRoute } from '@/routes/demo';
+import { DEFAULT_ROUTE_ID, getRoute } from '@/routes/library';
 import { isBuiltinRouteId, loadBuiltinRoute } from '@/routes/builtin/load';
 import { RouteCourse } from '@/routes/course';
 import type { ProcessedRoute } from '@/routes/model';
@@ -56,7 +55,6 @@ function DevLogin() {
 }
 
 async function loadRoomRoute(hash: string): Promise<ProcessedRoute> {
-  if (hash === DEMO_ROUTE_ID) return demoRoute();
   // Built-in routes ship with the app: every rider has them locally.
   const builtin = loadBuiltinRoute(hash);
   if (builtin) return builtin;
@@ -91,7 +89,7 @@ export function GroupPage() {
 function CreateOrJoin() {
   const t = useT();
   const nav = useNavigate();
-  const [routeId, setRouteId] = useState<string | null>(DEMO_ROUTE_ID);
+  const [routeId, setRouteId] = useState<string | null>(DEFAULT_ROUTE_ID);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -102,8 +100,8 @@ function CreateOrJoin() {
     try {
       const r = await getRoute(routeId);
       if (!r) throw new Error('Route nicht gefunden');
-      // Joiners download the processed route from R2 (the demo loop and built-in routes ship with the app).
-      if (r.id !== DEMO_ROUTE_ID && !isBuiltinRouteId(r.id)) await api.putRoute(r.id, JSON.stringify(r));
+      // Joiners download the processed route from R2 (built-in routes ship with the app).
+      if (!isBuiltinRouteId(r.id)) await api.putRoute(r.id, JSON.stringify(r));
       const res = await api.createRoom({
         hash: r.id,
         name: r.meta.name,

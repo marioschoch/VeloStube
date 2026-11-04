@@ -2,11 +2,19 @@ import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { decodeFit } from '../src/ride/fit';
 
+/**
+ * These tests check the session against the wall clock. Without a GPU (SwiftShader) the detailed default route
+ * (Zugersee, buildings) renders at a few frames per second and the ride clock falls behind, so ride the lighter
+ * Chasseral here; the Zugersee scene has its own tests (routes.spec, bench.spec on the real GPU).
+ */
+const LIGHT_ROUTE = 'builtin-chasseral';
+
 test('ride in the simulator, finish, summary, valid FIT download', async ({ page }) => {
   await page.goto('/geraete?sim=1');
   await page.getByTestId('pair-trainer').click();
   await expect(page.getByTestId('device-trainer').getByText('Verbunden')).toBeVisible();
   await page.goto('/fahren');
+  await page.getByTestId('setup-route').selectOption(LIGHT_ROUTE);
   await page.getByTestId('setup-mode').selectOption('sim');
   await page.getByTestId('setup-start').click();
   await expect(page.getByTestId('ride-screen')).toBeVisible();
@@ -36,6 +44,7 @@ test('crash safety: reload during a ride offers to save it', async ({ page }) =>
   await page.getByTestId('pair-trainer').click();
   await expect(page.getByTestId('device-trainer').getByText('Verbunden')).toBeVisible();
   await page.goto('/fahren');
+  await page.getByTestId('setup-route').selectOption(LIGHT_ROUTE);
   await page.getByTestId('setup-start').click();
   await expect(page.getByTestId('ride-time')).toContainText(/0:1[2-9]/, { timeout: 40_000 });
   await page.goto('/');

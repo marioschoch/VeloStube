@@ -69,7 +69,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'first.title': 'First steps',
   'first.settings': 'FTP and weight entered',
   'first.trainer': 'Pair your trainer (Devices)',
-  'first.ride': 'Start your first ride – demo loop or your own GPX route',
+  'first.ride': 'Start your first ride – Lake Zug, Chasseral or your own GPX route',
   'first.hint': 'No trainer at hand? Open the app with ?sim=1 (simulator).',
   'first.dismiss': 'Hide',
   'error.title': 'Something went wrong.',

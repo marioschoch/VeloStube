@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultGear, gearRatios, physicalRatio } from '@/physics/gearing';
-import { solveGrade, trainerModelForce, vsTargets } from '@/physics/vs';
+import { DESCENT_FEEL, momentumTauSec, solveGrade, trainerModelForce, vsTargets } from '@/physics/vs';
 import { TrainerModelEstimator } from '@/physics/estimator';
 import { draftReduction } from '@/physics/draft';
 import { VirtualShifter } from '@/trainer/virtualShifting';
@@ -119,6 +119,64 @@ describe('shifting changes the required power as specified', () => {
   });
 });
 
+describe('grade feel in VS mode: momentum and half descents', () => {
+  /** Rider in gear 17 at 85 rpm (≈ 29 km/h, ≈ 130 W on the flat), strategy B so P_req is what the legs get. */
+  const ride = (grades: (t: number) => number, seconds: number, patch: Partial<Settings> = {}) => {
+    const vs = new VirtualShifter();
+    vs.gear = 17;
+    const out: { t: number; pReq: number; felt: number }[] = [];
+    for (let t = 0; t <= seconds; t += 0.25) {
+      const o = vs.compute({
+        dt: 0.25,
+        cadenceRpm: 85,
+        powerW: 150,
+        trainerSpeedKmh: 0,
+        gradePct: grades(t),
+        altitudeM: 420,
+        draft: 0,
+        settings: settings({ vsStrategy: 'B', ...patch }),
+      });
+      out.push({ t, pReq: o.pReq!, felt: vs.feltGradePct });
+    }
+    return out;
+  };
+  const flat = ride(() => 0, 1).at(-1)!.pReq;
+
+  it('momentum time constant: long at speed on the flat, short on a steep climb', () => {
+    const m = 75 + BIKE.massKg;
+    expect(momentumTauSec(m, 8.3, 150, 1.17, BIKE.cda)).toBeGreaterThan(12);
+    expect(momentumTauSec(m, 3.3, 250, 1.1, BIKE.cda)).toBeLessThan(5);
+  });
+
+  it('a short dip or rise is carried by momentum instead of hitting the legs at once', () => {
+    // 2 % for 10 s (≈ 80 m at 29 km/h), then flat again
+    const dip = ride((t) => (t >= 5 && t < 15 ? -2 : 0), 30);
+    const rise = ride((t) => (t >= 5 && t < 15 ? 2 : 0), 30);
+    const lowest = Math.min(...dip.map((x) => x.pReq));
+    const highest = Math.max(...rise.map((x) => x.pReq));
+    // without momentum: −2 % at 50 % difficulty and half descents is −0.5 %, +2 % is +1 % (instantly)
+    const g = (75 + BIKE.massKg) * G * 0.01 * ((85 / 60) * gearRatios(GEARS)[16]! * BIKE.wheelCircumferenceM);
+    expect(flat - lowest).toBeLessThan(0.5 * g * 0.5);
+    expect(highest - flat).toBeLessThan(0.5 * g);
+    expect(highest - flat).toBeGreaterThan(0.2 * g);
+  });
+
+  it('a sustained grade is felt in full after a while; descents at half', () => {
+    const up = ride(() => 4, 60).at(-1)!;
+    const down = ride(() => -4, 60).at(-1)!;
+    expect(up.felt).toBeCloseTo(4, 1);
+    expect(down.felt).toBeCloseTo(-4 * DESCENT_FEEL, 1);
+    // the first sample of a ride starts on the road grade (no ramp-in at the start)
+    expect(ride(() => 3, 0)[0]!.felt).toBeCloseTo(3, 6);
+  });
+
+  it('trainer difficulty still scales what is felt', () => {
+    const hard = ride(() => 4, 60, { trainerDifficultyPct: 100 }).at(-1)!.pReq;
+    const soft = ride(() => 4, 60, { trainerDifficultyPct: 50 }).at(-1)!.pReq;
+    expect(hard - flat).toBeCloseTo(2 * (soft - flat), -1);
+  });
+});
+
 /** Closed loop: VirtualShifter (strategy A) drives the simulated trainer physics (hidden m_tr ≠ 83 kg). */
 function closedLoop(hiddenMassKg: number, minutes: number) {
   // Difficulty 100 % and real climbs: the trainer grade must vary enough to separate mass from offset.
@@ -133,6 +191,9 @@ function closedLoop(hiddenMassKg: number, minutes: number) {
   const grades = [0, 6, -2, 10, 2, 8, -4, 4];
   let ctrl = 0;
   let last = { pReq: 0, gSend: 0 };
+  // The trainer answers any command with its own lag (τ = 1 s); that is not a model error, so the feel is
+  // judged against P_req passed through the same lag.
+  let pReqLagged: number | null = null;
   for (let step = 0; step < (minutes * 60) / dt; step++) {
     const t = step * dt;
     const phase = Math.floor(t / 20) % gears.length; // change gear/grade every 20 s
@@ -155,9 +216,10 @@ function closedLoop(hiddenMassKg: number, minutes: number) {
       });
       trainer.sim = out.sim!;
       last = { pReq: out.pReq!, gSend: out.gSend! };
-      // measure feel error in the last 5 s of each 20-s block
-      // feel error in the last 5 s of each block, where a positive pedal power is required
-      if (t % 20 > 15 && out.pReq! > 60) errors.push(Math.abs(trainer.power - out.pReq!) / out.pReq!);
+      pReqLagged =
+        pReqLagged === null ? out.pReq! : pReqLagged + (out.pReq! - pReqLagged) * (1 - Math.exp(-0.25));
+      // feel error in the last 5 s of each 20-s block, where a positive pedal power is required
+      if (t % 20 > 15 && pReqLagged > 60) errors.push(Math.abs(trainer.power - pReqLagged) / pReqLagged);
     }
   }
   return { vs, errors, last };

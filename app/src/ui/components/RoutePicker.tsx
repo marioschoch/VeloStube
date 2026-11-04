@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
-import { listRoutes } from '@/routes/library';
-import { DEMO_ROUTE_ID } from '@/routes/demo';
+import { DEFAULT_ROUTE_ID, listRoutes } from '@/routes/library';
 import { fmtNumber, useT } from '@/ui/i18n';
 import { useAsync } from '@/ui/useAsync';
 import { ROUTE_KIND, routeKind } from '@/ui/routeKind';
@@ -15,14 +14,14 @@ export function RoutePicker({
 }) {
   const t = useT();
   const { data: routes } = useAsync(() => listRoutes(), []);
-  const selected = (routes ?? []).find((r) => r.id === (value ?? DEMO_ROUTE_ID));
+  const selected = (routes ?? []).find((r) => r.id === (value ?? DEFAULT_ROUTE_ID));
   useEffect(() => {
-    if (!value && routes?.length) onChange(DEMO_ROUTE_ID);
+    if (!value && routes?.length) onChange(DEFAULT_ROUTE_ID);
   }, [value, routes, onChange]);
   return (
     <div className="grid" style={{ gap: 8 }}>
       <select
-        value={value ?? DEMO_ROUTE_ID}
+        value={value ?? DEFAULT_ROUTE_ID}
         onChange={(e) => onChange(e.target.value)}
         data-testid="setup-route"
       >

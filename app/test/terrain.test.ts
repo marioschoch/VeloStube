@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { inflateRawSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { COVER, gridCover, gridHeight, parseTerrain } from '@/world/terrain/data';
-import { flatRadius, TerrainSampler } from '@/world/terrain/sampler';
+import { flatRadius, meshCell, TerrainSampler } from '@/world/terrain/sampler';
 import { processBuiltin } from '@/routes/builtin/load';
 import type { BuiltinRouteData } from '@/routes/builtin/types';
 import { RouteCourse } from '@/routes/course';
@@ -91,5 +91,62 @@ describe('terrain sampler', () => {
     const far = { e: route.meta.originE + 6000, n: route.meta.originN + 6000 };
     expect(s.road(far.e, far.n).dist).toBe(Infinity);
     expect(s.surface(far.e, far.n, 17)).toBeCloseTo(s.height(far.e, far.n), 6);
+  });
+});
+
+describe('built-in route Rund um den Zugersee (detailed terrain)', () => {
+  const zData = JSON.parse(readFileSync(join(dir, 'zugersee.route.json'), 'utf8')) as BuiltinRouteData;
+  const z = processBuiltin(zData);
+  const zt = parseTerrain(new Uint8Array(inflateRawSync(readFileSync(join(dir, 'zugersee.terrain.bin')))));
+
+  it('is a 36 km loop around the lake from Zug with swisstopo elevations', () => {
+    expect(z.id).toBe('builtin-zugersee');
+    expect(z.meta.loop).toBe(true);
+    expect(z.meta.distanceM / 1000).toBeGreaterThan(35.8);
+    expect(z.meta.distanceM / 1000).toBeLessThan(36.8);
+    const ys = z.points.map((p) => p.y);
+    // lake level 413.6 m; the highest point is above Immensee
+    expect(Math.min(...ys)).toBeGreaterThan(412);
+    expect(Math.max(...ys)).toBeLessThan(460);
+    expect(z.meta.ascentM).toBeGreaterThan(120);
+    expect(z.meta.ascentM).toBeLessThan(330);
+    expect(z.waypoints.map((w) => w.name)).toEqual(['Zug', 'Walchwil', 'Arth', 'Immensee', 'Risch', 'Cham']);
+    // underpasses and bridges were repaired: no steep fake ramps on a lakeside road
+    for (const p of z.points) expect(Math.abs(p.grade)).toBeLessThan(14);
+  });
+
+  it('ships the finer grids, buildings and single trees', () => {
+    expect(zt.routeId).toBe('builtin-zugersee');
+    expect(zt.detail).toBe('high');
+    expect(zt.near.cell).toBe(10);
+    expect(zt.far.cell).toBe(50);
+    expect(zt.coverNear.cell).toBe(5);
+    expect(meshCell(zt)).toBe(5);
+    expect(meshCell(terrain)).toBe(10);
+    expect(terrain.detail).toBe('standard');
+    expect(terrain.buildings).toHaveLength(0);
+    expect(zt.buildings.length).toBeGreaterThan(10_000);
+    expect(zt.trees.length / 2).toBeGreaterThan(15_000);
+    for (const b of zt.buildings.slice(0, 500)) {
+      expect(b.pts.length / 2).toBeGreaterThanOrEqual(3);
+      expect(b.h).toBeGreaterThan(1.9);
+      expect(b.h).toBeLessThan(120);
+    }
+    // the lake: water at 413.6 m between Zug and Walchwil
+    const lake = wgs84ToLv95(47.13, 8.49);
+    expect(gridCover(zt.coverNear, lake.e, lake.n)).toBe(COVER.water);
+    expect(gridHeight(zt.near, lake.e, lake.n)!).toBeCloseTo(413.6, 0);
+  });
+
+  it('has the old town of Zug and keeps buildings and trees off the road', () => {
+    const zug = wgs84ToLv95(47.1663, 8.5155);
+    const near = zt.buildings.filter((b) => Math.hypot(b.pts[0]! - zug.e, b.pts[1]! - zug.n) < 300);
+    expect(near.length).toBeGreaterThan(50);
+    const s = new TerrainSampler(zt, z);
+    for (const b of zt.buildings.filter((_, i) => i % 7 === 0))
+      for (let k = 0; k < b.pts.length / 2; k++)
+        expect(s.road(b.pts[k * 2]!, b.pts[k * 2 + 1]!).dist).toBeGreaterThan(4);
+    for (let i = 0; i < zt.trees.length / 2; i += 11)
+      expect(s.road(zt.trees[i * 2]!, zt.trees[i * 2 + 1]!).dist).toBeGreaterThan(4.5);
   });
 });

@@ -3,7 +3,6 @@ import { db } from '@/db/db';
 import { discardRecovered, getRecoverable, saveRecovered } from '@/ride/manager';
 import { resumeRide } from '@/ride/launch';
 import { getCourse, listRoutes } from '@/routes/library';
-import { DEMO_ROUTE_ID } from '@/routes/demo';
 import { useSettings } from '@/store/settings';
 import { useAccount } from '@/store/account';
 import { resolveDisplayName } from '@/store/settingsModel';
@@ -63,7 +62,7 @@ export function HomePage() {
   );
   const { data: featured } = useAsync(async () => {
     const all = await listRoutes();
-    return all.find((r) => r.meta.builtin && r.id !== DEMO_ROUTE_ID) ?? all[0] ?? null;
+    return all.find((r) => r.meta.builtin) ?? all[0] ?? null;
   }, []);
   const week = weekTotals(rides ?? []);
   const longest = featured?.climbs.reduce<(typeof featured.climbs)[number] | null>(

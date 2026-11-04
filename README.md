@@ -61,13 +61,15 @@ GPX files in `GPX/` become built-in routes with the real swisstopo landscape in 
 
 ```sh
 node scripts/build-routes.mjs                         # all routes listed in ROUTES in the script
-node scripts/build-routes.mjs chasseral               # one route
+node scripts/build-routes.mjs zugersee                # one route
 node scripts/build-routes.mjs chasseral --route-only  # corrected GPX, keep the terrain (it must still cover it)
 ```
 
 The script samples swisstopo once (elevation along the track, elevation grids and land cover around it) and writes
 `app/src/routes/builtin/` (route JSON + compressed terrain + generated `index.ts`); commit those files. To add a
-route, put the GPX into `GPX/` and add an entry (slug, id, name, waypoints, optional landmarks) to `ROUTES`.
+route, put the GPX into `GPX/` and add an entry (slug, id, name, waypoints, optional landmarks) to `ROUTES`. The
+first entry is the default route. `detail: 'high'` (used for the Zugersee) bakes finer grids plus the real buildings
+and single trees from the swisstopo base-map vector tiles; the terrain file gets about 2 MB instead of 0.3 MB.
 Data © swisstopo.
 
 ## 3. Tests

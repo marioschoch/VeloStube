@@ -33,6 +33,7 @@ declare global {
       camera: string;
       realTerrain: boolean;
       terrainTiles: number;
+      buildings: number;
     };
   }
 }
@@ -128,6 +129,7 @@ export function World3D() {
         camera: world.rig.mode,
         realTerrain: world.realTerrain,
         terrainTiles: world.terrainTiles,
+        buildings: world.buildings,
       };
     };
     raf = requestAnimationFrame(loop);

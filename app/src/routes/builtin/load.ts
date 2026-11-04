@@ -12,6 +12,9 @@ import type { BuiltinRouteData, BuiltinRouteDef } from './types';
 
 export { BUILTIN_ROUTES };
 
+/** The route a ride uses when none is chosen: the first built-in route. */
+export const DEFAULT_ROUTE_ID = BUILTIN_ROUTES[0]!.id;
+
 export function isBuiltinRouteId(id: string | null | undefined): boolean {
   return !!id && BUILTIN_ROUTES.some((r) => r.id === id);
 }

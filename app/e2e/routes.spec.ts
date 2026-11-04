@@ -43,15 +43,27 @@ test('import a GPX fixture and free-ride it in SIM mode (trainer gets grade upda
   await expect(page.getByTestId('summary')).toContainText('Seeland Testschlaufe');
 });
 
-test('free ride on the demo route: grade follows terrain × difficulty, camera toggles', async ({ page }) => {
-  test.setTimeout(120_000);
+test('free ride on the default route Zugersee: detailed terrain with buildings, grade × difficulty, camera', async ({
+  page,
+}) => {
+  test.setTimeout(150_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
   await pairSim(page);
   await page.goto('/fahren');
-  await expect(page.getByTestId('setup-route')).toHaveValue('demo-emmental');
+  await expect(page.getByTestId('setup-route')).toHaveValue('builtin-zugersee');
+  await expect(page.getByTestId('setup-route').locator('option')).not.toContainText(['Demo']);
   await page.getByTestId('setup-mode').selectOption('sim');
   await page.getByTestId('setup-start').click();
   await expect(page.getByTestId('world-canvas')).toBeVisible();
-  await page.waitForTimeout(5000);
+  await expect
+    .poll(() => page.evaluate(() => window.__velostubeWorld?.realTerrain ?? false), { timeout: 60_000 })
+    .toBe(true);
+  // Zug: the real buildings of the town around the start
+  await expect
+    .poll(() => page.evaluate(() => window.__velostubeWorld?.buildings ?? 0), { timeout: 60_000 })
+    .toBeGreaterThan(100);
+  await page.waitForTimeout(3000);
   const st = await simState(page);
   const roadGrade = Number(
     (await page.getByTestId('ride-grade').locator('.value').textContent())!.replace(',', '.'),
@@ -61,6 +73,7 @@ test('free ride on the demo route: grade follows terrain × difficulty, camera t
   const cam0 = await page.evaluate(() => window.__velostubeWorld!.camera);
   await page.keyboard.press('c');
   await expect.poll(() => page.evaluate(() => window.__velostubeWorld!.camera)).not.toBe(cam0);
+  expect(errors).toEqual([]);
 });
 
 test('built-in Nods – Chasseral – Nods: real terrain, U-turn at the summit, same road back', async ({

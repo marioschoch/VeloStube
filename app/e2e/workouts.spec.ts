@@ -15,7 +15,9 @@ async function pairSim(page: Page) {
 }
 
 test('plan a 3-minute workout, start it from home, finish, summary + FIT', async ({ page }) => {
-  test.setTimeout(300_000);
+  // The home page starts on the default route, the detailed Zugersee. Without a GPU (SwiftShader, CI) it renders
+  // slowly enough that the ride clock falls behind the wall clock, so give the 3 minutes some slack.
+  test.setTimeout(540_000);
   await pairSim(page);
   // Create the workout in the editor
   await page.getByRole('link', { name: 'Workouts', exact: true }).click();
@@ -41,7 +43,7 @@ test('plan a 3-minute workout, start it from home, finish, summary + FIT', async
   await page.getByTestId('today-start').click();
   await expect(page.getByTestId('workout-panel')).toBeVisible();
   await expect(page.getByTestId('ride-mode')).toContainText('ERG');
-  await expect(page.getByTestId('workout-done')).toBeVisible({ timeout: 220_000 });
+  await expect(page.getByTestId('workout-done')).toBeVisible({ timeout: 420_000 });
 
   await page.keyboard.press('Escape');
   await page.getByTestId('ride-finish').click();

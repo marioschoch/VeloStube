@@ -12,7 +12,7 @@ This file is the single source of truth. Claude Code: read all of it before writ
 - Control smart trainers over **Web Bluetooth** in **desktop Chrome**: Wahoo KICKR CORE (primary), Tacx (friends), any FTMS trainer.
 - **Zwift Click controllers** (the buttons bundled with the Zwift Cog) for **virtual shifting**, implemented in-app.
 - **Structured workouts**: editor, planner/calendar, ERG mode, fixed-watt or %FTP targets, built-in FTP tests, .zwo import/export.
-- **Free ride** on routes: imported **Swiss GPX** routes with swisstopo elevation, plus one built-in demo route. Trainer resistance follows terrain.
+- **Free ride** on routes: imported **Swiss GPX** routes with swisstopo elevation, plus built-in real routes (Zugersee, Chasseral). Trainer resistance follows terrain.
 - **Simple 3D worlds** (Three.js) with a few procedural Swiss-style landmarks.
 - **Ride recording**, ride summary and metrics, **FIT export**, **Strava upload**.
 - **Remote group riding** with **drafting** for up to 10 riders.
@@ -242,7 +242,12 @@ Definitions:
 - `C` = wheel circumference
 - `v_virt = cadence/60 · r_v · C`
 - `v_phys = cadence/60 · r_p · C`, where `r_p` = chainring/cog. Prefer the trainer-reported speed if it is available and plausible.
-- `F_road(v) = m_total·g·(sinθ_eff + Crr·cosθ_eff) + ½ρ·CdA_eff·v²`, with `θ_eff` = road grade × difficulty
+- `F_road(v) = m_total·g·(sinθ_eff + Crr·cosθ_eff) + ½ρ·CdA_eff·v²`, with `θ_eff` = felt grade × difficulty
+- **Felt grade** (the speed is tied to the cadence, so without it every small dip or rise hit the legs at once):
+  - *Momentum*: the road grade passes a first-order filter with the time constant of the bike's speed response,
+    `τ = m_total / (P/v² + ρ·CdA_eff·v)` at `v = v_virt` (clamped 1.5–15 s): ≈ 15 s on the flat at 30 km/h, ≈ 4 s on
+    a steep climb. Short dips and rises are carried, a sustained grade is felt in full.
+  - *Descents count half* (as in Zwift), on top of the difficulty.
 
 Required trainer force at the wheel, so pedal power matches the virtual gear:
 
@@ -255,7 +260,7 @@ Implement two selectable strategies:
 
 - **A (default): feed-forward grade.** Solve for the grade `g_send` such that the trainer's own sim model produces `F_tr` at `v_phys`:
   - Assume the trainer model `F = m_tr·g·(sin g + crr_s·cos g) + cw_s·v²`, using our sent `crr_s` and `cw_s`, with `m_tr` an **estimated** trainer-internal mass (start at 83 kg).
-  - Add an **online estimator**: recursive least squares on samples of (measured P / v_phys, sin(g_send), v_phys²). It corrects `m_tr` and an offset, so the feel converges on real hardware.
+  - Add an **online estimator**: recursive least squares on samples of (measured P / v_phys, sin(g_send), v_phys²), fitted through the trainer's response lag in the power domain (P ≈ LPF(a·sin g·v + b·v + c·v³)) so a grade that keeps changing does not bias it. It corrects `m_tr` and an offset, so the feel converges on real hardware.
   - Clamp `g_send` to the trainer's limits (−10 %…+20 %).
   - Update at 4 Hz with light smoothing.
 - **B (fallback): cadence-driven ERG.** Target = `P_req(cadence)`, updated at 4 Hz and low-pass filtered.
@@ -365,15 +370,21 @@ Map Warmup, Cooldown, SteadyState, IntervalsT, Ramp and FreeRide. In .zwo, power
 
 ### 8.3 Built-in routes
 
-- A **synthetic** demo loop with rolling hills and one 2 km climb, generated in code, so the app works offline.
-- **Real routes from `/GPX`** (first: *Nods – Chasseral – Nods*, 21.4 km, ≈ 720 m, out-and-back with the U-turn at
-  the summit): `node scripts/build-routes.mjs` samples
+- **Real routes from `/GPX`**, all baked into the app so they work offline (the former synthetic demo loop is gone):
+  *Rund um den Zugersee* (36.3 km loop from Zug, ≈ 200 m, the default route) and *Nods – Chasseral – Nods*
+  (21.4 km, ≈ 720 m, out-and-back with the U-turn at the summit). `node scripts/build-routes.mjs` samples
   swisstopo once (elevation every ≤ 10 m along the track, a 20 m elevation grid around the route, a 100 m grid
   ±12 km for the far view, VECTOR25 land cover) and writes `app/src/routes/builtin/`. The 3D world for these routes
   is the **real terrain**: 400 m tiles at 10 m around the rider with the road corridor carved in, forests from the
   land-cover map as instanced trees, far blocks out to ≈ 15 km (lakes included), and landmarks such as the Chasseral
   transmitter. Imported GPX routes keep the generated strip world. A corrected track that stays inside the existing
   terrain can be rebuilt with `--route-only` (the terrain file is kept and checked to still cover the track).
+- Where the GPX has its own elevation, short local disagreements with the swisstopo profile (> 2.5 m: underpasses
+  under railway embankments, bridges) take the GPX elevation, shifted to the swisstopo level.
+- **Detail profile per route** (`detail: 'high'`, opt-in; the default stays *standard*): 10 m / 50 m elevation
+  grids, land cover at 5 m, and from the swisstopo base-map vector tiles the real **buildings** (swissTLM3D
+  footprints with heights; window bands per floor, gable roofs on simple houses, flat roofs otherwise) and **single
+  trees**; near tiles at 5 m vertices, sun glints on lakes. Used for the Zugersee only.
 
 ### 8.4 UI
 
@@ -590,7 +601,7 @@ Work through these in order. After each phase: tests green, commit, update `docs
 | P1 | Device layer: FTMS, CPS, HR, Wahoo-legacy fallback, write queue, reconnect, simulator, **BLE debug page**, basic HUD | Sim trainer responds to ERG/sim commands; parser tests pass; debug page works with a sim device |
 | P2 | Ride session, recorder, crash recovery, metrics, summary page, FIT export | E2E: ride, summary, valid FIT (decoder round-trip) |
 | P3 | Workouts: model, runner, editor, templates incl. both FTP tests, .zwo, planner | E2E: plan a workout, start from home, finish; FTP proposal after ramp test in sim |
-| P4 | Routes + physics + world: GPX pipeline with swisstopo, demo route, Three.js world, landmarks, minimap, elevation profile, SIM mode | Free ride on demo route and imported GPX fixture; trainer gets grade updates; ≥55 fps "low" in headless benchmark proxy |
+| P4 | Routes + physics + world: GPX pipeline with swisstopo, built-in route, Three.js world, landmarks, minimap, elevation profile, SIM mode | Free ride on the default route and imported GPX fixture; trainer gets grade updates; ≥55 fps "low" in headless benchmark proxy |
 | P5 | Virtual shifting (A + B, estimator), Click module behind a flag, button mapping, keyboard fallback | Sim: shifting changes required power as specified; estimator converges; Click handshake code + unit tests from reference vectors where available |
 | P6 | Backend: auth via Strava, D1/R2 sync, Strava upload + webhook, elevation proxy if needed | Mocked-Strava integration tests pass; upload flow works in dev with real credentials when provided |
 | P7 | Multiplayer: Durable Object rooms, lobby, interpolation, avatars, drafting, rider list | Two-context E2E: both riders visible, draft % > 0 when behind |

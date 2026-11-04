@@ -69,11 +69,13 @@ Run them in order; each step says what to look for and what to send back (usuall
 2. Stop pedalling hard (cadence < 50 rpm for 5 s) at exhaustion → "Workout beendet (Kadenz < 50 rpm)".
 3. Finish → the summary shows **Neue FTP: … W** = 0.75 × best 1-min power. Accept or ignore.
 
-## 6. SIM mode on the demo route + frame rate on the Intel Mac
+## 6. SIM mode on the Chasseral + frame rate on the Intel Mac
 
-1. **Einstellungen**: trainer difficulty 50 %, quality **Tief**. **Fahren → Demo-Rundkurs Emmental**, mode **SIM**.
-2. Expected: on the 2 km climb (orange in the profile) the resistance rises noticeably; downhill it gets light.
+1. **Einstellungen**: trainer difficulty 50 %, quality **Tief**. **Fahren → Nods – Chasseral – Nods**, mode **SIM**.
+2. Expected: on the climb (orange in the profile) the resistance rises noticeably; downhill it gets light.
    The grade in the HUD vs. what you feel should be roughly "half" (difficulty 50 %).
+   For the frame rate also ride a few minutes of **Rund um den Zugersee** (detailed terrain with buildings: the
+   heaviest scene) through Zug.
 3. Set difficulty to 100 % and 0 % (Einstellungen) and repeat a short climb: 0 % should feel flat.
 4. FPS: the badge at the top right shows e.g. `60 fps · low`. Run fullscreen at 1080p for 10 min.
    Expected ≥ 55 fps on "low". Try "Mittel"/"Hoch": if it drops below 45 fps for 5 s VeloStube switches down
@@ -85,12 +87,14 @@ Run them in order; each step says what to look for and what to send back (usuall
 
 1. **Einstellungen**: Kettenblatt = your chainring, Ritzel = **14** (Zwift Cog), Radumfang 2.105 m (or your tyre),
    VS-Strategie **A**, **VS-Debug-Overlay anzeigen** on, Trainer-Schwierigkeit 50 %.
-2. **Fahren → Demo-Rundkurs**, mode **Virtuelles Schalten**. The gear (big number, right) starts at the gear
+2. **Fahren → Rund um den Zugersee**, mode **Virtuelles Schalten**. The gear (big number, right) starts at the gear
    closest to your physical ratio.
 3. On the flat at ~90 rpm press **→** a few times, then **←**. Expected: each shift is felt within ~0.5 s;
    higher gears = heavier at the same cadence. Holding a key repeats after 0.4 s.
-4. Ride 3–5 min with some shifting and the 2 km climb. Watch the overlay: **P** should approach **P_req**
-   (within ~5 %), and **m_tr ≈ … kg** should settle. Write the settled m_tr value into `docs/PROTOCOLS.md` §10 —
+4. Ride 3–5 min with some shifting over the small rises along the lake. Watch the overlay: **g_road → g_felt**
+   shows the momentum feel (short dips and rises are smoothed, descents count half), so a ±2 % road should no
+   longer swing the pedal force at once. **P** should approach **P_req** (within ~5 %), and **m_tr ≈ … kg** should
+   settle. Write the settled m_tr value into `docs/PROTOCOLS.md` §10 —
    it tells us how the KICKR models grade internally.
 5. Repeat a few minutes with strategy **B** (cadence-driven ERG) and note which feels more natural
    (B ignores the trainer's sim model; A usually feels more like a real road on spin-ups).

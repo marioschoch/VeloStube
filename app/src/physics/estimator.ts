@@ -1,8 +1,12 @@
 /**
- * Online estimator for the trainer's internal sim model (SPEC §6.3 A):
- * recursive least squares on y = P_measured / v_phys with regressors φ = [sin γ, 1, v_phys²].
+ * Online estimator for the trainer's internal sim model (SPEC §6.3 A): F = a·sin γ + b + c·v².
  * θ = [a, b, c]: a = m_tr·g (trainer mass), b = rolling term + offset, c = aero coefficient.
- * The commanded grade is low-pass filtered (trainer lag) before use as a regressor.
+ *
+ * The trainer's power answers a command with a lag, so the model is fitted in the power domain through the
+ * same lag:  P_measured ≈ LPF(a·sin γ·v + b·v + c·v³)  (LPF = first order, τ = lagTauSec), which is linear in θ.
+ * Recursive least squares runs on y = P_measured / v_now with φ = LPF([sin γ·v, v, v³]) / v_now. On a steady
+ * road and cadence this is the plain y = F, φ = [sin γ, 1, v²]; while grade and cadence drift (smooth roads,
+ * momentum) it stays unbiased instead of trading the grade for the aero term.
  */
 import { G } from './constants';
 
@@ -38,6 +42,10 @@ export class TrainerModelEstimator {
   private P: number[][];
   private sinF: number | null = null;
   private sinCmd: number | null = null;
+  /** Lag-filtered regressors in the power domain: LPF(sin γ·v), LPF(v), LPF(v³). */
+  private lagSinV: number | null = null;
+  private lagV = 0;
+  private lagV3 = 0;
   updates = 0;
   readonly opts: EstimatorOptions;
 
@@ -61,12 +69,27 @@ export class TrainerModelEstimator {
     return this.theta[0] / G;
   }
 
-  /** Track the commanded grade through the trainer's lag (call every control step, even without an update). */
-  trackCommand(gradePct: number, dtSec: number): number {
+  /**
+   * Track the commanded grade (and the flywheel speed it applies at) through the trainer's lag. Call every
+   * control step, even without an update.
+   */
+  trackCommand(gradePct: number, dtSec: number, vPhys?: number): number {
     const s = Math.sin(Math.atan(gradePct / 100));
     this.sinCmd = s;
+    const k = 1 - Math.exp(-dtSec / this.opts.lagTauSec);
     if (this.sinF === null) this.sinF = s;
-    else this.sinF += (s - this.sinF) * (1 - Math.exp(-dtSec / this.opts.lagTauSec));
+    else this.sinF += (s - this.sinF) * k;
+    if (vPhys !== undefined && vPhys > 0) {
+      if (this.lagSinV === null) {
+        this.lagSinV = s * vPhys;
+        this.lagV = vPhys;
+        this.lagV3 = vPhys ** 3;
+      } else {
+        this.lagSinV += (s * vPhys - this.lagSinV) * k;
+        this.lagV += (vPhys - this.lagV) * k;
+        this.lagV3 += (vPhys ** 3 - this.lagV3) * k;
+      }
+    }
     return this.sinF;
   }
 
@@ -82,8 +105,11 @@ export class TrainerModelEstimator {
 
   /** One RLS step with a measured flywheel force sample. */
   update(forceMeasured: number, vPhys: number): void {
-    if (this.sinF === null) return;
-    const phi = [this.sinF, 1, vPhys * vPhys];
+    if (this.sinF === null || !(vPhys > 0)) return;
+    const phi =
+      this.lagSinV !== null
+        ? [this.lagSinV / vPhys, this.lagV / vPhys, this.lagV3 / vPhys]
+        : [this.sinF, 1, vPhys * vPhys];
     const P = this.P;
     const Pphi = [0, 1, 2].map((i) => P[i]![0]! * phi[0]! + P[i]![1]! * phi[1]! + P[i]![2]! * phi[2]!);
     const denom = this.opts.lambda + phi[0]! * Pphi[0]! + phi[1]! * Pphi[1]! + phi[2]! * Pphi[2]!;

@@ -140,6 +140,11 @@ export class World {
     return this.terrain?.tileCount ?? 0;
   }
 
+  /** Real buildings built so far (detailed terrain only). */
+  get buildings(): number {
+    return this.terrain?.buildingStats.buildings ?? 0;
+  }
+
   private makeChunks(): ChunkManager {
     const m = new ChunkManager({
       course: this.course,

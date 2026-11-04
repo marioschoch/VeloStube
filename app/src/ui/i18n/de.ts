@@ -90,7 +90,7 @@ export const de = {
   'first.title': 'Erste Schritte',
   'first.settings': 'FTP und Gewicht eingetragen',
   'first.trainer': 'Trainer koppeln (Geräte)',
-  'first.ride': 'Erste Fahrt starten – Demo-Rundkurs oder eigene GPX-Route',
+  'first.ride': 'Erste Fahrt starten – Zugersee, Chasseral oder eigene GPX-Route',
   'first.hint': 'Ohne Trainer zum Ausprobieren: Adresse mit ?sim=1 öffnen (Simulator).',
   'first.dismiss': 'Ausblenden',
 
@@ -230,7 +230,6 @@ export const de = {
   'routes.step.elevation': 'Höhen von swisstopo',
   'routes.step.smooth': 'Glätten',
   'routes.step.save': 'Speichern',
-  'routes.demo': 'Demo-Rundkurs',
   'routes.loop': 'Rundkurs',
   'routes.oneWay': 'Einweg',
   'routes.outAndBack': 'Hin und zurück',

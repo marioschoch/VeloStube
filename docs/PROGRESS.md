@@ -92,6 +92,7 @@ Status legend: ✅ done & tested · 🟡 done, **unverified on real hardware** �
   median(5) + Gaussian(σ 30 m) → grade over ±25 m clamped ±25 % → ascent, climbs (≥ 500 m, ≥ 3 %), loop flag
   (≤ 100 m). Named waypoints within 300 m become signposts.
 - Built-in synthetic **Demo-Rundkurs Emmental** (~12 km loop, rolling hills + 2 km climb), works offline.
+  (Removed in P10: the real built-in routes replace it.)
 - Three.js world: 500 m chunks kept within ±2 km (disposed outside), Catmull-Rom road ribbon with edge/centre
   markings, 300 m terrain strip with valley slopes + noise (vertex-coloured meadow), fog, Alps silhouette ring,
   seeded landmarks from primitives (fir forests via InstancedMesh, chalets with balcony, chapel, cows on flat
@@ -171,7 +172,7 @@ Status legend: ✅ done & tested · 🟡 done, **unverified on real hardware** �
   almost the whole draft window — found by the unit test), snap > 20 m, fade 15 s after disconnect, same-lap
   drafting from interpolated positions, lane offsets, distinct colours, rider list with ± seconds,
   "Windschatten NN %" badge, remote avatars in the world and on the minimap.
-- Group page: create room (route uploaded to R2; the demo loop is generated locally by everyone), join by code
+- Group page: create room (route uploaded to R2; built-in routes ship with the app), join by code
   or `/join/<code>`, lobby with ready toggles, trainer status, invite link, countdown → ride.
 - Tests: +4 worker tests (lobby/start/countdown/broadcast/ping/rejoin/room full/auth), +7 unit tests
   (interpolation, clock sync, lanes), **two-context Playwright E2E against `wrangler dev`**
@@ -249,6 +250,37 @@ Status legend: ✅ done & tested · 🟡 done, **unverified on real hardware** �
   lollipop, U-turn pose, the built-in route), E2E: Chasseral ride through the summit U-turn and down on the road of
   the way up.
 
+### P10 — Zugersee with detailed terrain, demo loop removed, VS grade feel ✅
+
+- **Demo loop removed** (`routes/demo.ts`): the first built-in route is the default (`DEFAULT_ROUTE_ID`); unknown or
+  retired ids (old `demo-emmental` recoveries) ride the default route.
+- **Built-in route _Rund um den Zugersee_** (`GPX/Zugersee.gpx`, 36.3 km loop from Zug, clockwise via Walchwil,
+  Arth, Immensee, Risch, Cham; the default route). Bridges/underpasses: 61 track points where the swisstopo profile
+  disagreed locally with the GPX elevation (up to +14 m under an embankment) take the GPX elevation (D46).
+- **Detail profile** `detail: 'high'` in `build-routes.mjs`, opt-in per route (D45): DEM 10 m (masked to 2.3 km from
+  the track, the rest from the far grid) / far DEM 50 m, land cover 5 m / 50 m (WMS in ≤ 2000 px pieces), plus
+  14 283 buildings (swissTLM3D footprints + heights) and 27 055 single trees from the swisstopo base-map vector
+  tiles (z14, own MVT decoder `scripts/lib/mvt.mjs`), kept ≥ 4.5 m / 5 m off the track. Terrain file 2.2 MB
+  (Chasseral 0.3 MB, unchanged).
+- **World**: near tiles at half the DEM spacing (5 m here, 10 m for Chasseral), forest trees still on a 10 m
+  lattice, one more 50 m far ring; per tile one merged building mesh (walls with a window band per floor, gable roof
+  with eaves on rectangular houses ≤ 18 m wide, flat roofs otherwise, church roofs steeper) and instanced broadleaf
+  trees; generated chalets/chapels and lone firs are off where the map has the real ones; Phong terrain material
+  with specular only on water (vertex attribute) for sun glints on the lake. Benchmark (Intel Iris Plus, ANGLE
+  Metal, 1080p, low): 58.7 fps avg, 52 min, ~570k triangles.
+- **VS grade feel** (D47): momentum filter on the road grade (τ = m / (P/v² + ρ·CdA·v), 1.5–15 s) and descents at
+  half. Small dips/rises no longer swing the pedal force at once; sustained grades are felt in full after a few τ.
+  The VS debug overlay shows road → felt grade.
+- **Estimator fix** (D48): with grades that keep changing, the RLS traded the grade term for the aero term and
+  drifted (closed loop: m_tr 70 kg → 40 kg, offset at its clamp). It now fits through the trainer's response lag in
+  the power domain; the closed loop converges to 70.2 kg / 2.75 N with momentum ramps.
+- Tests: +10 unit (Zugersee route and detailed terrain, buildings geometry/decoding, grade feel), estimator closed
+  loop judged against the lag-filtered P_req; E2E default route is the Zugersee with buildings loaded. Without a
+  GPU (SwiftShader, CI) the Zugersee renders slowly enough that the ride clock falls behind the wall clock (real
+  GPU: one 0.7 s load stall at the start, then real time), so the wall-clock E2E tests ride the Chasseral or the 2D
+  workout view; the home-page workout test got more time. The shifting E2E now taps like a human (key held 50 ms):
+  Playwright's 0 ms taps fell inside the 30 ms button debounce and merged, which the 3D load had hidden before.
+
 ## Decisions
 
 | #   | Decision                                                                                                            | Why                                                                                                                                                                     |
@@ -297,6 +329,10 @@ Status legend: ✅ done & tested · 🟡 done, **unverified on real hardware** �
 | D42 | Terrain = carved 10 m tiles near the rider + holed far blocks, not per-route strips                                 | Strips overlap on switchbacks; one heightfield with the road corridor carved in keeps every road leg on the ground.                                                     |
 | D43 | Loop = same start/finish **and** same direction; out-and-back is one-way                                            | Riding an out-and-back "again" would start with a U-turn at the finish; laps make no sense there.                                                                       |
 | D44 | Repeated road is mapped to its first pass and built once (not de-duplicated by position at render time)             | Chunks follow course distance, so the way back would rebuild the same road: two ribbons z-fight and props double. The mapping keeps chunking as it is.                  |
+| D45 | Finer terrain, buildings and trees are a per-route opt-in (`detail: 'high'`), not the new default                   | Mario's call ("nicht als Standard"): Zugersee only; standard routes keep their small terrain files and unchanged rendering.                                             |
+| D46 | Bridges/underpasses repaired from the GPX's own elevation where it disagrees locally (> 2.5 m)                      | The terrain model has no structures; the GPX (Strava) elevation knows them. Only short local deviations switch, so swisstopo stays the reference everywhere else.       |
+| D47 | VS feels the grade through the bike's momentum and descents at half                                                 | Mario: small grade changes swung VS far too much. Speed is tied to cadence in VS, so momentum had to be modelled; Zwift also halves descents.                           |
+| D48 | Estimator fitted through the trainer lag in the power domain                                                        | Found with the momentum ramps in the closed-loop sim: the old grade-domain regression drifted whenever grade and cadence changed together, which real roads do.         |
 
 ## Open issues
 
@@ -311,6 +347,7 @@ Status legend: ✅ done & tested · 🟡 done, **unverified on real hardware** �
 - Chasseral transmitter position is the swisstopo summit point moved off the road (OSM was unreachable at build
   time); move it in `scripts/build-routes.mjs` if it looks off.
 - Imported GPX routes still use the generated strip world (real terrain only for built-in routes, D41).
+- VS grade feel (momentum, half descents) is tuned in the simulator; check it on the KICKR (HARDWARE_TESTS §7).
 
 ## Needs Mario
 

@@ -64,6 +64,42 @@ export function vsTargets(args: {
   };
 }
 
+/**
+ * How the road grade is felt in VS mode (on top of the trainer difficulty):
+ * - Momentum. On a real bike a short dip or rise is carried by the bike's momentum; with virtual gears the
+ *   speed is tied to the cadence, so without this every 1 % change hit the legs at once. The felt grade
+ *   follows the road with the time constant of the bike's speed response, linearised from
+ *   m·dv/dt = P/v − F(v):  τ = m / (P/v² + ρ·CdA·v)  → ≈ 15 s on the flat at 30 km/h, ≈ 4 s on a steep climb.
+ * - Descents count half (as in Zwift): a trainer can't push the pedals, so even a slight downhill otherwise
+ *   left nothing to push against in the gear you were in.
+ */
+export const DESCENT_FEEL = 0.5;
+export const MOMENTUM_TAU_MIN_SEC = 1.5;
+export const MOMENTUM_TAU_MAX_SEC = 15;
+
+export function momentumTauSec(
+  massKg: number,
+  vMps: number,
+  powerW: number,
+  rho: number,
+  cdaEff: number,
+): number {
+  const v = Math.max(1, vMps);
+  const k = Math.max(20, powerW) / (v * v) + rho * cdaEff * v;
+  return Math.min(MOMENTUM_TAU_MAX_SEC, Math.max(MOMENTUM_TAU_MIN_SEC, massKg / k));
+}
+
+/** One step of the momentum filter: previous felt grade → new felt grade (before the descent factor). */
+export function followGrade(prev: number | null, roadPct: number, dtSec: number, tauSec: number): number {
+  if (prev === null) return roadPct;
+  return prev + (roadPct - prev) * (1 - Math.exp(-dtSec / tauSec));
+}
+
+/** Grade the VS force model uses: descents at DESCENT_FEEL. */
+export function feltGrade(momentumPct: number): number {
+  return momentumPct < 0 ? momentumPct * DESCENT_FEEL : momentumPct;
+}
+
 /** Trainer-reported speed is "plausible" if within ±25 % of the cadence-derived flywheel speed. */
 export function plausibleTrainerSpeed(trainerKmh: number, vPhysFromCadence: number): number | undefined {
   const v = trainerKmh / 3.6;

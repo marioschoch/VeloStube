@@ -114,6 +114,17 @@ export function forestTreeGeometry(): Geo {
   return mergeAll(parts);
 }
 
+/** Broadleaf tree for single trees from the map: trunk + faceted round crown, unit height (scaled per instance). */
+export function broadleafTreeGeometry(): Geo {
+  const crown = new THREE.IcosahedronGeometry(0.33, 0);
+  crown.scale(1, 0.9, 1);
+  const parts = [
+    place(tint(new THREE.CylinderGeometry(0.035, 0.05, 0.45, 5, 1, true), 0x5b4330), 0, 0.225, 0),
+    place(tint(crown, 0x4c7a34), 0, 0.66, 0),
+  ];
+  return mergeAll(parts);
+}
+
 /**
  * Chasseral-style transmitter (≈ 120 m): concrete shaft, equipment platforms, red/white antenna mast.
  * Origin at the foot.
