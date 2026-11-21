@@ -42,6 +42,8 @@ export interface RouteMeta {
   originN: number;
   createdAt: number;
   builtin?: boolean;
+  /** Approved by the admin for everyone (SPEC §8.5). */
+  public?: boolean;
 }
 
 export interface ProcessedRoute {

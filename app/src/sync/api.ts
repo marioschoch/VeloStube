@@ -10,6 +10,12 @@ export class ApiError extends Error {
   }
 }
 
+async function bytes(path: string): Promise<Uint8Array> {
+  const res = await fetch(`${API_BASE}${path}`, { credentials: 'include' });
+  if (!res.ok) throw new ApiError(res.status, `HTTP ${res.status}`);
+  return new Uint8Array(await res.arrayBuffer());
+}
+
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, { credentials: 'include', ...init });
   if (!res.ok) {
@@ -31,6 +37,50 @@ export interface Me {
   avatarUrl: string | null;
   athleteId: number;
   stravaConnected: boolean;
+  /** May approve public routes. */
+  admin?: boolean;
+}
+
+export interface PublicRouteInfo {
+  id: string;
+  name: string;
+  distanceM: number;
+  ascentM: number;
+  approvedAt: number;
+}
+
+export type SubmissionStatus = 'pending' | 'approved' | 'rejected';
+
+export interface OwnSubmission {
+  id: string;
+  routeId: string;
+  name: string;
+  status: SubmissionStatus;
+  reason: string | null;
+  createdAt: number;
+  decidedAt: number | null;
+}
+
+export interface AdminSubmission extends OwnSubmission {
+  userId: string;
+  userName: string;
+  note: string | null;
+  distanceM: number;
+  ascentM: number;
+  startLat: number;
+  startLon: number;
+  routeBytes: number;
+  terrainBytes: number;
+}
+
+export interface SubmissionMeta {
+  routeId: string;
+  name: string;
+  note?: string;
+  distanceM: number;
+  ascentM: number;
+  startLat: number;
+  startLon: number;
 }
 
 export interface StravaUploadStatus {
@@ -98,6 +148,43 @@ export const api = {
       body: JSON.stringify({ route }),
     }),
   roomInfo: (code: string) => call<RoomLobby>(`/api/rooms/${encodeURIComponent(code)}`),
+  // ---- public routes (SPEC §8.5) ----
+  publicRoutes: (signal?: AbortSignal) =>
+    call<{ routes: PublicRouteInfo[] }>('/api/public-routes', signal ? { signal } : {}),
+  publicRoute: <T>(id: string) => call<T>(`/api/public-routes/${encodeURIComponent(id)}/route`),
+  publicTerrain: (id: string) => bytes(`/api/public-routes/${encodeURIComponent(id)}/terrain`),
+  submitRoute: (meta: SubmissionMeta, routeJson: string, terrain: Uint8Array) => {
+    const fd = new FormData();
+    fd.set('meta', JSON.stringify(meta));
+    fd.set('route', new Blob([routeJson], { type: 'application/json' }), 'route.json');
+    fd.set('terrain', new Blob([terrain as BlobPart], { type: 'application/octet-stream' }), 'terrain.bin');
+    return call<{ ok: boolean; id: string; status: SubmissionStatus; notified: boolean }>(
+      '/api/route-submissions',
+      {
+        method: 'POST',
+        body: fd,
+      },
+    );
+  },
+  mySubmissions: () =>
+    call<{ submissions: OwnSubmission[]; limitPerDay: number }>('/api/route-submissions/mine'),
+  adminSubmissions: (status?: SubmissionStatus) =>
+    call<{ submissions: AdminSubmission[] }>(
+      `/api/admin/route-submissions${status ? `?status=${status}` : ''}`,
+    ),
+  adminSubmissionRoute: <T>(id: string) =>
+    call<T>(`/api/admin/route-submissions/${encodeURIComponent(id)}/route`),
+  adminSubmissionTerrain: (id: string) =>
+    bytes(`/api/admin/route-submissions/${encodeURIComponent(id)}/terrain`),
+  decideSubmission: (
+    id: string,
+    body: { action: 'approve' | 'reject' | 'withdraw'; name?: string; reason?: string },
+  ) =>
+    call<AdminSubmission>(`/api/admin/route-submissions/${encodeURIComponent(id)}/decision`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }),
   stravaUploadStatus: (uploadId: number, rideId: string) =>
     call<StravaUploadStatus>(`/api/strava/upload/${uploadId}?rideId=${encodeURIComponent(rideId)}`),
 };

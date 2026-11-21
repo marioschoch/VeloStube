@@ -23,6 +23,7 @@ import {
 } from './strava';
 import { handleSync, type SyncRequest } from './sync';
 import { roomRoutes } from './rooms';
+import { isAdmin, submissionRoutes } from './submissions';
 
 export { Room } from './room';
 
@@ -172,6 +173,7 @@ export function createApp(deps: Deps): Hono<AppEnv> {
       avatarUrl: u.avatar_url,
       athleteId: u.strava_athlete_id,
       stravaConnected: !!tok,
+      admin: isAdmin(c.env, u.id),
     });
   });
 
@@ -318,6 +320,9 @@ export function createApp(deps: Deps): Hono<AppEnv> {
 
   // ---- Multiplayer rooms (P7) ----
   roomRoutes(app, auth);
+
+  // ---- Public routes proposed by riders (P10) ----
+  submissionRoutes(app, auth);
 
   return app;
 }

@@ -22,6 +22,20 @@ export interface ElevationCacheRow {
   createdAt: number;
 }
 
+/** Compressed terrain file (same format as the built-in ones) for an imported or public route. */
+export interface TerrainRow {
+  routeId: string;
+  bytes: Uint8Array;
+  createdAt: number;
+}
+
+/** Cached public route (approved proposal); the route's id is `public-<submission id>`. */
+export interface PublicRouteRow {
+  id: string;
+  route: ProcessedRoute;
+  approvedAt: number;
+}
+
 export interface KvRow {
   key: string;
   value: unknown;
@@ -38,6 +52,8 @@ export class VeloStubeDB extends Dexie {
   activeRide!: EntityTable<ActiveRideSnapshot, 'key'>;
   elevationCache!: EntityTable<ElevationCacheRow, 'hash'>;
   kv!: EntityTable<KvRow, 'key'>;
+  terrains!: EntityTable<TerrainRow, 'routeId'>;
+  publicRoutes!: EntityTable<PublicRouteRow, 'id'>;
 
   constructor(name = 'velostube') {
     super(name);
@@ -51,6 +67,10 @@ export class VeloStubeDB extends Dexie {
       activeRide: 'key',
       elevationCache: 'hash',
       kv: 'key',
+    });
+    this.version(2).stores({
+      terrains: 'routeId',
+      publicRoutes: 'id',
     });
   }
 }

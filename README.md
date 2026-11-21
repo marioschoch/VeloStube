@@ -144,23 +144,39 @@ under _Pages → velostube → Custom domains_), `--strava-webhook` (re-create t
 4. Friends open the same URL, log in with their own Strava account and pair their own trainer. Tacx owners: see
    `docs/HARDWARE_TESTS.md` §11.
 
-### 4.5 Updating
+### 4.5 Custom domain, e-mail and public routes (velostube.cc)
+
+The app runs on **https://velostube.cc** (Pages custom domain; `www.velostube.cc` too). `APP_ORIGIN` in
+`worker/wrangler.jsonc` is that origin, so the Strava app's _Authorization Callback Domain_ must be `velostube.cc`.
+
+Riders can propose imported routes for everyone (SPEC §8.5). Each proposal e-mails the admin:
+
+- **Email Routing** is enabled on `velostube.cc`; every address there (catch-all) forwards to the admin's Gmail, which
+  is a verified destination address (`pnpm wrangler email routing addresses list`).
+- The Worker sends from `routen@velostube.cc` (`MAIL_FROM`) through the `EMAIL` binding. On Workers Free it can only
+  send to verified destination addresses, which is all it needs.
+- Secrets: `ADMIN_USER_IDS` (comma-separated, e.g. `strava:123`; these riders see **Routen freischalten** in the nav
+  and are exempt from the 5-per-day limit) and `ADMIN_EMAIL` (the verified address):
+  `pnpm wrangler secret put ADMIN_USER_IDS`, `pnpm wrangler secret put ADMIN_EMAIL`.
+
+### 4.6 Updating
 
 ```sh
 pnpm run deploy                                   # Worker, then app (note: `run` — `pnpm deploy` is a pnpm built-in)
 pnpm --filter @velostube/worker db:migrate:remote     # only when a new file appeared in worker/migrations/
 ```
 
-### 4.6 Troubleshooting
+### 4.7 Troubleshooting
 
-| Symptom                                  | Check                                                                                                      |
-| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Strava login: "redirect_uri invalid"     | Strava app _Authorization Callback Domain_ = the app's host (no scheme, no path).                          |
-| Login works for you, not for friends     | Strava athlete capacity still 1 (§4.4).                                                                    |
-| `/api/...` returns 500 / Worker errors   | `pnpm wrangler tail velostube-api` streams the Worker logs; `pnpm wrangler secret list` shows set secrets. |
-| Pages deploy says the service is missing | Deploy the Worker first (`pnpm --filter @velostube/worker run deploy`).                                    |
-| Group ride lobby never connects          | Logged in? Group rides need a Strava login. WebSockets go through the same `/api` proxy.                   |
-| No Bluetooth chooser                     | Desktop Chrome only, HTTPS or localhost; macOS: System Settings → Privacy → Bluetooth → Chrome.            |
+| Symptom                                  | Check                                                                                                            |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Strava login: "redirect_uri invalid"     | Strava app _Authorization Callback Domain_ = the app's host (no scheme, no path).                                |
+| Login works for you, not for friends     | Strava athlete capacity still 1 (§4.4).                                                                          |
+| No e-mail for a route proposal           | Gmail address verified in Email Routing? `ADMIN_EMAIL` secret set? The response of the proposal says `notified`. |
+| `/api/...` returns 500 / Worker errors   | `pnpm wrangler tail velostube-api` streams the Worker logs; `pnpm wrangler secret list` shows set secrets.       |
+| Pages deploy says the service is missing | Deploy the Worker first (`pnpm --filter @velostube/worker run deploy`).                                          |
+| Group ride lobby never connects          | Logged in? Group rides need a Strava login. WebSockets go through the same `/api` proxy.                         |
+| No Bluetooth chooser                     | Desktop Chrome only, HTTPS or localhost; macOS: System Settings → Privacy → Bluetooth → Chrome.                  |
 
 ---
 

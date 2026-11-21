@@ -14,6 +14,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'nav.rides': 'Rides',
   'nav.group': 'Group ride',
   'nav.settings': 'Settings',
+  'nav.admin': 'Approve routes',
   'nav.debug': 'BLE debug',
   'nav.setup': 'Setup',
   'nav.menu': 'Menu',

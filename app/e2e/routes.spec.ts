@@ -16,6 +16,9 @@ test('import a GPX fixture and free-ride it in SIM mode (trainer gets grade upda
   await pairSim(page);
   await page.getByRole('link', { name: 'Routen', exact: true }).click();
   await page.getByTestId('gpx-input').setInputFiles(join(process.cwd(), 'test/fixtures/seeland-loop.gpx'));
+  await expect(page.getByTestId('trim-dialog')).toBeVisible();
+  await expect(page.getByTestId('trim-name')).toHaveValue('Seeland Testschlaufe');
+  await page.getByTestId('trim-confirm').click();
   await expect(page.getByTestId('routes-list')).toContainText('Seeland Testschlaufe', { timeout: 60_000 });
   await expect(page.getByTestId('route-preview')).toContainText('Seeland Testschlaufe');
   await expect(page.getByTestId('route-map').locator('.leaflet-tile-pane')).toBeAttached();

@@ -164,6 +164,7 @@ export function Layout() {
   const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const gate = useFtpGate();
+  const admin = useAccount((s) => !!s.me?.admin);
   useEffect(() => setMenuOpen(false), [pathname]);
 
   if (gate === 'wait') return <div className="splash">{t('common.loading')}</div>;
@@ -183,6 +184,12 @@ export function Layout() {
         <div className="nav-group">{t('nav.setup')}</div>
         {setup.map(item)}
         <div className="spacer" />
+        {admin && (
+          <NavLink to="/admin/routen" className="nav-item" data-testid="nav-admin">
+            <Icon name="routes" />
+            {t('nav.admin')}
+          </NavLink>
+        )}
         <NavLink to="/debug/ble" className="nav-item">
           <Icon name="debug" />
           {t('nav.debug')}

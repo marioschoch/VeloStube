@@ -6,6 +6,7 @@
 import { db } from '@/db/db';
 import type { ElevationSource, ProcessedRoute, RoutePoint, Waypoint } from './model';
 import { parseGpx } from './gpx';
+import { trimGpx } from './trim';
 import { insideSwitzerland, lv95ToWgs84, wgs84ToLv95 } from './lv95';
 import {
   closesAsLoop,
@@ -28,6 +29,9 @@ export interface ImportOptions {
   offline?: boolean;
   save?: boolean;
   name?: string;
+  /** Metres cut off the start / end of the track before anything else (privacy). */
+  trimStartM?: number;
+  trimEndM?: number;
 }
 
 export interface ImportResult {
@@ -94,7 +98,7 @@ export async function importGpx(xml: string, opts: ImportOptions = {}): Promise<
   const progress = opts.onProgress ?? (() => undefined);
   const warnings: string[] = [];
   progress('parse', 0);
-  const gpx = parseGpx(xml);
+  const gpx = trimGpx(parseGpx(xml), opts.trimStartM ?? 0, opts.trimEndM ?? 0);
   progress('parse', 1);
 
   progress('project', 0);

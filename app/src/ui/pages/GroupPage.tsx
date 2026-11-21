@@ -7,6 +7,7 @@ import { api, ApiError } from '@/sync/api';
 import { db } from '@/db/db';
 import { DEFAULT_ROUTE_ID, getRoute } from '@/routes/library';
 import { isBuiltinRouteId, loadBuiltinRoute } from '@/routes/builtin/load';
+import { getPublicRoute, isPublicRouteId } from '@/routes/public';
 import { RouteCourse } from '@/routes/course';
 import type { ProcessedRoute } from '@/routes/model';
 import { mp, useRoom } from '@/multiplayer/client';
@@ -58,6 +59,11 @@ async function loadRoomRoute(hash: string): Promise<ProcessedRoute> {
   // Built-in routes ship with the app: every rider has them locally.
   const builtin = loadBuiltinRoute(hash);
   if (builtin) return builtin;
+  // Public routes (and their terrain) come from the public listing, for every rider.
+  if (isPublicRouteId(hash)) {
+    const pub = await getPublicRoute(hash);
+    if (pub) return pub;
+  }
   const local = await db.routes.get(hash);
   if (local && !local.deleted) return local;
   const remote = await api.getRoute<ProcessedRoute>(hash);
@@ -101,7 +107,7 @@ function CreateOrJoin() {
       const r = await getRoute(routeId);
       if (!r) throw new Error('Route nicht gefunden');
       // Joiners download the processed route from R2 (built-in routes ship with the app).
-      if (!isBuiltinRouteId(r.id)) await api.putRoute(r.id, JSON.stringify(r));
+      if (!isBuiltinRouteId(r.id) && !isPublicRouteId(r.id)) await api.putRoute(r.id, JSON.stringify(r));
       const res = await api.createRoom({
         hash: r.id,
         name: r.meta.name,

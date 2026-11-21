@@ -6,16 +6,21 @@ import { getOthers, getSelfLane } from '@/world/others';
 import { cameraEvents } from '@/ride/actions';
 import { getSession } from '@/ride/manager';
 import { getSettings, useSettings } from '@/store/settings';
+import { db } from '@/db/db';
 import { builtinDef } from '@/routes/builtin/load';
-import { loadTerrain, type TerrainData } from '@/world/terrain/data';
+import { isPublicRouteId, publicTerrainBytes } from '@/routes/public';
+import { loadTerrain, loadTerrainBytes, type TerrainData } from '@/world/terrain/data';
 import type { ProcessedRoute } from '@/routes/model';
 
-/** Terrain for routes that ship with one (built-in routes); null → generated world. */
+/** Real terrain: built-in file, a public route's file, or one built for an imported route; null → generated world. */
 async function terrainFor(route: ProcessedRoute): Promise<TerrainData | null> {
-  const def = builtinDef(route.id);
-  if (!def) return null;
   try {
-    return await loadTerrain(def.terrainUrl);
+    const def = builtinDef(route.id);
+    if (def) return await loadTerrain(def.terrainUrl);
+    const bytes = isPublicRouteId(route.id)
+      ? await publicTerrainBytes(route.id)
+      : ((await db.terrains.get(route.id))?.bytes ?? null);
+    return bytes ? await loadTerrainBytes(`${route.id}:${bytes.length}`, bytes, route.id) : null;
   } catch (err) {
     console.warn('terrain unavailable, using the generated world', err);
     return null;

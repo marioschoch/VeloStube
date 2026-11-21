@@ -21,11 +21,16 @@
     },
   ],
   "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "velostube-files" }],
+  // Route proposals are e-mailed to ADMIN_EMAIL (Email Routing on velostube.cc; on Workers Free the binding can
+  // only send to verified destination addresses, which is all we need).
+  "send_email": [{ "name": "EMAIL" }],
   "vars": {
     // Public origin of the frontend (Pages), used for the Strava OAuth redirect and Secure cookies.
     // Written by `pnpm cf:setup`; local dev overrides it with --var APP_ORIGIN:http://localhost:5173.
-    "APP_ORIGIN": "https://velostube.pages.dev",
+    "APP_ORIGIN": "https://velostube.cc",
+    "MAIL_FROM": "routen@velostube.cc",
   },
   // Secrets (set with `wrangler secret put <NAME>`, or in worker/.dev.vars for local dev):
-  //   STRAVA_CLIENT_ID, STRAVA_CLIENT_SECRET, STRAVA_VERIFY_TOKEN, SESSION_SECRET, TOKEN_ENC_KEY
+  //   STRAVA_CLIENT_ID, STRAVA_CLIENT_SECRET, STRAVA_VERIFY_TOKEN, SESSION_SECRET, TOKEN_ENC_KEY,
+  //   ADMIN_USER_IDS (e.g. "strava:123"), ADMIN_EMAIL (verified Email Routing destination)
 }

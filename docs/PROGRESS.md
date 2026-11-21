@@ -281,6 +281,27 @@ Status legend: ✅ done & tested · 🟡 done, **unverified on real hardware** �
   workout view; the home-page workout test got more time. The shifting E2E now taps like a human (key held 50 ms):
   Playwright's 0 ms taps fell inside the 30 ms button debounce and merged, which the 3D load had hidden before.
 
+### P11 — Real terrain for imported routes, public routes with approval, velostube.cc ✅
+
+- **Trim on import** (`routes/trim.ts`, D51): name + cut start/end (map: kept red, cut grey) before the pipeline;
+  cut parts and waypoints nearer to them are never stored.
+- **Terrain built in the browser** (`routes/terrain/`, D49): Web Worker port of `build-routes.mjs` (_standard_
+  detail, own PNG decoder on DecompressionStream, CompressionStream for the file). For routes of any shape: the near
+  DEM is masked to 2.3 km from the track (chamfer distance field on 100 m), near land cover skipped where no WMS piece
+  is within 2.5 km, spacings grow for large routes (near 20/25/40/50 m, far 100/200/400 m; > 8 M near cells → no
+  terrain). Live check on the Chasseral track: 105 requests, 6.8 s, 277 KB, near heights identical to the script's
+  file (max Δ 0.00 m), land cover 100 % equal. Starts right after the import; stored in IndexedDB `terrains`.
+- **Public routes** (D50): proposal = route JSON + terrain upload (`POST /api/route-submissions`, multipart, stored
+  as is in R2, D1 `route_submissions`, migration 0002), 5 per rider per 24 h, one open proposal per route; e-mail to
+  the admin via the Email Routing `send_email` binding; `/admin/routen` (map, profile, terrain check, rename,
+  approve / reject with reason / withdraw); `GET /api/public-routes` lists approved ones for everyone (cached in
+  IndexedDB `publicRoutes`, terrain fetched once), also in group rides.
+- **velostube.cc**: Pages custom domain (+ www), `APP_ORIGIN = https://velostube.cc`, Email Routing on with a
+  catch-all to Gmail, sender `routen@velostube.cc`.
+- Tests: +7 app unit (PNG, distance field, planning, build → parseTerrain round trip with mocked swisstopo, retries,
+  trimming), +5 worker (validation, login, propose → e-mail → admin approve → public → withdraw, 5/day limit, sizes);
+  E2E: import dialog in the GPX test, new `public-routes.spec.ts` (needs `VELOSTUBE_E2E_WORKER=1`, live swisstopo).
+
 ## Decisions
 
 | #   | Decision                                                                                                            | Why                                                                                                                                                                     |
@@ -333,10 +354,13 @@ Status legend: ✅ done & tested · 🟡 done, **unverified on real hardware** �
 | D46 | Bridges/underpasses repaired from the GPX's own elevation where it disagrees locally (> 2.5 m)                      | The terrain model has no structures; the GPX (Strava) elevation knows them. Only short local deviations switch, so swisstopo stays the reference everywhere else.       |
 | D47 | VS feels the grade through the bike's momentum and descents at half                                                 | Mario: small grade changes swung VS far too much. Speed is tied to cadence in VS, so momentum had to be modelled; Zwift also halves descents.                           |
 | D48 | Estimator fitted through the trainer lag in the power domain                                                        | Found with the momentum ramps in the closed-loop sim: the old grade-domain regression drifted whenever grade and cadence changed together, which real roads do.         |
+| D49 | Terrain for imported routes is built in the rider's browser, not in a Worker/Workflow                               | Workers Free allows 10 ms CPU per invocation/step and 50 external subrequests; PNG decoding and packing alone exceed that. swisstopo allows CORS; the browser has time. |
+| D50 | Public routes need the admin's approval; the Worker stores the rider's files unchanged                              | Mario's call. Parsing/validating a 1 MB route in the Worker would not fit 10 ms CPU; the admin checks map, profile and terrain on /admin/routen instead.                |
+| D51 | Trimming happens before the import and drops the cut parts for good                                                 | Privacy: tracks often start at home. Cutting only at proposal time would still sync the full track to R2.                                                               |
 
 ## Open issues
 
-- Deployed with `pnpm run deploy`: Pages `velostube` (velostube.pages.dev) and Worker `velostube-api`
+- Deployed with `pnpm run deploy`: Pages `velostube` (velostube.cc, velostube.pages.dev) and Worker `velostube-api`
   (`/api/health` checked after each deploy).
 - Strava webhook registration in `cf:setup` is untested (needs real credentials) → HARDWARE_TESTS §12 step 6.
 - FE-C: page 71 status-code meanings come from one source (🟡); reserved bytes `0xFF` vs `0x00` (D10) 🔬 →
@@ -346,7 +370,11 @@ Status legend: ✅ done & tested · 🟡 done, **unverified on real hardware** �
 - The ride-screen chunk is 612 kB (157 kB gzip) because of three.js; acceptable since it loads once per session.
 - Chasseral transmitter position is the swisstopo summit point moved off the road (OSM was unreachable at build
   time); move it in `scripts/build-routes.mjs` if it looks off.
-- Imported GPX routes still use the generated strip world (real terrain only for built-in routes, D41).
+- Imported routes get _standard_ terrain (no buildings/single trees); the near grid spans the route's bounding box,
+  so very long diagonal routes get coarser grids (up to 50 m) or none. Terrain is not synced between devices
+  (rebuilt on demand).
+- The Node build script and `app/src/routes/terrain/build.ts` duplicate the standard-detail logic (same format,
+  guarded by parseTerrain and the live check in P11).
 - VS grade feel (momentum, half descents) is tuned in the simulator; check it on the KICKR (HARDWARE_TESTS §7).
 
 ## Needs Mario

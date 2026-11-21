@@ -254,3 +254,27 @@ export function loadTerrain(url: string): Promise<TerrainData> {
   }
   return p;
 }
+
+async function inflateParse(bytes: Uint8Array): Promise<TerrainData> {
+  const stream = new Blob([bytes as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return parseTerrain(new Uint8Array(await new Response(stream).arrayBuffer()));
+}
+
+/**
+ * Inflate + parse a compressed terrain file held in memory (imported or public routes), cached per key.
+ * `routeId` overrides the id in the file: a public route reuses the terrain its rider built under another id.
+ */
+export function loadTerrainBytes(key: string, bytes: Uint8Array, routeId?: string): Promise<TerrainData> {
+  let p = cache.get(key);
+  if (!p) {
+    p = inflateParse(bytes).then((t) => (routeId ? { ...t, routeId } : t));
+    p.catch(() => cache.delete(key));
+    cache.set(key, p);
+  }
+  return p;
+}
+
+/** Inflate + parse without caching (validation, admin preview). */
+export function inflateTerrain(bytes: Uint8Array): Promise<TerrainData> {
+  return inflateParse(bytes);
+}

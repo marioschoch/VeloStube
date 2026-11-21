@@ -21,6 +21,9 @@ const RideSummaryPage = lazy(() =>
 );
 const GroupPage = lazy(() => import('./ui/pages/GroupPage').then((m) => ({ default: m.GroupPage })));
 const BleDebugPage = lazy(() => import('./ui/pages/BleDebugPage').then((m) => ({ default: m.BleDebugPage })));
+const AdminRoutesPage = lazy(() =>
+  import('./ui/pages/AdminRoutesPage').then((m) => ({ default: m.AdminRoutesPage })),
+);
 const RidesPage = lazy(() => import('./ui/pages/RidesPage').then((m) => ({ default: m.RidesPage })));
 const WorkoutsPage = lazy(() => import('./ui/pages/WorkoutsPage').then((m) => ({ default: m.WorkoutsPage })));
 const SettingsPage = lazy(() => import('./ui/pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
@@ -65,6 +68,7 @@ export function App() {
             <Route path="join/:code" element={<GroupPage />} />
             <Route path="einstellungen" element={<SettingsPage />} />
             <Route path="debug/ble" element={<BleDebugPage />} />
+            <Route path="admin/routen" element={<AdminRoutesPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Route>
         </Routes>

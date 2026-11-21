@@ -377,7 +377,7 @@ Map Warmup, Cooldown, SteadyState, IntervalsT, Ramp and FreeRide. In .zwo, power
   ±12 km for the far view, VECTOR25 land cover) and writes `app/src/routes/builtin/`. The 3D world for these routes
   is the **real terrain**: 400 m tiles at 10 m around the rider with the road corridor carved in, forests from the
   land-cover map as instanced trees, far blocks out to ≈ 15 km (lakes included), and landmarks such as the Chasseral
-  transmitter. Imported GPX routes keep the generated strip world. A corrected track that stays inside the existing
+  transmitter. Imported GPX routes get their real terrain in the browser (§8.5); until then, and outside Switzerland, they keep the generated strip world. A corrected track that stays inside the existing
   terrain can be rebuilt with `--route-only` (the terrain file is kept and checked to still cover the track).
 - Where the GPX has its own elevation, short local disagreements with the swisstopo profile (> 2.5 m: underpasses
   under railway embankments, bridges) take the GPX elevation, shifted to the swisstopo level.
@@ -392,6 +392,27 @@ Map Warmup, Cooldown, SteadyState, IntervalsT, Ramp and FreeRide. In .zwo, power
 - **Elevation profile**: the whole route, a position marker, highlighted climbs, and the next 2 km zoomed in.
 
 ---
+
+### 8.5 Imported routes with real terrain, public routes
+
+- **Trim before import**: after choosing a GPX file the rider names it and can cut up to 20 km off the start and the
+  end (map: kept part red, cut parts grey). Cut parts and waypoints closer to them than to the kept track are
+  dropped before anything is stored, so they are never synced or proposed. A trimmed loop becomes a one-way route.
+- **Real terrain in the browser** (Web Worker, `app/src/routes/terrain/`): same file format and swisstopo sources as
+  the build script, *standard* detail, built right after the import (Swiss routes only). The near grid (20 m) is
+  only fetched within 2.3 km of the track (the rest comes from the far grid), near land cover only where the track
+  is within 2.5 km; grid spacings grow for very large routes (near ≤ 50 m, far ≤ 400 m), beyond that the route keeps
+  the generated world. Typical route: ≈ 100–300 requests, seconds to a few minutes. Stored in IndexedDB
+  (`terrains`), not synced: another device rebuilds it with one click.
+- **Proposals for everyone**: a logged-in rider proposes an imported route that has its terrain. The browser uploads
+  route JSON + terrain file; the Worker only stores them (R2 `submissions/<id>/`, D1 `route_submissions`), so this
+  stays within the Workers Free CPU limit. **5 proposals per rider per 24 h** (the admin is exempt), one open
+  proposal per route. Each proposal e-mails the admin (Email Routing `send_email` binding from
+  `routen@velostube.cc` to the verified `ADMIN_EMAIL`) with a link to **/admin/routen**: map with start and end,
+  profile, terrain check, rename, approve / reject with a reason / withdraw later. Admins are `ADMIN_USER_IDS`.
+- **Public routes** (`GET /api/public-routes`, no login) appear for everyone after the built-in ones, marked *Für alle*,
+  id `public-<submission id>`; route and terrain are cached in IndexedDB on first use (offline afterwards) and work
+  in group rides. Withdrawn routes disappear from the list.
 
 ## 9. World (Three.js)
 
