@@ -9,11 +9,12 @@ import { cumulativeDistance, maxTrim } from '@/routes/trim';
 import {
   startTerrainBuild,
   terrainEligibility,
+  oldTerrainIds,
   terrainIds,
   useTerrainJobs,
   type TerrainJob,
 } from '@/routes/terrain/jobs';
-import { refreshPublicRoutes } from '@/routes/public';
+import { listPublicRoutes, refreshPublicRoutes } from '@/routes/public';
 import { api, ApiError, type OwnSubmission } from '@/sync/api';
 import { useAccount } from '@/store/account';
 import { fmtNumber, useT, type MessageKey } from '@/ui/i18n';
@@ -156,13 +157,13 @@ function TerrainBadge({
 }) {
   const t = useT();
   if (route.meta.builtin || route.meta.public) return null;
-  if (has) return <span className="badge ok">{t('routes.terrain.real')}</span>;
   if (job?.status === 'building')
     return (
       <span className="badge warn">
         {t('routes.terrain.building', { pct: Math.round(job.fraction * 100) })}
       </span>
     );
+  if (has) return <span className="badge ok">{t('routes.terrain.real')}</span>;
   return <span className="badge">{t('routes.terrain.generated')}</span>;
 }
 
@@ -170,15 +171,18 @@ function TerrainBadge({
 function TerrainPanel({
   route,
   has,
+  old,
   job,
 }: {
   route: ProcessedRoute;
   has: boolean;
+  /** The stored terrain predates buildings and town signs. */
+  old: boolean;
   job: TerrainJob | undefined;
 }) {
   const t = useT();
   const eligibility = useMemo(() => terrainEligibility(route), [route]);
-  if (has) return null;
+  if (has && !old && job?.status !== 'building') return null;
   if (eligibility === 'outside') return <p className="small dim">{t('routes.terrain.outside')}</p>;
   if (eligibility === 'tooLarge') return <p className="small dim">{t('routes.terrain.tooLarge')}</p>;
   if (job?.status === 'building')
@@ -201,9 +205,21 @@ function TerrainPanel({
           {t('routes.terrain.error', { msg: job.message })}
         </p>
       )}
+      {has && (
+        <p className="small" style={{ margin: 0 }}>
+          {t('routes.terrain.upgradeHint')}
+        </p>
+      )}
       <div className="row">
-        <button onClick={() => void startTerrainBuild(route)} data-testid="terrain-build">
-          {job?.status === 'error' ? t('routes.terrain.retry') : t('routes.terrain.build')}
+        <button
+          onClick={() => void startTerrainBuild(route)}
+          data-testid={has ? 'terrain-upgrade' : 'terrain-build'}
+        >
+          {job?.status === 'error'
+            ? t('routes.terrain.retry')
+            : has
+              ? t('routes.terrain.upgrade')
+              : t('routes.terrain.build')}
         </button>
         <span className="small dim">{t('routes.terrain.hint')}</span>
       </div>
@@ -348,6 +364,7 @@ export function RoutesPage() {
   const terrainVersion = useTerrainJobs((s) => s.version);
   const jobs = useTerrainJobs((s) => s.jobs);
   const { data: withTerrain } = useAsync(() => terrainIds(), [terrainVersion, routes]);
+  const { data: oldTerrain } = useAsync(() => oldTerrainIds(), [terrainVersion, routes]);
   const account = useAccount((s) => s.status);
   const { data: mine, reload: reloadMine } = useAsync(
     () => (account === 'loggedIn' ? api.mySubmissions() : Promise.resolve(null)),
@@ -390,9 +407,16 @@ export function RoutesPage() {
         onProgress: (step, frac) => setProgress((p) => ({ ...(p ?? {}), [step]: frac })),
       });
       msgs.push(...r.warnings.map((w) => `${file.fileName}: ${w}`));
-      setSelectedId(r.route.id);
-      // Real terrain in the background; the route can be ridden right away (generated world until then).
-      if (terrainEligibility(r.route) === 'ok') void startTerrainBuild(r.route);
+      // The same route is already public: the list shows the public one (with its terrain) instead.
+      const pub = (await listPublicRoutes().catch(() => [])).find((p) => p.meta.sourceRouteId === r.route.id);
+      if (pub) {
+        msgs.push(`${file.fileName}: ${t('routes.alreadyPublic', { name: pub.meta.name })}`);
+        setSelectedId(pub.id);
+      } else {
+        setSelectedId(r.route.id);
+        // Real terrain in the background; the route can be ridden right away (generated world until then).
+        if (terrainEligibility(r.route) === 'ok') void startTerrainBuild(r.route);
+      }
     } catch (err) {
       msgs.push(`${file.fileName}: ${err instanceof Error ? err.message : String(err)}`);
     }
@@ -528,7 +552,12 @@ export function RoutesPage() {
                 ))}
               </div>
               {!selected.meta.builtin && !selected.meta.public && (
-                <TerrainPanel route={selected} has={has(selected.id)} job={jobs[selected.id]} />
+                <TerrainPanel
+                  route={selected}
+                  has={has(selected.id)}
+                  old={!!oldTerrain?.has(selected.id)}
+                  job={jobs[selected.id]}
+                />
               )}
             </div>
             {!selected.meta.builtin && !selected.meta.public && (

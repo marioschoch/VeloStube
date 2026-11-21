@@ -52,6 +52,11 @@ export async function terrainIds(): Promise<Set<string>> {
   return new Set((await db.terrains.toCollection().primaryKeys()) as string[]);
 }
 
+/** Routes whose stored terrain predates the 'high' detail (no buildings, trees or town signs). */
+export async function oldTerrainIds(): Promise<Set<string>> {
+  return new Set((await db.terrains.filter((r) => r.detail !== 'high').primaryKeys()) as string[]);
+}
+
 const cancels = new Map<string, () => void>();
 
 function run(
@@ -94,7 +99,7 @@ export async function startTerrainBuild(route: ProcessedRoute): Promise<boolean>
   cancels.set(id, job.cancel);
   try {
     const bytes = await job.promise;
-    await db.terrains.put({ routeId: id, bytes, createdAt: Date.now() });
+    await db.terrains.put({ routeId: id, bytes, createdAt: Date.now(), detail: 'high' });
     setJob(id, null);
     useTerrainJobs.setState((s) => ({ version: s.version + 1 }));
     return true;

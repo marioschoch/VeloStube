@@ -1,3 +1,4 @@
+import type { TerrainDetail } from '@/world/terrain/data';
 import Dexie, { type EntityTable } from 'dexie';
 import type { Settings } from '@/store/settingsModel';
 import type { Workout } from '@/workouts/model';
@@ -27,6 +28,8 @@ export interface TerrainRow {
   routeId: string;
   bytes: Uint8Array;
   createdAt: number;
+  /** 'high' for terrains with buildings and town signs; missing on older ('standard') ones. */
+  detail?: TerrainDetail;
 }
 
 /** Cached public route (approved proposal); the route's id is `public-<submission id>`. */

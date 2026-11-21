@@ -61,7 +61,7 @@ describe('terrain file', () => {
       expect(Math.abs(h! - p.y)).toBeLessThan(15);
       expect(gridCover(terrain.coverNear, p.x, p.z)).not.toBeNull();
     }
-    expect(terrain.far.cell).toBe(100);
+    expect(terrain.far.cell).toBe(50);
     expect(terrain.landmarks[0]?.kind).toBe('antenna');
   });
 
@@ -122,9 +122,9 @@ describe('built-in route Rund um den Zugersee (detailed terrain)', () => {
     expect(zt.far.cell).toBe(50);
     expect(zt.coverNear.cell).toBe(5);
     expect(meshCell(zt)).toBe(5);
-    expect(meshCell(terrain)).toBe(10);
-    expect(terrain.detail).toBe('standard');
-    expect(terrain.buildings).toHaveLength(0);
+    expect(meshCell(terrain)).toBe(5);
+    expect(terrain.detail).toBe('high');
+    expect(terrain.buildings.length).toBeGreaterThan(300);
     expect(zt.buildings.length).toBeGreaterThan(10_000);
     expect(zt.trees.length / 2).toBeGreaterThan(15_000);
     for (const b of zt.buildings.slice(0, 500)) {
@@ -148,5 +148,26 @@ describe('built-in route Rund um den Zugersee (detailed terrain)', () => {
         expect(s.road(b.pts[k * 2]!, b.pts[k * 2 + 1]!).dist).toBeGreaterThan(4);
     for (let i = 0; i < zt.trees.length / 2; i += 11)
       expect(s.road(zt.trees[i * 2]!, zt.trees[i * 2 + 1]!).dist).toBeGreaterThan(4.5);
+  });
+});
+
+describe('town signs of the built-in routes', () => {
+  it('Chasseral: leave Nods on the way up, enter it again on the way down', () => {
+    expect(terrain.towns.map((t) => `${t.kind} ${t.name}`)).toEqual(['leave Nods', 'enter Nods']);
+    expect(terrain.towns[0]!.d).toBeGreaterThan(300);
+    expect(terrain.towns[0]!.d).toBeLessThan(900);
+    expect(terrain.towns[1]!.d).toBeGreaterThan(terrain.trackLengthM - 900);
+  });
+
+  it('Zugersee: every village on the shore, entered before it is left', () => {
+    const zt = parseTerrain(new Uint8Array(inflateRawSync(readFileSync(join(dir, 'zugersee.terrain.bin')))));
+    const names = new Set(zt.towns.map((t) => t.name));
+    for (const n of ['Zug', 'Walchwil', 'Arth', 'Immensee', 'Risch', 'Buonas', 'Cham'])
+      expect(names).toContain(n);
+    // the loop starts and ends in Zug: first a leave sign, last an enter sign
+    expect(zt.towns[0]).toMatchObject({ name: 'Zug', kind: 'leave' });
+    expect(zt.towns.at(-1)).toMatchObject({ name: 'Zug', kind: 'enter' });
+    for (let i = 1; i < zt.towns.length; i++)
+      expect(zt.towns[i]!.d).toBeGreaterThanOrEqual(zt.towns[i - 1]!.d);
   });
 });

@@ -13,7 +13,7 @@ import { ChunkManager, createMaterials, ROAD_HALF_WIDTH, type WorldMaterials } f
 import { QUALITY, RECENTER_M, type QualityConfig } from './quality';
 import { hashSeed } from './rng';
 import { analyseCourse, reversalBetween, uTurnPose, type CourseLayout } from './retrace';
-import type { TerrainData } from './terrain/data';
+import type { TerrainData, TownSign } from './terrain/data';
 import { TerrainSampler } from './terrain/sampler';
 import { TerrainManager, type TerrainQuality } from './terrain/manager';
 
@@ -60,6 +60,8 @@ export class World {
   private readonly sampler: TerrainSampler | null = null;
   /** Repeated road and U-turns of the course (out-and-back routes). */
   private readonly layout: CourseLayout;
+  /** Town signs of the real terrain. */
+  private readonly towns: { signs: TownSign[]; trackLengthM: number } | undefined;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -87,6 +89,7 @@ export class World {
     this.layout = analyseCourse(route);
     this.minAlt = route.points.reduce((m, p) => Math.min(m, p.y), Infinity);
     if (real) {
+      this.towns = { signs: terrainData.towns, trackLengthM: terrainData.trackLengthM };
       this.sampler = new TerrainSampler(terrainData, route);
       this.minAlt = Math.min(this.minAlt, this.sampler.minFarHeight);
     }
@@ -155,6 +158,7 @@ export class World {
       offset: this.offset.clone(),
       terrain: this.sampler,
       layout: this.layout,
+      ...(this.towns ? { towns: this.towns } : {}),
     });
     return m;
   }

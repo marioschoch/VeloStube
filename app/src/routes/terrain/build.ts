@@ -1,19 +1,33 @@
 /**
- * Terrain for an imported route, built in the browser (SPEC §8.5).
+ * Terrain for a route (SPEC §8.5): built in the browser for imported routes, and by scripts/build-routes.mjs
+ * (which runs this module) for the built-in ones.
  *
- * Same file format and data sources as scripts/build-routes.mjs ('standard' detail): elevation grids from the
- * swisstopo profile service (swissALTI3D), land cover from the VECTOR25 primary surfaces (WMS), packed and
- * deflate-compressed so parseTerrain() reads it like a built-in terrain file. Both services allow CORS.
+ * Elevation grids from the swisstopo profile service (swissALTI3D), land cover from the VECTOR25 primary surfaces
+ * (WMS), and with the 'high' detail (the default) real buildings, single trees and town signs from the base-map
+ * vector tiles (features.ts); packed and deflate-compressed for parseTerrain(). All services allow CORS.
  *
- * Differences to the build script, for routes of any shape and length:
+ * For routes of any shape and length:
  * - the near grid is only fetched within NEAR_MASK_M of the track (the rest is filled from the far grid), and
  *   near land cover only where the track comes within COVER_MASK_M of a WMS piece;
- * - grid spacings grow for very large routes so memory and the number of requests stay bounded
- *   (planTerrain() returns null when even the coarsest spacing does not fit);
+ * - grid spacings grow for very large routes so memory and the number of requests stay bounded (the finest
+ *   spacing of the detail profile that fits; planTerrain() returns null when even the coarsest does not);
  * - the distance to the track comes from a chamfer distance transform on a 100 m raster.
  */
-import { COVER, type GridSpec } from '@/world/terrain/data';
+import { COVER, type GridSpec, type Landmark, type TerrainDetail } from '@/world/terrain/data';
 import type { FetchLike } from '../elevation';
+import {
+  BUILDING_RADIUS_M,
+  TrackIndex,
+  tileFeatures,
+  tilesFor,
+  tileUrl,
+  townSigns,
+  type En,
+  type Place,
+  type RawBuilding,
+  type Settlement,
+  type TownSign,
+} from './features';
 import { decodePng } from './png';
 
 export const PROFILE_URL = 'https://api3.geo.admin.ch/rest/services/profile.json';
@@ -27,15 +41,36 @@ const FAR_ALIGN = 4000;
 /** The app loads near tiles up to ~1.9 km from the rider; beyond this the near grid is never seen up close. */
 export const NEAR_MASK_M = 2300;
 const COVER_MASK_M = 2500;
-const NEAR_CELLS = [20, 25, 40, 50];
-const COVER_CELLS = [10, 20, 25, 40, 50];
-const FAR_CELLS = [100, 200, 400];
+/**
+ * Detail profiles: grid spacings tried from fine to coarse (m). 'high' (the default) also adds the vector-tile
+ * features (buildings, single trees, town signs); 'standard' is the former default (no features).
+ */
+const DETAIL: Record<
+  TerrainDetail,
+  { near: number[]; far: number[]; cover: number[]; maxFar: number; features: boolean }
+> = {
+  high: {
+    near: [10, 20, 25, 40, 50],
+    far: [50, 100, 200, 400],
+    cover: [5, 10, 20, 25, 40, 50],
+    maxFar: 1_000_000,
+    features: true,
+  },
+  standard: {
+    near: [20, 25, 40, 50],
+    far: [100, 200, 400],
+    cover: [10, 20, 25, 40, 50],
+    maxFar: 400_000,
+    features: false,
+  },
+};
 /** Whole near grid (incl. points filled from the far grid): bounds the memory of the decoded terrain. */
 const MAX_NEAR_CELLS = 8_000_000;
-/** Near points actually fetched (≈ 600 requests). */
-const MAX_NEAR_FETCH = 1_200_000;
+/** Near points actually fetched (≈ 1200 requests). */
+const MAX_NEAR_FETCH = 2_400_000;
 const MAX_COVER_CELLS = 16_000_000;
-const MAX_FAR_CELLS = 400_000;
+/** Vector tiles are fetched within this distance of the track (buildings + 1 km for locality names). */
+const TILE_RADIUS_M = BUILDING_RADIUS_M + 1000;
 const BATCH = 1990;
 const WMS_PIECE = 1000;
 const DIST_STEP = 100;
@@ -50,14 +85,21 @@ export interface TerrainPlan {
   far: GridSpec;
   coverNear: GridSpec;
   coverFar: GridSpec;
+  /** Vector tiles for buildings, trees and town signs ('high' only). */
+  tiles: [number, number][];
+  detail: TerrainDetail;
   /** Estimated number of HTTP requests. */
   requests: number;
 }
 
-export type BuildPhase = 'far' | 'near' | 'cover' | 'pack';
+export type BuildPhase = 'far' | 'near' | 'cover' | 'features' | 'pack';
 
 export interface BuildOptions {
   routeId: string;
+  /** Default 'high'. */
+  detail?: TerrainDetail;
+  /** Landmarks to place (built-in routes), kept as given. */
+  landmarks?: Landmark[];
   fetcher?: FetchLike;
   onProgress?: (fraction: number, phase: BuildPhase) => void;
   signal?: AbortSignal;
@@ -216,11 +258,15 @@ function coverPieces(
 }
 
 /** Grids for a track, or null when the route is too large for a terrain file. */
-export function planTerrain(track: TrackPoint[]): (TerrainPlan & { dist: TrackDistance }) | null {
+export function planTerrain(
+  track: TrackPoint[],
+  detail: TerrainDetail = 'high',
+): (TerrainPlan & { dist: TrackDistance }) | null {
   if (track.length < 2) return null;
+  const profile = DETAIL[detail];
   const [minE, minN, maxE, maxN] = bbox(track);
   let far: GridSpec | null = null;
-  for (const cell of FAR_CELLS) {
+  for (const cell of profile.far) {
     const g = alignedGrid(
       minE - FAR_MARGIN_M,
       minN - FAR_MARGIN_M,
@@ -229,7 +275,7 @@ export function planTerrain(track: TrackPoint[]): (TerrainPlan & { dist: TrackDi
       cell,
       FAR_ALIGN,
     );
-    if (g.cols * g.rows <= MAX_FAR_CELLS) {
+    if (g.cols * g.rows <= profile.maxFar) {
       far = g;
       break;
     }
@@ -240,14 +286,14 @@ export function planTerrain(track: TrackPoint[]): (TerrainPlan & { dist: TrackDi
     minN - NEAR_MARGIN_M,
     maxE + NEAR_MARGIN_M,
     maxN + NEAR_MARGIN_M,
-    NEAR_CELLS[0]!,
+    profile.near[0]!,
     NEAR_ALIGN,
   );
   const pe = nearExtent(probe);
   const dist = new TrackDistance(track, pe.minE, pe.minN, pe.maxE, pe.maxN);
   let near: GridSpec | null = null;
   let fetch = 0;
-  for (const cell of NEAR_CELLS) {
+  for (const cell of profile.near) {
     const g = alignedGrid(
       minE - NEAR_MARGIN_M,
       minN - NEAR_MARGIN_M,
@@ -265,7 +311,7 @@ export function planTerrain(track: TrackPoint[]): (TerrainPlan & { dist: TrackDi
   }
   if (!near) return null;
   let coverNear: GridSpec | null = null;
-  for (const cell of COVER_CELLS) {
+  for (const cell of profile.cover) {
     if (cell < near.cell / 2) continue;
     const g = coverFor(near, cell);
     if (g.cols * g.rows <= MAX_COVER_CELLS) {
@@ -275,12 +321,14 @@ export function planTerrain(track: TrackPoint[]): (TerrainPlan & { dist: TrackDi
   }
   if (!coverNear) return null;
   const coverFar = coverFor(far, far.cell);
+  const tiles = profile.features ? tilesFor(nearExtent(near), (e, n) => dist.at(e, n), TILE_RADIUS_M) : [];
   const requests =
     Math.ceil((far.cols * far.rows) / BATCH) +
     Math.ceil(fetch / BATCH) +
     coverPieces(coverNear, dist).length +
-    coverPieces(coverFar, null).length;
-  return { near, far, coverNear, coverFar, requests, dist };
+    coverPieces(coverFar, null).length +
+    tiles.length;
+  return { near, far, coverNear, coverFar, tiles, detail, requests, dist };
 }
 
 // ---------- HTTP ----------
@@ -303,7 +351,19 @@ async function fetchRetry(
   url: string,
   init: RequestInit,
   opts: { signal?: AbortSignal; retryDelayMs: number; fallbackUrl?: string },
-): Promise<Response> {
+): Promise<Response>;
+async function fetchRetry(
+  fetcher: FetchLike,
+  url: string,
+  init: RequestInit,
+  opts: { signal?: AbortSignal; retryDelayMs: number; fallbackUrl?: string; missingOk: true },
+): Promise<Response | null>;
+async function fetchRetry(
+  fetcher: FetchLike,
+  url: string,
+  init: RequestInit,
+  opts: { signal?: AbortSignal; retryDelayMs: number; fallbackUrl?: string; missingOk?: boolean },
+): Promise<Response | null> {
   let wait = opts.retryDelayMs;
   let useFallback = false;
   for (let k = 0; ; k++) {
@@ -320,6 +380,7 @@ async function fetchRetry(
     }
     if (res) {
       if (res.ok) return res;
+      if (opts.missingOk && (res.status === 404 || res.status === 204)) return null;
       if (k >= 5 || (res.status < 500 && res.status !== 429)) throw new Error(`swisstopo HTTP ${res.status}`);
     }
     await sleep(wait, opts.signal);
@@ -352,7 +413,7 @@ interface ProfilePoint {
 // ---------- build ----------
 
 export async function buildTerrain(track: TrackPoint[], opts: BuildOptions): Promise<Uint8Array> {
-  const plan = planTerrain(track);
+  const plan = planTerrain(track, opts.detail ?? 'high');
   if (!plan) throw new Error('too_large');
   const fetcher: FetchLike = opts.fetcher ?? ((u, i) => fetch(u, i));
   const conc = opts.concurrency ?? 3;
@@ -507,6 +568,44 @@ export async function buildTerrain(track: TrackPoint[], opts: BuildOptions): Pro
   phase = 'cover';
   const cNear = await coverGrid(coverNear, dist);
   const cFar = await coverGrid(coverFar, null);
+
+  // Buildings, single trees, town signs (vector tiles).
+  phase = 'features';
+  const buildings: RawBuilding[] = [];
+  const trees: En[] = [];
+  const settlements: Settlement[] = [];
+  const places: Place[] = [];
+  if (plan.tiles.length) {
+    const exact = new TrackIndex(track);
+    const coarse = (e: number, n: number) => dist.at(e, n);
+    await pool(plan.tiles, conc, async ([x, y]) => {
+      const res = await fetchRetry(
+        fetcher,
+        tileUrl(x, y),
+        {},
+        { ...(signal ? { signal } : {}), retryDelayMs, missingOk: true },
+      );
+      if (res) {
+        const f = tileFeatures(
+          await gunzipIfNeeded(new Uint8Array(await res.arrayBuffer())),
+          x,
+          y,
+          coarse,
+          (e, n) => exact.dist(e, n),
+        );
+        buildings.push(...f.buildings);
+        trees.push(...f.trees);
+        settlements.push(...f.settlements);
+        places.push(...f.places);
+      }
+      tick();
+    });
+    // Deterministic order (the pool finishes tiles in any order).
+    buildings.sort((a, b) => a.pts[0]!.n - b.pts[0]!.n || a.pts[0]!.e - b.pts[0]!.e);
+    trees.sort((a, b) => a.n - b.n || a.e - b.e);
+  }
+  const towns = plan.tiles.length ? townSigns(track, settlements, places) : [];
+
   phase = 'pack';
   opts.onProgress?.(0.99, 'pack');
   const file = await packTerrain({
@@ -519,9 +618,27 @@ export async function buildTerrain(track: TrackPoint[], opts: BuildOptions): Pro
     hFar,
     cNear,
     cFar,
+    detail: plan.detail,
+    features: DETAIL[plan.detail].features ? { buildings, trees } : null,
+    towns,
+    landmarks: opts.landmarks ?? [],
+    trackLengthM: trackLength(track),
   });
   opts.onProgress?.(1, 'pack');
   return file;
+}
+
+function trackLength(track: TrackPoint[]): number {
+  let L = 0;
+  for (let i = 1; i < track.length; i++)
+    L += Math.hypot(track[i]!.e - track[i - 1]!.e, track[i]!.n - track[i - 1]!.n);
+  return L;
+}
+
+async function gunzipIfNeeded(buf: Uint8Array): Promise<Uint8Array> {
+  if (buf[0] !== 0x1f || buf[1] !== 0x8b) return buf;
+  const stream = new Blob([buf as BlobPart]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
 /** Bilinear value of a height grid (clamped to its extent). */
@@ -567,6 +684,39 @@ function encodeRle(u8: Uint8Array): Uint8Array {
   return new Uint8Array(out);
 }
 
+/** Buildings → Int32 (dm, x = E − e0, y = n0 − N): [count, then per building n, h, minH, kind, x0, y0, Δx, Δy…]. */
+function encodeBuildings(list: RawBuilding[], e0: number, n0: number): Uint8Array {
+  const out: number[] = [list.length];
+  for (const b of list) {
+    out.push(b.pts.length, Math.round(b.h * 10), Math.round(b.minH * 10), b.kind);
+    let px = 0;
+    let py = 0;
+    b.pts.forEach((p, i) => {
+      const x = Math.round((p.e - e0) * 10);
+      const y = Math.round((n0 - p.n) * 10);
+      out.push(i ? x - px : x, i ? y - py : y);
+      px = x;
+      py = y;
+    });
+  }
+  return new Uint8Array(new Int32Array(out).buffer);
+}
+
+/** Trees → Int32 (dm, same frame): [count, x0, y0, Δx, Δy…]. */
+function encodeTrees(list: En[], e0: number, n0: number): Uint8Array {
+  const out: number[] = [list.length];
+  let px = 0;
+  let py = 0;
+  list.forEach((p, i) => {
+    const x = Math.round((p.e - e0) * 10);
+    const y = Math.round((n0 - p.n) * 10);
+    out.push(i ? x - px : x, i ? y - py : y);
+    px = x;
+    py = y;
+  });
+  return new Uint8Array(new Int32Array(out).buffer);
+}
+
 export async function packTerrain(p: {
   routeId: string;
   near: GridSpec;
@@ -577,6 +727,12 @@ export async function packTerrain(p: {
   hFar: Float32Array;
   cNear: Uint8Array;
   cFar: Uint8Array;
+  detail?: TerrainDetail;
+  /** Buildings and single trees ('high'), or null. */
+  features?: { buildings: RawBuilding[]; trees: En[] } | null;
+  towns?: TownSign[];
+  landmarks?: Landmark[];
+  trackLengthM?: number;
 }): Promise<Uint8Array> {
   const sections: Uint8Array[] = [];
   const grids: Record<string, unknown>[] = [];
@@ -607,16 +763,41 @@ export async function packTerrain(p: {
   add('far', 'height', p.far, eFar.bytes, { encoding: 'delta-i16-dm', first: eFar.first });
   add('coverNear', 'cover', p.coverNear, encodeRle(p.cNear), { encoding: 'rle-u8' });
   add('coverFar', 'cover', p.coverFar, encodeRle(p.cFar), { encoding: 'rle-u8' });
+  const extras: Record<string, unknown>[] = [];
+  if (p.features) {
+    // Building and tree coordinates are decimetres relative to the near grid's top-left sample.
+    const frame = { e0: p.near.e0, n0: p.near.n0 };
+    const b = encodeBuildings(p.features.buildings, p.near.e0, p.near.n0);
+    extras.push({
+      name: 'buildings',
+      encoding: 'i32-dm',
+      ...frame,
+      byteOffset: push(b),
+      byteLength: b.length,
+    });
+    const t = encodeTrees(p.features.trees, p.near.e0, p.near.n0);
+    extras.push({ name: 'trees', encoding: 'i32-dm', ...frame, byteOffset: push(t), byteLength: t.length });
+  }
+  const r1 = (v: number) => Math.round(v * 10) / 10;
   const header = new TextEncoder().encode(
     JSON.stringify({
       format: 'velostube-terrain',
       version: 1,
       routeId: p.routeId,
-      detail: 'standard',
+      detail: p.detail ?? 'standard',
       classes: COVER,
       grids,
-      landmarks: [],
-      source: '© swisstopo (swissALTI3D via profile service, VECTOR25 primary surfaces)',
+      ...(extras.length ? { extras } : {}),
+      landmarks: p.landmarks ?? [],
+      ...(p.towns?.length
+        ? {
+            towns: p.towns.map((t) => ({ name: t.name, kind: t.kind, e: r1(t.e), n: r1(t.n), d: r1(t.d) })),
+          }
+        : {}),
+      ...(p.trackLengthM ? { trackLengthM: r1(p.trackLengthM) } : {}),
+      source: p.features
+        ? '© swisstopo (swissALTI3D via profile service, VECTOR25 primary surfaces, swissTLM3D via base-map vector tiles)'
+        : '© swisstopo (swissALTI3D via profile service, VECTOR25 primary surfaces)',
     }),
   );
   const pad = (4 - ((4 + header.length) % 4)) % 4;

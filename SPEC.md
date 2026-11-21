@@ -373,18 +373,26 @@ Map Warmup, Cooldown, SteadyState, IntervalsT, Ramp and FreeRide. In .zwo, power
 - **Real routes from `/GPX`**, all baked into the app so they work offline (the former synthetic demo loop is gone):
   *Rund um den Zugersee* (36.3 km loop from Zug, ≈ 200 m, the default route) and *Nods – Chasseral – Nods*
   (21.4 km, ≈ 720 m, out-and-back with the U-turn at the summit). `node scripts/build-routes.mjs` samples
-  swisstopo once (elevation every ≤ 10 m along the track, a 20 m elevation grid around the route, a 100 m grid
-  ±12 km for the far view, VECTOR25 land cover) and writes `app/src/routes/builtin/`. The 3D world for these routes
+  swisstopo once (elevation every ≤ 10 m along the track) and builds the terrain with the same code the browser
+  uses for imported routes (§8.5, detail *high*), then writes `app/src/routes/builtin/`. The 3D world for these routes
   is the **real terrain**: 400 m tiles at 10 m around the rider with the road corridor carved in, forests from the
   land-cover map as instanced trees, far blocks out to ≈ 15 km (lakes included), and landmarks such as the Chasseral
   transmitter. Imported GPX routes get their real terrain in the browser (§8.5); until then, and outside Switzerland, they keep the generated strip world. A corrected track that stays inside the existing
   terrain can be rebuilt with `--route-only` (the terrain file is kept and checked to still cover the track).
 - Where the GPX has its own elevation, short local disagreements with the swisstopo profile (> 2.5 m: underpasses
   under railway embankments, bridges) take the GPX elevation, shifted to the swisstopo level.
-- **Detail profile per route** (`detail: 'high'`, opt-in; the default stays *standard*): 10 m / 50 m elevation
-  grids, land cover at 5 m, and from the swisstopo base-map vector tiles the real **buildings** (swissTLM3D
-  footprints with heights; window bands per floor, gable roofs on simple houses, flat roofs otherwise) and **single
-  trees**; near tiles at 5 m vertices, sun glints on lakes. Used for the Zugersee only.
+- **Detail *high* for every route** (built-in and imported): 10 m / 50 m elevation grids, land cover at 5 m (coarser
+  only where a route is too large), and from the swisstopo base-map vector tiles the real **buildings** (swissTLM3D
+  footprints with heights; window bands per floor, gable roofs on simple houses, flat roofs otherwise), **single
+  trees** and **town signs**; near tiles at 5 m vertices, sun glints on lakes. Older imported terrains (*standard*:
+  20 m / 100 m, no features) still load; the routes page offers to rebuild them.
+- **Town signs** (Ortstafeln, signal 4.27 / 4.28): blue with the name, the end sign with the red bar, on the right
+  where the route enters and leaves a locality. Derived, not surveyed (no open data has the real sign positions):
+  built-up = residential and similar land use of the base map along the track, gaps ≤ 300 m bridged, stretches
+  < 250 m ignored; named after the nearest city / town / village within 1.5 km (hamlets count 2.5× the distance);
+  a different place inside one stretch for ≥ 400 m gets leave + enter signs at the seam; no sign where the route
+  starts or ends in town. Stored in the terrain file (LV95 + distance on the build track) and snapped to the course
+  at runtime, so on an out-and-back each direction has its own signs.
 
 ### 8.4 UI
 
@@ -399,10 +407,11 @@ Map Warmup, Cooldown, SteadyState, IntervalsT, Ramp and FreeRide. In .zwo, power
   end (map: kept part red, cut parts grey). Cut parts and waypoints closer to them than to the kept track are
   dropped before anything is stored, so they are never synced or proposed. A trimmed loop becomes a one-way route.
 - **Real terrain in the browser** (Web Worker, `app/src/routes/terrain/`): same file format and swisstopo sources as
-  the build script, *standard* detail, built right after the import (Swiss routes only). The near grid (20 m) is
-  only fetched within 2.3 km of the track (the rest comes from the far grid), near land cover only where the track
-  is within 2.5 km; grid spacings grow for very large routes (near ≤ 50 m, far ≤ 400 m), beyond that the route keeps
-  the generated world. Typical route: ≈ 100–300 requests, seconds to a few minutes. Stored in IndexedDB
+  the build script (which runs it), detail *high*, built right after the import (Swiss routes only). The near grid
+  (10 m) is only fetched within 2.3 km of the track (the rest comes from the far grid), near land cover only where
+  the track is within 2.5 km, vector tiles within 2.3 km; grid spacings grow for very large routes (near ≤ 50 m,
+  far ≤ 400 m), beyond that the route keeps the generated world. Chasseral: ≈ 440 requests, ½ min, 0.9 MB;
+  Zugersee: ≈ 1000 requests, 1–6 min depending on swisstopo, 2.2 MB. Stored in IndexedDB
   (`terrains`), not synced: another device rebuilds it with one click.
 - **Proposals for everyone**: a logged-in rider proposes an imported route that has its terrain. The browser uploads
   route JSON + terrain file; the Worker only stores them (R2 `submissions/<id>/`, D1 `route_submissions`), so this

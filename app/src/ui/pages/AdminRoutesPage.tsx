@@ -29,7 +29,13 @@ function Review({ sub, onDecided }: { sub: AdminSubmission; onDecided: (s: Admin
       const td = await inflateTerrain(await api.adminSubmissionTerrain(sub.id));
       return {
         ok: true as const,
-        msg: t('admin.terrainOk', { near: td.near.cell, far: td.far.cell, cover: td.coverNear.cell }),
+        msg: t('admin.terrainOk', {
+          near: td.near.cell,
+          far: td.far.cell,
+          cover: td.coverNear.cell,
+          buildings: td.buildings.length,
+          towns: td.towns.length,
+        }),
       };
     } catch (e) {
       return {

@@ -31,7 +31,18 @@ export interface Landmark {
   n: number;
 }
 
-/** Building kinds from the base map (see scripts/build-routes.mjs). */
+/** A town sign (Ortstafel) where the route enters or leaves a locality (SPEC §8.5). */
+export interface TownSign {
+  name: string;
+  kind: 'enter' | 'leave';
+  /** LV95 position on the build track. */
+  e: number;
+  n: number;
+  /** Distance along the build track (m); the course may measure slightly differently (see trackLengthM). */
+  d: number;
+}
+
+/** Building kinds from the base map (see routes/terrain/features.ts). */
 export const BUILDING_KIND = { generic: 0, worship: 1, tower: 2, highRise: 3, greenhouse: 4 } as const;
 
 export interface Building {
@@ -45,8 +56,8 @@ export interface Building {
 }
 
 /**
- * 'standard': 20 m / 100 m grids, land cover 10 m. 'high' (opt-in per route): 10 m / 50 m grids, land cover
- * 5 m, real buildings and single trees.
+ * 'high' (the default): 10 m / 50 m grids, land cover 5 m (coarser where a route is too large), real buildings,
+ * single trees and town signs. 'standard' (older files): 20 m / 100 m grids, land cover 10 m.
  */
 export type TerrainDetail = 'standard' | 'high';
 
@@ -61,6 +72,9 @@ export interface TerrainData {
   buildings: Building[];
   /** Single trees as LV95 E, N pairs. */
   trees: Float64Array;
+  towns: TownSign[];
+  /** Length of the track the terrain was built for (m), 0 if unknown. */
+  trackLengthM: number;
 }
 
 interface HeaderGrid extends GridSpec {
@@ -90,6 +104,8 @@ interface Header {
   grids: HeaderGrid[];
   extras?: HeaderExtra[];
   landmarks: Landmark[];
+  towns?: TownSign[];
+  trackLengthM?: number;
 }
 
 function decodeHeights(bytes: Uint8Array, g: HeaderGrid): Float32Array {
@@ -204,6 +220,8 @@ export function parseTerrain(buf: Uint8Array): TerrainData {
     landmarks: header.landmarks ?? [],
     buildings: b ? decodeBuildings(b.bytes, b.x.e0, b.x.n0) : [],
     trees: t ? decodeTrees(t.bytes, t.x.e0, t.x.n0) : new Float64Array(0),
+    towns: header.towns ?? [],
+    trackLengthM: header.trackLengthM ?? 0,
   };
 }
 

@@ -65,12 +65,12 @@ node scripts/build-routes.mjs zugersee                # one route
 node scripts/build-routes.mjs chasseral --route-only  # corrected GPX, keep the terrain (it must still cover it)
 ```
 
-The script samples swisstopo once (elevation along the track, elevation grids and land cover around it) and writes
-`app/src/routes/builtin/` (route JSON + compressed terrain + generated `index.ts`); commit those files. To add a
+The script samples swisstopo once (elevation along the track) and builds the terrain with the browser's builder
+(`app/src/routes/terrain/build.ts`, loaded through Vite): detail _high_ with 10 m / 50 m grids, land cover, real
+buildings, single trees and town signs. It writes `app/src/routes/builtin/` (route JSON + compressed terrain +
+generated `index.ts`); commit those files. Responses are cached in `node_modules/.cache/build-routes`. To add a
 route, put the GPX into `GPX/` and add an entry (slug, id, name, waypoints, optional landmarks) to `ROUTES`. The
-first entry is the default route. `detail: 'high'` (used for the Zugersee) bakes finer grids plus the real buildings
-and single trees from the swisstopo base-map vector tiles; the terrain file gets about 2 MB instead of 0.3 MB.
-Data © swisstopo.
+first entry is the default route. Data © swisstopo.
 
 ## 3. Tests
 

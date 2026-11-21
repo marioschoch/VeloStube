@@ -8,6 +8,9 @@ import {
 } from '@/routes/terrain/build';
 import { decodePng } from '@/routes/terrain/png';
 import { COVER, gridCover, gridHeight, parseTerrain } from '@/world/terrain/data';
+import { lv95ToWgs84 } from '@/routes/lv95';
+import { VT_ZOOM } from '@/routes/terrain/features';
+import { encodeTile } from './mvtEncode';
 
 const height = (e: number, n: number) => 600 + (e - 2_570_000) * 0.02 + (n - 1_215_000) * 0.01;
 
@@ -54,9 +57,27 @@ async function png(w: number, h: number, fn: (x: number, y: number) => [number, 
   return new Uint8Array(await new Blob(parts as BlobPart[]).arrayBuffer());
 }
 
-/** Mock swisstopo: profile = analytic height; WMS = forest west of E 2 570 000, open land east of it. */
-function mockSwisstopo() {
-  const calls = { profile: 0, wms: 0 };
+/** Fractional z14 tile coordinates of an LV95 point. */
+function tileXY(e: number, n: number) {
+  const { lat, lon } = lv95ToWgs84(e, n);
+  const z = 2 ** VT_ZOOM;
+  const r = (lat * Math.PI) / 180;
+  return { x: ((lon + 180) / 360) * z, y: ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * z };
+}
+
+/**
+ * Mock swisstopo: profile = analytic height; WMS = forest west of E 2 570 000, open land east of it; vector
+ * tiles: only the tile holding `town` has content (a village filling the tile, one house and one tree 80 / 120 m
+ * north of that point), all others are missing (404).
+ */
+function mockSwisstopo(town = { e: 2_570_000, n: 1_215_000 }) {
+  const calls = { profile: 0, wms: 0, tiles: 0 };
+  const tt = tileXY(town.e, town.n);
+  const tx = Math.floor(tt.x);
+  const ty = Math.floor(tt.y);
+  const px = Math.round((tt.x - tx) * 4096);
+  const py = Math.round((tt.y - ty) * 4096);
+  const north = (m: number) => Math.round(py - m / 0.41);
   const fetcher = async (url: string, init?: RequestInit): Promise<Response> => {
     const u = new URL(url);
     if (u.pathname.endsWith('/profile.json')) {
@@ -79,6 +100,29 @@ function mockSwisstopo() {
         minE + ((x + 0.5) / w) * (maxE - minE) < 2_570_000 ? [208, 255, 208] : [255, 247, 235],
       );
       return new Response(body as BodyInit, { headers: { 'Content-Type': 'image/png' } });
+    }
+    const vt = /\/(\d+)\/(\d+)\/(\d+)\.pbf$/.exec(u.pathname);
+    if (vt) {
+      calls.tiles++;
+      if (Number(vt[2]) !== tx || Number(vt[3]) !== ty) return new Response('', { status: 404 });
+      const sq = (x: number, y: number, s: number): [number, number][] => [
+        [x, y],
+        [x + s, y],
+        [x + s, y + s],
+        [x, y + s],
+        [x, y],
+      ];
+      const tile = encodeTile({
+        landuse: { features: [{ type: 3, props: { class: 'residential' }, geometry: [sq(0, 0, 4096)] }] },
+        place: {
+          features: [{ type: 1, props: { class: 'village', name: 'Testdorf' }, geometry: [[[px, py]]] }],
+        },
+        building: {
+          features: [{ type: 3, props: { class: '', render_height: 9 }, geometry: [sq(px, north(80), 24)] }],
+        },
+        landcover_pt: { features: [{ type: 1, props: { class: 'tree' }, geometry: [[[px, north(120)]]] }] },
+      });
+      return new Response(tile as BodyInit);
     }
     return new Response('not found', { status: 404 });
   };
@@ -110,12 +154,17 @@ describe('terrain build in the browser', () => {
     expect(d.at(2_600_000, 1_215_000)).toBe(Infinity);
   });
 
-  it('plans 20 m grids for a normal route and coarser ones for a huge route', () => {
-    const plan = planTerrain(track)!;
+  it('plans the finest grids that fit, coarser ones for a huge route', () => {
+    const high = planTerrain(track)!;
+    expect([high.detail, high.near.cell, high.far.cell, high.coverNear.cell]).toEqual(['high', 10, 50, 5]);
+    expect(high.tiles.length).toBeGreaterThan(4);
+    const plan = planTerrain(track, 'standard')!;
     expect(plan.near.cell).toBe(20);
     expect(plan.far.cell).toBe(100);
     expect(plan.coverNear.cell).toBe(10);
+    expect(plan.tiles).toEqual([]);
     expect(plan.requests).toBeGreaterThan(10);
+    expect(high.requests).toBeGreaterThan(plan.requests * 3);
     // 140 km diagonal across the country
     const long = Array.from({ length: 14_001 }, (_, i) => ({ e: 2_500_000 + i * 7, n: 1_120_000 + i * 7 }));
     const big = planTerrain(long)!;
@@ -124,39 +173,71 @@ describe('terrain build in the browser', () => {
     expect(planTerrain([{ e: 2_500_000, n: 1_100_000 }])).toBeNull();
   });
 
-  it('builds a terrain file the 3D world can read (heights, mask, land cover)', async () => {
+  it(
+    'builds a terrain file the 3D world can read (heights, mask, land cover)',
+    { timeout: 30_000 },
+    async () => {
+      const { fetcher, calls } = mockSwisstopo();
+      const phases = new Set<string>();
+      let last = 0;
+      const bytes = await buildTerrain(track, {
+        routeId: 'route-test',
+        detail: 'standard',
+        fetcher,
+        retryDelayMs: 1,
+        onProgress: (f, p) => {
+          phases.add(p);
+          expect(f).toBeGreaterThanOrEqual(last);
+          last = f;
+        },
+      });
+      expect(last).toBe(1);
+      expect([...phases]).toEqual(['far', 'near', 'cover', 'pack']);
+      expect(calls.profile).toBeGreaterThan(0);
+      expect(calls.wms).toBeGreaterThan(0);
+      const t = await inflate(bytes);
+      expect(t.routeId).toBe('route-test');
+      expect(t.near.cell).toBe(20);
+      // fetched near the track (exact), filled from the far grid further away (still the same plane)
+      expect(gridHeight(t.near, 2_569_000, 1_215_000)).toBeCloseTo(height(2_569_000, 1_215_000), 0);
+      // > NEAR_MASK_M from both legs: not fetched, taken from the far grid
+      expect(2_571_500 - 2_568_500).toBeGreaterThan(NEAR_MASK_M);
+      expect(gridHeight(t.near, 2_568_500, 1_220_500)).toBeCloseTo(height(2_568_500, 1_220_500), 0);
+      expect(gridHeight(t.far, 2_560_000, 1_220_000)).toBeCloseTo(height(2_560_000, 1_220_000), 0);
+      expect(gridCover(t.coverNear, 2_569_000, 1_215_000)).toBe(COVER.forest);
+      expect(gridCover(t.coverNear, 2_571_000, 1_215_000)).toBe(COVER.open);
+      expect(gridCover(t.coverFar, 2_560_000, 1_215_000)).toBe(COVER.forest);
+    },
+  );
+
+  it('adds buildings, single trees and town signs with the high detail', { timeout: 60_000 }, async () => {
+    // 4 km due east through the mock village (it fills one ≈ 1.7 km tile around E 2 570 000)
+    const line = Array.from({ length: 401 }, (_, i) => ({ e: 2_568_000 + i * 10, n: 1_215_000 }));
     const { fetcher, calls } = mockSwisstopo();
     const phases = new Set<string>();
-    let last = 0;
-    const bytes = await buildTerrain(track, {
-      routeId: 'route-test',
+    const bytes = await buildTerrain(line, {
+      routeId: 'route-high',
       fetcher,
       retryDelayMs: 1,
-      onProgress: (f, p) => {
-        phases.add(p);
-        expect(f).toBeGreaterThanOrEqual(last);
-        last = f;
-      },
+      concurrency: 8,
+      onProgress: (_f, p) => phases.add(p),
     });
-    expect(last).toBe(1);
-    expect([...phases]).toEqual(['far', 'near', 'cover', 'pack']);
-    expect(calls.profile).toBeGreaterThan(0);
-    expect(calls.wms).toBeGreaterThan(0);
+    expect([...phases]).toEqual(['far', 'near', 'cover', 'features', 'pack']);
+    expect(calls.tiles).toBeGreaterThan(1);
     const t = await inflate(bytes);
-    expect(t.routeId).toBe('route-test');
-    expect(t.near.cell).toBe(20);
-    // fetched near the track (exact), filled from the far grid further away (still the same plane)
-    expect(gridHeight(t.near, 2_569_000, 1_215_000)).toBeCloseTo(height(2_569_000, 1_215_000), 0);
-    // > NEAR_MASK_M from both legs: not fetched, taken from the far grid
-    expect(2_571_500 - 2_568_500).toBeGreaterThan(NEAR_MASK_M);
-    expect(gridHeight(t.near, 2_568_500, 1_220_500)).toBeCloseTo(height(2_568_500, 1_220_500), 0);
-    expect(gridHeight(t.far, 2_560_000, 1_220_000)).toBeCloseTo(height(2_560_000, 1_220_000), 0);
-    expect(gridCover(t.coverNear, 2_569_000, 1_215_000)).toBe(COVER.forest);
-    expect(gridCover(t.coverNear, 2_571_000, 1_215_000)).toBe(COVER.open);
-    expect(gridCover(t.coverFar, 2_560_000, 1_215_000)).toBe(COVER.forest);
+    expect([t.detail, t.near.cell, t.far.cell, t.coverNear.cell]).toEqual(['high', 10, 50, 5]);
+    expect(t.buildings).toHaveLength(1);
+    expect(t.buildings[0]!.h).toBe(9);
+    expect(t.trees.length / 2).toBe(1);
+    expect(t.towns.map((s) => `${s.kind} ${s.name}`)).toEqual(['enter Testdorf', 'leave Testdorf']);
+    const [enter, leave] = t.towns;
+    expect(enter!.d).toBeLessThan(2000);
+    expect(leave!.d).toBeGreaterThan(2000);
+    expect(leave!.d - enter!.d).toBeGreaterThan(800);
+    expect(t.trackLengthM).toBeCloseTo(4000, 0);
   });
 
-  it('retries swisstopo errors and gives up on client errors', async () => {
+  it('retries swisstopo errors and gives up on client errors', { timeout: 30_000 }, async () => {
     const { fetcher } = mockSwisstopo();
     let fails = 2;
     const flaky = async (url: string, init?: RequestInit) => {
@@ -164,12 +245,12 @@ describe('terrain build in the browser', () => {
       return fetcher(url, init);
     };
     await expect(
-      buildTerrain(track, { routeId: 'r', fetcher: flaky, retryDelayMs: 1 }),
+      buildTerrain(track, { routeId: 'r', detail: 'standard', fetcher: flaky, retryDelayMs: 1 }),
     ).resolves.toBeInstanceOf(Uint8Array);
     const broken = async () => new Response('bad', { status: 400 });
-    await expect(buildTerrain(track, { routeId: 'r', fetcher: broken, retryDelayMs: 1 })).rejects.toThrow(
-      'swisstopo HTTP 400',
-    );
+    await expect(
+      buildTerrain(track, { routeId: 'r', detail: 'standard', fetcher: broken, retryDelayMs: 1 }),
+    ).rejects.toThrow('swisstopo HTTP 400');
   });
 });
 

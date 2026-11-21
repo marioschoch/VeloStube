@@ -296,6 +296,69 @@ export function signBoard(
   return g;
 }
 
+/**
+ * Swiss town sign (Ortstafel, signal 4.27): white name on blue with a white rim; the end-of-town sign (4.28)
+ * has a red bar across. Two grey posts; size grows with the name.
+ */
+export function townSign(name: string, leave: boolean): THREE.Group {
+  const height = 0.62;
+  const width = Math.max(1.3, Math.min(3.6, 0.7 + name.length * 0.16));
+  const key = `__town|${name}|${leave}`;
+  let tex = textureCache.get(key);
+  if (!tex) {
+    const w = 512;
+    const h = Math.round((w * height) / width);
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = '#0d4f9e';
+    ctx.fillRect(0, 0, w, h);
+    const rim = Math.max(3, Math.round(h * 0.06));
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = rim;
+    ctx.strokeRect(rim * 1.2, rim * 1.2, w - rim * 2.4, h - rim * 2.4);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `bold ${Math.round(h * 0.5)}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(name, w / 2, h / 2 + h * 0.02, w - rim * 6);
+    if (leave) {
+      ctx.strokeStyle = '#d52b1e';
+      ctx.lineWidth = Math.round(h * 0.13);
+      ctx.beginPath();
+      ctx.moveTo(rim * 2, h - rim * 2);
+      ctx.lineTo(w - rim * 2, rim * 2);
+      ctx.stroke();
+    }
+    tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    textureCache.set(key, tex);
+  }
+  const g = new THREE.Group();
+  const postMat = new THREE.MeshLambertMaterial({ color: 0x8c9196 });
+  const postHeight = 1.6;
+  for (const x of [-width / 2 + 0.15, width / 2 - 0.15]) {
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, postHeight + height, 6), postMat);
+    p.position.set(x, (postHeight + height) / 2, -0.05); // behind the board
+    g.add(p);
+  }
+  const face = new THREE.MeshLambertMaterial({ map: tex });
+  const back = new THREE.MeshLambertMaterial({ color: 0x9aa0a6 });
+  // Front = +z: the sign is turned so +z faces the riders it is meant for (see signEvents).
+  const board = new THREE.Mesh(new THREE.BoxGeometry(width, height, 0.04), [
+    back,
+    back,
+    back,
+    back,
+    face,
+    back,
+  ]);
+  board.position.set(0, postHeight + height / 2, 0);
+  g.add(board);
+  return g;
+}
+
 /** Start/finish arch spanning the road. */
 export function startArch(): THREE.Group {
   const g = new THREE.Group();

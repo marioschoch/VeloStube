@@ -14,7 +14,8 @@ type Mw = (c: Context<AppEnv>, next: () => Promise<void>) => Promise<Response | 
 /** Proposals per rider in any 24 h window (the admin is exempt). */
 export const SUBMISSIONS_PER_DAY = 5;
 export const MAX_ROUTE_BYTES = 5 * 1024 * 1024;
-export const MAX_TERRAIN_BYTES = 12 * 1024 * 1024;
+/** Terrain with buildings: ≈ 2 MB for 36 km along a lake with towns; long city routes need more. */
+export const MAX_TERRAIN_BYTES = 32 * 1024 * 1024;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export type SubmissionStatus = 'pending' | 'approved' | 'rejected';
@@ -265,7 +266,8 @@ export function submissionRoutes(app: Hono<AppEnv>, auth: Mw): void {
     const rows = await c.env.DB.prepare(
       "SELECT * FROM route_submissions WHERE status = 'approved' ORDER BY decided_at",
     ).all<Row>();
-    c.header('Cache-Control', 'public, max-age=300');
+    // Short: after an approval the proposer's copy is replaced by the public route within a minute.
+    c.header('Cache-Control', 'public, max-age=60');
     return c.json({ routes: rows.results.map(publicView) });
   });
 

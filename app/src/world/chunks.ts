@@ -7,7 +7,7 @@ import type { Course } from '@/routes/course';
 import type { ProcessedRoute } from '@/routes/model';
 import { fmtNumber } from '@/ui/i18n';
 import { CHUNK_M, LOAD_RADIUS_M, type QualityConfig } from './quality';
-import { COVER } from './terrain/data';
+import { COVER, type TownSign } from './terrain/data';
 import { flatRadius, meshCell, type TerrainSampler } from './terrain/sampler';
 import { fbm, rng } from './rng';
 import { canonicalD, drawnAt, wantedChunks, type CourseLayout } from './retrace';
@@ -19,6 +19,7 @@ import {
   mergeAll,
   signBoard,
   startArch,
+  townSign,
   tint,
   transformParts,
   type Geo,
@@ -126,6 +127,8 @@ export interface ChunkContext {
   layout: CourseLayout;
   /** Signs of the whole course, each owned by the chunk that builds its road (set by the ChunkManager). */
   signs?: SignEvent[];
+  /** Town signs of the real terrain (positions on the track the terrain was built for). */
+  towns?: { signs: TownSign[]; trackLengthM: number };
 }
 
 /** A sign on the course: own course distance `d`, placed on the road at `at` (the first pass of that road). */
@@ -526,6 +529,7 @@ export function signEvents(
   route: ProcessedRoute,
   layout: CourseLayout,
   count: number,
+  towns?: ChunkContext['towns'],
 ): SignEvent[] {
   const L = course.length;
   const out: SignEvent[] = [];
@@ -568,6 +572,17 @@ export function signEvents(
       }),
     );
   }
+  if (towns?.signs.length) {
+    const scale = towns.trackLengthM > 0 ? L / towns.trackLengthM : 1;
+    for (const t of towns.signs) {
+      const d = townSignD(course, route, t, scale);
+      if (d === null) continue;
+      // Leave and enter signs at a seam between two places stand a few metres apart.
+      add(t.kind === 'enter' ? Math.min(L, d + 4) : Math.max(0, d - 4), ROAD_HALF_WIDTH + 1.6, Math.PI, () =>
+        townSign(t.name, t.kind === 'leave'),
+      );
+    }
+  }
   for (const w of route.waypoints) {
     add(w.d, -(ROAD_HALF_WIDTH + 2), Math.PI, () =>
       signBoard(w.name, {
@@ -581,6 +596,30 @@ export function signEvents(
     );
   }
   return out;
+}
+
+/**
+ * Course distance of a town sign: the closest course point to its position, searched around its distance on the
+ * build track (scaled to the course length). Null when the course does not pass within 40 m there.
+ */
+export function townSignD(course: Course, route: ProcessedRoute, t: TownSign, scale: number): number | null {
+  const L = course.length;
+  const x = t.e - route.meta.originE;
+  const z = -(t.n - route.meta.originN);
+  const center = t.d * scale;
+  let best: number | null = null;
+  let bd = 40;
+  const from = Math.max(0, center - 400);
+  const to = Math.min(L, center + 400);
+  for (let d = from; d <= to; d += 2) {
+    const s = course.sample(d);
+    const dd = Math.hypot(s.x - x, s.z - z);
+    if (dd < bd) {
+      bd = dd;
+      best = d;
+    }
+  }
+  return best;
 }
 
 let sharedTree: THREE.BufferGeometry | null = null;
@@ -597,7 +636,7 @@ export class ChunkManager {
 
   constructor(private ctx: ChunkContext) {
     this.count = Math.max(1, Math.ceil(ctx.course.length / CHUNK_M));
-    this.ctx.signs = signEvents(ctx.course, ctx.route, ctx.layout, this.count);
+    this.ctx.signs = signEvents(ctx.course, ctx.route, ctx.layout, this.count, ctx.towns);
   }
 
   setQuality(q: QualityConfig): void {

@@ -18,10 +18,22 @@ async function rider(browser: Browser, name: string): Promise<Page> {
   return page;
 }
 
+/** Withdraws public routes left by earlier runs: the same import would be hidden behind them (one route per GPX). */
+async function withdrawSeeland(admin: Page): Promise<void> {
+  const res = await admin.request.get('/api/admin/route-submissions?status=approved');
+  const { submissions } = (await res.json()) as { submissions: { id: string; name: string }[] };
+  for (const s of submissions.filter((x) => x.name.startsWith('Seeland ')))
+    await admin.request.post(`/api/admin/route-submissions/${s.id}/decision`, {
+      data: { action: 'withdraw', reason: 'E2E cleanup' },
+    });
+}
+
 test('propose a trimmed route with real terrain, approve it, ride it as a public route', async ({
   browser,
 }) => {
   test.setTimeout(600_000);
+  const admin = await rider(browser, 'Admin');
+  await withdrawSeeland(admin);
   const errors: string[] = [];
   const rita = await rider(browser, `Rita ${Date.now() % 100000}`);
   rita.on('pageerror', (e) => errors.push(e.message));
@@ -45,7 +57,6 @@ test('propose a trimmed route with real terrain, approve it, ride it as a public
   await rita.getByTestId('propose-send').click();
   await expect(rita.getByTestId('propose-panel')).toContainText('wartet', { timeout: 30_000 });
 
-  const admin = await rider(browser, 'Admin');
   await admin.goto('/admin/routen');
   await expect(admin.getByTestId('nav-admin')).toBeVisible();
   await admin
@@ -53,6 +64,7 @@ test('propose a trimmed route with real terrain, approve it, ride it as a public
     .locator('tr', { hasText: `${name} öffentlich` })
     .click();
   await expect(admin.getByTestId('admin-review')).toContainText('Landschaft lesbar', { timeout: 30_000 });
+  await expect(admin.getByTestId('admin-review')).toContainText(/[1-9]\d* Häuser/);
   await admin.getByTestId('admin-approve').click();
   await expect(admin.getByTestId('admin-list').locator('tr', { hasText: `${name} öffentlich` })).toHaveCount(
     0,
@@ -74,4 +86,14 @@ test('propose a trimmed route with real terrain, approve it, ride it as a public
     .poll(() => beat.evaluate(() => window.__velostubeWorld?.realTerrain ?? false), { timeout: 60_000 })
     .toBe(true);
   expect(errors).toEqual([]);
+
+  // once public, Rita's own copy is replaced by it: no delete button any more
+  // (routing disables the HTTP cache: the list is cached for a minute)
+  await rita.route('**/api/public-routes', (r) => r.continue());
+  await rita.reload();
+  const mine = rita.getByTestId('routes-list').locator('tr', { hasText: name });
+  await expect(mine).toHaveCount(1);
+  await expect(mine).toContainText('Für alle');
+  await expect(mine.getByRole('button', { name: /löschen/ })).toHaveCount(0);
+  await withdrawSeeland(admin);
 });

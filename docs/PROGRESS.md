@@ -303,6 +303,28 @@ Status legend: ✅ done & tested · 🟡 done, **unverified on real hardware** �
   trimming), +5 worker (validation, login, propose → e-mail → admin approve → public → withdraw, 5/day limit, sizes);
   E2E: import dialog in the GPX test, new `public-routes.spec.ts` (needs `VELOSTUBE_E2E_WORKER=1`, live swisstopo).
 
+### P12 — Detail _high_ for all routes, town signs ✅
+
+- **One terrain builder** (D52): `app/src/routes/terrain/build.ts` builds every terrain; `scripts/build-routes.mjs`
+  loads it through Vite (`ssrLoadModule`) and only does the route itself (track, elevations, repairs, waypoints,
+  landmarks). The script's own grid, cover and vector-tile code and `scripts/lib/{png,mvt}.mjs` are gone.
+- **Detail _high_ by default** (D53): 10 m / 50 m grids, land cover 5 m, buildings and single trees
+  (`features.ts`, `mvt.ts`), with the finest spacings that fit (limits: far ≤ 1 M cells, near fetch ≤ 2.4 M points).
+  Chasseral rebuilt: 10 m terrain, 608 buildings, 4365 trees, 0.9 MB (was 0.3 MB). Zugersee rebuilt with the shared
+  code: same grids, 13 977 buildings (−2 % at the 1.3 km edge). The Chasseral route JSON was kept (a rebuild changed
+  242 elevations by up to 5 m in the bridge repair; unrelated to the terrain).
+- **Town signs** (D54): derived from the base map's residential land use and place names (`townSigns()`), stored in
+  the terrain header (`towns`, `trackLengthM`), snapped to the course in `signEvents`, drawn by `townSign()` (blue,
+  end sign with red bar). Chasseral: leave Nods 0.58 km, enter Nods 20.87 km; Zugersee: 26 signs (Zug, Oberwil,
+  Walchwil, Arth, Immensee, Risch, Buonas, Hünenberg See, Cham and a few hamlets).
+- Imported routes with an older (_standard_) terrain: "Mit Häusern und Ortstafeln neu erstellen" on the routes page
+  (`TerrainRow.detail`). New progress phase "Häuser, Bäume, Ortstafeln". Admin review shows buildings and signs.
+- Approved routes: importing a GPX that is already public shows a notice and selects the public route; public list
+  cached 60 s (was 300 s). Upload limit for proposal terrains 32 MB (was 12 MB).
+- Tests: +7 app unit (town-sign rules, MVT round trip, sign snapping, high build with mocked vector tiles, built-in
+  town signs); E2E `public-routes.spec.ts` checks houses in the admin review, the replaced own copy without delete,
+  and withdraws leftover test routes so it can run again.
+
 ## Decisions
 
 | #   | Decision                                                                                                            | Why                                                                                                                                                                     |
@@ -358,6 +380,9 @@ Status legend: ✅ done & tested · 🟡 done, **unverified on real hardware** �
 | D49 | Terrain for imported routes is built in the rider's browser, not in a Worker/Workflow                               | Workers Free allows 10 ms CPU per invocation/step and 50 external subrequests; PNG decoding and packing alone exceed that. swisstopo allows CORS; the browser has time. |
 | D50 | Public routes need the admin's approval; the Worker stores the rider's files unchanged                              | Mario's call. Parsing/validating a 1 MB route in the Worker would not fit 10 ms CPU; the admin checks map, profile and terrain on /admin/routen instead.                |
 | D51 | Trimming happens before the import and drops the cut parts for good                                                 | Privacy: tracks often start at home. Cutting only at proposal time would still sync the full track to R2.                                                               |
+| D52 | The build script runs the browser's terrain builder instead of its own copy                                         | One implementation: built-in and imported routes get the same detail and town signs; the copy had already drifted (distance field, limits).                             |
+| D53 | Detail _high_ for every route, adaptive where a route is too large                                                  | Houses and single trees make places recognisable; the near mask and spacing ladder keep requests, memory and file size bounded (≈ 2 MB for 36 km with towns).           |
+| D54 | Town signs derived from land use + place names, not surveyed positions                                              | No open dataset has the real sign positions; the edge of the built-up area is where they usually stand. Names are the official locality names of the base map.          |
 
 ## Open issues
 

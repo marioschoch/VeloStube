@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/index';
-import { parseMeta, SUBMISSIONS_PER_DAY } from '../src/submissions';
+import { MAX_TERRAIN_BYTES, parseMeta, SUBMISSIONS_PER_DAY } from '../src/submissions';
 
 const sent: { to: unknown; from: unknown; subject: string; text?: string }[] = [];
 const testEnv = {
@@ -162,7 +162,7 @@ describe('route submissions', () => {
 
   it('rejects files that are too large or not a route', async () => {
     const rider = await login('Pia');
-    expect((await submit(rider, form(meta('route-big'), undefined, 13 * 1024 * 1024))).status).toBe(413);
+    expect((await submit(rider, form(meta('route-big'), undefined, MAX_TERRAIN_BYTES + 1))).status).toBe(413);
     expect((await submit(rider, form(meta('route-txt'), 'x'.repeat(300)))).status).toBe(400);
   });
 });
