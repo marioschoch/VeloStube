@@ -412,7 +412,8 @@ Map Warmup, Cooldown, SteadyState, IntervalsT, Ramp and FreeRide. In .zwo, power
   profile, terrain check, rename, approve / reject with a reason / withdraw later. Admins are `ADMIN_USER_IDS`.
 - **Public routes** (`GET /api/public-routes`, no login) appear for everyone after the built-in ones, marked *Für alle*,
   id `public-<submission id>`; route and terrain are cached in IndexedDB on first use (offline afterwards) and work
-  in group rides. Withdrawn routes disappear from the list.
+  in group rides. Withdrawn routes disappear from the list. The proposer's own copy (matched by `sourceRouteId`) is
+  then replaced by the public route in their list and can no longer be deleted; after a withdrawal it is back.
 
 ## 9. World (Three.js)
 

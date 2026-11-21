@@ -125,7 +125,10 @@ describe('route submissions', () => {
     });
     expect(dec.status).toBe(200);
     pub = (await (await req('/api/public-routes')).json()) as { routes: { id: string; name: string }[] };
-    expect(pub.routes.find((r) => r.id === id)?.name).toBe('Testpass (Rita)');
+    expect(pub.routes.find((r) => r.id === id)).toMatchObject({
+      name: 'Testpass (Rita)',
+      sourceRouteId: 'route-one',
+    });
     const terrain = await req(`/api/public-routes/${id}/terrain`);
     expect(terrain.status).toBe(200);
     expect((await terrain.arrayBuffer()).byteLength).toBe(4000);

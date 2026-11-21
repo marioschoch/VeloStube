@@ -44,6 +44,8 @@ export interface RouteMeta {
   builtin?: boolean;
   /** Approved by the admin for everyone (SPEC §8.5). */
   public?: boolean;
+  /** Public routes: id of the proposer's own route it came from (that copy is hidden and cannot be deleted). */
+  sourceRouteId?: string;
 }
 
 export interface ProcessedRoute {

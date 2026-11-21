@@ -47,6 +47,8 @@ export interface PublicRouteInfo {
   distanceM: number;
   ascentM: number;
   approvedAt: number;
+  /** Id of the proposer's own route this public route came from. */
+  sourceRouteId?: string;
 }
 
 export type SubmissionStatus = 'pending' | 'approved' | 'rejected';

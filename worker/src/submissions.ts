@@ -92,6 +92,9 @@ function publicView(r: Row) {
     distanceM: r.distance_m,
     ascentM: r.ascent_m,
     approvedAt: r.decided_at ?? r.created_at,
+    // The proposer's own route id (a content hash): their copy is replaced by this public route and can no
+    // longer be deleted.
+    sourceRouteId: r.route_id,
   };
 }
 

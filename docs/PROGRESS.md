@@ -295,7 +295,8 @@ Status legend: ✅ done & tested · 🟡 done, **unverified on real hardware** �
   as is in R2, D1 `route_submissions`, migration 0002), 5 per rider per 24 h, one open proposal per route; e-mail to
   the admin via the Email Routing `send_email` binding; `/admin/routen` (map, profile, terrain check, rename,
   approve / reject with reason / withdraw); `GET /api/public-routes` lists approved ones for everyone (cached in
-  IndexedDB `publicRoutes`, terrain fetched once), also in group rides.
+  IndexedDB `publicRoutes`, terrain fetched once), also in group rides. The list carries `sourceRouteId`: the
+  proposer's own copy is hidden behind the public route and `deleteRoute` refuses it while approved.
 - **velostube.cc**: Pages custom domain (+ www), `APP_ORIGIN = https://velostube.cc`, Email Routing on with a
   catch-all to Gmail, sender `routen@velostube.cc`.
 - Tests: +7 app unit (PNG, distance field, planning, build → parseTerrain round trip with mocked swisstopo, retries,
