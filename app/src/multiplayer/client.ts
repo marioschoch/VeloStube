@@ -3,6 +3,7 @@
  * interpolated remote riders, drafting computed locally from the interpolated positions.
  */
 import {
+  CHEER_COOLDOWN_MS,
   CLIENT_STATE_HZ,
   DISCONNECT_FADE_MS,
   PING_INTERVAL_MS,
@@ -18,6 +19,7 @@ import { draftReduction } from '@/physics/draft';
 import { DRAFT } from '@/physics/bike';
 import { getSession } from '@/ride/manager';
 import { getSettings } from '@/store/settings';
+import { useCelebrations } from '@/store/celebrations';
 import type { Course } from '@/routes/course';
 import type { RiderRender } from '@/world/World';
 import { absoluteDistance, ClockSync, estimateDistance, laneFor, RemoteTrack } from './interpolation';
@@ -157,6 +159,19 @@ export class MultiplayerClient {
     this.send({ type: 'start' });
   }
 
+  private lastCheer = 0;
+
+  /** Ring the cowbell for the group ("Hopp hopp!"). Same cooldown as the server, so the toast never lies. */
+  cheer(): boolean {
+    const now = Date.now();
+    if (this.ws?.readyState !== WebSocket.OPEN || now - this.lastCheer < CHEER_COOLDOWN_MS) return false;
+    this.lastCheer = now;
+    this.send({ type: 'cheer' });
+    const s = getSettings();
+    useCelebrations.getState().push({ kind: 'cheer', name: s.displayName, color: s.riderColor, self: true });
+    return true;
+  }
+
   /** Start streaming our state (call when the ride starts). */
   startStreaming(course: Course): void {
     this.course = course;
@@ -216,6 +231,15 @@ export class MultiplayerClient {
       case 'pong':
         this.clock.add(m.tClient, m.tServer, Date.now());
         useRoom.setState({ rttMs: Math.round(this.clock.rtt) });
+        break;
+      case 'cheer':
+        if (m.from !== useRoom.getState().myId)
+          useCelebrations.getState().push({
+            kind: 'cheer',
+            name: m.name,
+            color: distinctColor(m.from, m.color, getSettings().riderColor),
+            self: false,
+          });
         break;
       case 'error':
         useRoom.setState({

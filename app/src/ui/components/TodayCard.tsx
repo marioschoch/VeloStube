@@ -9,6 +9,7 @@ import { fmtDuration, useT } from '@/ui/i18n';
 import { useAsync } from '@/ui/useAsync';
 import { WorkoutGraph } from './WorkoutGraph';
 import { defaultCourse } from '@/routes/library';
+import { PlayIcon } from '@/ui/components/Icons';
 
 /** Home page: today's planned workout with a one-click start (SPEC §7.4). */
 export function TodayCard() {
@@ -54,7 +55,7 @@ export function TodayCard() {
             </div>
             <WorkoutGraph steps={workout.steps} ftp={ftp} height={96} />
             <button
-              className="primary big"
+              className="go big"
               onClick={async () => {
                 const course = await defaultCourse();
                 useRide.getState().setStage('3d');
@@ -63,6 +64,7 @@ export function TodayCard() {
               }}
               data-testid="today-start"
             >
+              <PlayIcon />
               {t('home.startToday')}
             </button>
           </div>

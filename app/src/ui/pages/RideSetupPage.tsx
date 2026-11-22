@@ -12,6 +12,7 @@ import { fmtDuration, useT } from '@/ui/i18n';
 import { useAsync } from '@/ui/useAsync';
 import { WorkoutGraph } from '@/ui/components/WorkoutGraph';
 import { RoutePicker } from '@/ui/components/RoutePicker';
+import { PlayIcon } from '@/ui/components/Icons';
 
 export function RideSetupPage() {
   const t = useT();
@@ -89,7 +90,8 @@ export function RideSetupPage() {
           </label>
         </div>
       </div>
-      <button className="primary big" onClick={() => void go()} data-testid="setup-start">
+      <button className="go big" onClick={() => void go()} data-testid="setup-start">
+        <PlayIcon />
         {t('ride.start')}
       </button>
     </div>

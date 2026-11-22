@@ -1,8 +1,10 @@
 /*
- * VeloStube — "true-black flat" app style on a warm near-black (it is a home, used in the evening next to the
- * trainer). Elevation is a lightness step alone: ground → surface → raised. No borders or shadows on resting
- * cards, no gradients, no blur. Colour lives on data: Swiss red (the mark's red) for the route and the rider,
- * Coggan zone colours for power. The one primary control is an inverted white pill.
+ * VeloStube — "Stube & Strasse" design system (design-system/velostube/MASTER.md, tokens in tokens.css).
+ * A warm evening room with the road running through it: warm near-black ground, elevation as a lightness step
+ * (ground → surface → raised), no shadows/gradients/blur on resting cards. Colour means something: Swiss red
+ * from the mark for the rider, route, climbs and the one "go" button; cream for the primary action; Coggan zone
+ * colours for power. Barlow Condensed for numbers and titles, Barlow for UI. Dials: density 7 · variance 5 ·
+ * motion 6 — calm while riding, playful after an effort.
  *
  * Grid arithmetic (desktop 1440): sidebar 224 + 1px rule; canvas gutter 32 → content 1440 − 225 − 2×32 = 1151,
  * capped at 1152 by .page. 12 columns: 12 × 80 + 11 × 16 = 1136 ≤ 1151, the 16px gutter is used everywhere.
@@ -11,29 +13,40 @@
   color-scheme: dark;
   /* ground & surfaces (lightness steps) */
   --ground: #0e0d0c;
+  --sunken: #0a0908;
   --surface: #181716;
   --raised: #242221;
   --active: #2c2a28;
-  --rule: #23211f;
+  --rule: #2e2b29;
   --control: #4a4643;
-  /* text */
-  --text: #ffffff;
-  --muted: #b4b4b4;
-  --faint: #949494;
-  /* the one hue (Swiss red from the mark) and status */
-  --accent: #e2372a;
-  --accent-ink: #ff6a5c;
+  /* text (warm white from the mark's cream) */
+  --text: #f7f2ea;
+  --muted: #b5ada4;
+  --faint: #8c847c;
+  /* brand (velo-stube-icon.jpg) */
+  --red: #e2372a;
+  --red-ink: #ff6a5c;
+  --red-wash: #2c1614;
+  --cream: #fff4e6;
+  --asphalt: #2a2a2e;
+  --asphalt-deep: #1c1c1f;
+  --hud-bg: rgba(28, 28, 31, 0.86);
+  --roadline: #f7f2ea;
+  /* status (separate from brand) */
   --positive: #3fc07a;
   --pill-positive-bg: #172a1d;
   --negative: #ff6b6b;
   --pill-negative-bg: #2c1a1a;
   --warning: #f2b33d;
   --pill-warning-bg: #2b2414;
-  --primary: #ffffff;
-  --primary-ink: #0e0d0c;
   --strava: #fc4c02;
-  /* Coggan power zones (the cyclist's own colour language) */
-  --z1: #8e8e8e;
+  /* roles */
+  --accent: var(--red);
+  --accent-ink: var(--red-ink);
+  --primary: var(--cream);
+  --primary-ink: var(--asphalt);
+  /* Coggan power zones (mirrors ui/zones.ts) */
+  --z1: #8a96a3;
   --z2: #3a86ff;
   --z3: #2ec27e;
   --z4: #f6c343;
@@ -41,18 +54,41 @@
   --z6: #e63946;
   --z7: #9d4edd;
 
-  --radius: 16px;
-  --radius-inner: 10px;
+  /* space (density 7 → 4–48) and shape */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+  --radius: 14px;
+  --radius-inner: 8px;
   --gap: 16px;
   --pad: 20px;
-  --control-height: 36px;
-  --font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --control-height: 40px;
+  --hud-target: 44px;
+
+  /* type */
+  --font-display: 'Barlow Condensed', 'Arial Narrow', 'Roboto Condensed', system-ui, sans-serif;
+  --font: 'Barlow', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  --fs-title: 24px;
-  --fs-section: 16px;
-  --fs-kpi: 24px;
-  --fs-body: 14px;
-  --fs-small: 12px;
+  --fs-title: 30px;
+  --fs-section: 17px;
+  --fs-kpi: 30px;
+  --fs-body: 15px;
+  --fs-small: 13px;
+  --fs-label: 12px;
+
+  /* motion (motion 6: standard; springs only for celebrations and toggles, never for data) */
+  --dur-press: 80ms;
+  --dur-quick: 140ms;
+  --dur-base: 220ms;
+  --dur-slow: 360ms;
+  --dur-party: 600ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 
   /* legacy names still referenced by components */
   --bg: var(--ground);
@@ -83,32 +119,36 @@ body {
   color: var(--text);
   font-family: var(--font);
   font-size: var(--fs-body);
-  line-height: 1.45;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
-  font-feature-settings: 'cv11', 'ss01';
 }
 
 a {
   color: var(--text);
   text-decoration-color: var(--control);
   text-underline-offset: 3px;
+  transition: text-decoration-color var(--dur-quick) var(--ease-out);
 }
 a:hover {
   text-decoration-color: var(--text);
 }
 
 h1 {
+  font-family: var(--font-display);
   font-size: var(--fs-title);
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  line-height: 1.2;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  line-height: 1;
   margin: 0;
+  text-wrap: balance;
 }
 h2 {
   font-size: 18px;
   font-weight: 600;
   line-height: 1.3;
   margin: 0 0 12px;
+  text-wrap: balance;
 }
 h3 {
   font-size: var(--fs-section);
@@ -116,6 +156,19 @@ h3 {
   line-height: 1.3;
   margin: 0 0 12px;
   color: var(--text);
+}
+.display {
+  font-family: var(--font-display);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+}
+.label {
+  font-size: var(--fs-label);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
 }
 
 .num,
@@ -129,9 +182,9 @@ button,
 .btn {
   font: inherit;
   font-size: var(--fs-body);
-  font-weight: 500;
+  font-weight: 600;
   min-height: var(--control-height);
-  padding: 0 16px;
+  padding: 0 18px;
   border-radius: 999px;
   border: 1px solid var(--control);
   background: transparent;
@@ -144,18 +197,25 @@ button,
   text-decoration: none;
   white-space: nowrap;
   transition:
-    background-color 0.12s,
-    border-color 0.12s,
-    transform 0.08s;
+    background-color var(--dur-quick) var(--ease-out),
+    border-color var(--dur-quick) var(--ease-out),
+    color var(--dur-quick) var(--ease-out),
+    transform var(--dur-press) var(--ease-out);
 }
 button:hover,
 .btn:hover {
   background: var(--raised);
-  border-color: #6a6560;
+  border-color: var(--muted);
 }
 button:active,
 .btn:active {
-  transform: scale(0.98);
+  transform: scale(0.97);
+}
+button svg,
+.btn svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
 }
 button:focus-visible,
 .btn:focus-visible,
@@ -163,7 +223,7 @@ a:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 2px solid var(--text);
+  outline: 2px solid var(--cream);
   outline-offset: 2px;
 }
 button:disabled {
@@ -180,14 +240,26 @@ button.primary,
 }
 button.primary:hover,
 .btn.primary:hover {
-  background: #e8e6e3;
-  border-color: #e8e6e3;
+  background: #ffffff;
+  border-color: #ffffff;
+}
+/* "go": Swiss red, only for the button that starts a ride — at most one per screen */
+button.go,
+.btn.go {
+  background: var(--red);
+  border-color: var(--red);
+  color: #ffffff;
+}
+button.go:hover,
+.btn.go:hover {
+  background: #ee4234;
+  border-color: #ee4234;
 }
 button.big,
 .btn.big {
-  min-height: 44px;
-  font-size: 15px;
-  padding: 0 22px;
+  min-height: 48px;
+  font-size: 16px;
+  padding: 0 24px;
 }
 button.ghost,
 .btn.ghost {
@@ -201,6 +273,10 @@ button.ghost:hover,
 button.danger {
   border-color: #7a3434;
   color: var(--negative);
+}
+button.danger:hover {
+  background: var(--pill-negative-bg);
+  border-color: var(--negative);
 }
 button.small,
 .btn.small {
@@ -218,8 +294,17 @@ textarea {
   padding: 8px 12px;
   border-radius: var(--radius-inner);
   border: 1px solid var(--control);
-  background: var(--ground);
+  background: var(--sunken);
   color: var(--text);
+  transition: border-color var(--dur-quick) var(--ease-out);
+}
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--cream);
+}
+input[type='number'] {
+  font-variant-numeric: tabular-nums;
 }
 input::placeholder {
   color: var(--faint);
@@ -228,12 +313,12 @@ input[type='checkbox'] {
   min-height: auto;
   width: 18px;
   height: 18px;
-  accent-color: var(--text);
+  accent-color: var(--cream);
 }
 input[type='range'] {
   padding: 0;
   min-height: 28px;
-  accent-color: var(--text);
+  accent-color: var(--cream);
 }
 input[type='color'] {
   padding: 4px;
@@ -315,7 +400,7 @@ label.check {
   background: var(--raised);
   color: var(--muted);
   font-size: var(--fs-small);
-  font-weight: 500;
+  font-weight: 600;
 }
 .badge.ok {
   color: var(--positive);
@@ -367,9 +452,10 @@ label.check {
   height: 64px;
   padding: 0 8px;
   margin-bottom: 12px;
-  font-size: 17px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
   color: var(--text);
   text-decoration: none;
   flex: none;
@@ -382,7 +468,10 @@ label.check {
 }
 .nav-group {
   color: var(--faint);
-  font-size: var(--fs-small);
+  font-size: var(--fs-label);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
   padding: 18px 10px 6px;
 }
 .nav a.nav-item {
@@ -392,10 +481,13 @@ label.check {
   height: 34px;
   padding: 0 10px;
   border-radius: 8px;
-  color: #bbbbbb;
+  color: var(--muted);
   text-decoration: none;
   font-size: var(--fs-body);
   font-weight: 500;
+  transition:
+    background-color var(--dur-quick) var(--ease-out),
+    color var(--dur-quick) var(--ease-out);
 }
 .nav a.nav-item svg {
   width: 16px;
@@ -403,17 +495,19 @@ label.check {
   flex: none;
   stroke: currentColor;
   fill: none;
-  stroke-width: 1.6;
+  stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
   opacity: 0.8;
 }
 .nav a.nav-item:hover {
-  color: #fff;
+  color: var(--text);
   background: var(--surface);
 }
 .nav a.nav-item.active {
-  color: #fff;
+  color: var(--text);
+  background: var(--surface);
+  box-shadow: inset 3px 0 0 var(--red);
 }
 .nav a.nav-item.active svg {
   opacity: 1;
@@ -485,8 +579,9 @@ label.check {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  font-weight: 600;
-  font-size: 13px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 15px;
   color: var(--ground);
 }
 .rider-switch .who {
@@ -544,37 +639,48 @@ label.check {
   min-width: 0;
 }
 .metric .label {
-  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-label);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
   color: var(--muted);
-  font-weight: 500;
 }
 .metric .value {
-  font-size: 64px;
+  font-family: var(--font-display);
+  font-size: 68px;
   font-weight: 700;
-  line-height: 1;
-  letter-spacing: -0.02em;
+  line-height: 0.95;
+  transition: color var(--dur-base) var(--ease-out);
 }
 .metric .unit {
-  font-size: 20px;
+  font-family: var(--font-display);
+  font-size: 22px;
   color: var(--muted);
-  font-weight: 500;
+  font-weight: 600;
   margin-left: 4px;
 }
 .metric.xl .value {
-  font-size: 104px;
+  font-size: 124px;
+  line-height: 0.85;
+}
+.metric.xl .unit {
+  font-size: 32px;
 }
 .metric.sm .value {
-  font-size: 40px;
+  font-size: 44px;
 }
 .page .metric .value {
-  font-size: 28px;
-  font-weight: 500;
+  font-size: 32px;
+  font-weight: 700;
 }
 .page .metric.xl .value {
-  font-size: 36px;
+  font-size: 40px;
 }
 .page .metric .unit {
-  font-size: 14px;
+  font-size: 16px;
 }
 
 /* KPI strip: one container split by dividers */
@@ -593,19 +699,23 @@ label.check {
 }
 .kpis .k-label {
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-label);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
 }
 .kpis .k-value {
+  font-family: var(--font-display);
   font-size: var(--fs-kpi);
-  font-weight: 500;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
-  margin-top: 6px;
-  line-height: 1.2;
+  margin-top: 4px;
+  line-height: 1.05;
 }
 .kpis .k-value small {
-  font-size: 14px;
+  font-size: 16px;
   color: var(--muted);
-  font-weight: 400;
+  font-weight: 600;
   margin-left: 3px;
 }
 .kpis .k-note {
@@ -626,8 +736,10 @@ table.list td {
 }
 table.list th {
   color: var(--muted);
-  font-size: var(--fs-small);
-  font-weight: 400;
+  font-size: var(--fs-label);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
   border-bottom-color: var(--raised);
 }
 table.list tr:last-child td {
@@ -636,6 +748,9 @@ table.list tr:last-child td {
 table.list td.num,
 table.list th.num {
   text-align: right;
+}
+table.list tr.clickable td {
+  transition: background-color var(--dur-quick) var(--ease-out);
 }
 table.list tr.clickable:hover td {
   background: var(--raised);
@@ -725,6 +840,7 @@ table.list tr.clickable:hover td {
   color: var(--text);
   text-decoration: none;
   cursor: pointer;
+  transition: background-color var(--dur-quick) var(--ease-out);
 }
 .row-card:hover {
   background: var(--active);
@@ -764,8 +880,9 @@ table.list tr.clickable:hover td {
   flex-direction: column;
 }
 .route-feature .facts b {
-  font-size: 20px;
-  font-weight: 500;
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 .route-feature .facts small {
@@ -815,7 +932,7 @@ table.list tr.clickable:hover td {
 .progress > span {
   display: block;
   height: 100%;
-  background: var(--text);
+  background: var(--cream);
 }
 
 /* ---------- onboarding ---------- */
@@ -825,7 +942,7 @@ table.list tr.clickable:hover td {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
 .onboarding-art {
-  background: #fff4e6;
+  background: var(--cream);
   display: grid;
   place-items: center;
   padding: 48px;
@@ -843,7 +960,7 @@ table.list tr.clickable:hover td {
   max-width: 640px;
 }
 .onboarding-form h1 {
-  font-size: 28px;
+  font-size: 40px;
 }
 .onboarding-form .lead {
   font-size: 16px;
@@ -864,7 +981,9 @@ table.list tr.clickable:hover td {
 .onboarding-fields input {
   width: 100%;
   min-width: 0;
-  font-size: 22px;
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 600;
   min-height: 52px;
   font-variant-numeric: tabular-nums;
 }
@@ -898,7 +1017,7 @@ table.list tr.clickable:hover td {
 }
 .settings-section > header h2 {
   font-size: var(--fs-section);
-  font-weight: 500;
+  font-weight: 600;
   margin: 8px 0 6px;
 }
 .settings-section > header p {
@@ -926,10 +1045,11 @@ table.list tr.clickable:hover td {
   flex-wrap: wrap;
 }
 .ftp-readout b {
-  font-size: 32px;
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
 }
 .ftp-readout span {
   color: var(--muted);
@@ -964,16 +1084,25 @@ table.list tr.clickable:hover td {
   align-items: center;
   gap: 16px;
 }
+.ftp-result {
+  position: relative;
+  overflow: hidden;
+}
 .ftp-result h2 {
   margin: 0;
-  font-size: 24px;
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 700;
+  text-transform: uppercase;
+  line-height: 1;
 }
 .ftp-result p {
   margin: 6px 0 0;
 }
 .ftp-delta {
-  font-size: 22px;
-  font-weight: 500;
+  font-family: var(--font-display);
+  font-size: 32px;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 .ftp-delta.up {
@@ -1066,7 +1195,7 @@ table.list tr.clickable:hover td {
     padding: 28px 16px 48px;
   }
   .onboarding-form h1 {
-    font-size: 24px;
+    font-size: 32px;
   }
   .calendar-layout {
     grid-template-columns: 1fr;
@@ -1074,7 +1203,7 @@ table.list tr.clickable:hover td {
 }
 
 .sim-panel.compact {
-  background: rgba(14, 13, 12, 0.88);
+  background: var(--hud-bg);
   border-radius: var(--radius-inner);
   padding: 8px 12px;
   font-size: 13px;
@@ -1083,7 +1212,7 @@ table.list tr.clickable:hover td {
   font-size: 12px;
 }
 
-/* ---------- ride screen (over the 3D world: opaque-ish panels, no blur) ---------- */
+/* ---------- ride screen: the asphalt HUD over the 3D world (opaque-ish panels, no blur) ---------- */
 .ride-screen {
   position: fixed;
   inset: 0;
@@ -1100,15 +1229,19 @@ table.list tr.clickable:hover td {
   left: 16px;
   display: grid;
   grid-template-columns: auto auto auto;
-  gap: 8px 32px;
+  gap: 10px 32px;
   align-items: end;
-  padding: 16px 22px;
-  background: rgba(14, 13, 12, 0.8);
+  padding: 18px 24px 16px;
+  background: var(--hud-bg);
   border-radius: var(--radius);
   z-index: 10;
 }
 .ride-hud .metric.xl {
   grid-row: span 2;
+}
+.ride-hud .road {
+  grid-column: 1 / -1;
+  margin-top: 4px;
 }
 .ride-topbar {
   position: absolute;
@@ -1121,8 +1254,14 @@ table.list tr.clickable:hover td {
 }
 .ride-topbar button,
 .ride-topbar .btn {
-  background: rgba(14, 13, 12, 0.8);
+  background: var(--hud-bg);
   border-color: transparent;
+  min-height: var(--hud-target);
+}
+.ride-topbar .badge {
+  height: 28px;
+  padding: 0 12px;
+  background: var(--hud-bg);
 }
 .ride-alert {
   position: absolute;
@@ -1135,16 +1274,17 @@ table.list tr.clickable:hover td {
 .ride-overlay {
   position: absolute;
   inset: 0;
-  background: rgba(14, 13, 12, 0.82);
+  background: rgba(14, 13, 12, 0.84);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 18px;
   z-index: 50;
+  animation: fade-in var(--dur-base) var(--ease-out);
 }
 .ride-overlay h1 {
-  font-size: 48px;
+  font-size: 64px;
 }
 .ride-sim {
   position: absolute;
@@ -1174,9 +1314,16 @@ table.list tr.clickable:hover td {
   width: 340px;
 }
 .panel {
-  background: rgba(14, 13, 12, 0.8);
-  border-radius: 14px;
+  background: var(--hud-bg);
+  border-radius: var(--radius);
   padding: 12px 14px;
+}
+.panel h3 {
+  font-size: var(--fs-label);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
 }
 
 .workout-stage {
@@ -1201,7 +1348,24 @@ table.list tr.clickable:hover td {
   font-size: 40px;
 }
 .workout-panel.large .metric .value {
-  font-size: 96px;
+  font-size: 112px;
+}
+.workout-panel .workout-name {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+}
+/* last 3 s of an interval: red-ink, blinking (steps, no easing — it is a clock) */
+.metric .value.final {
+  color: var(--red-ink);
+  animation: tick-blink 1s steps(1) infinite;
+}
+@keyframes tick-blink {
+  50% {
+    opacity: 0.55;
+  }
 }
 
 /* ---------- calendar ---------- */
@@ -1221,9 +1385,10 @@ table.list tr.clickable:hover td {
 }
 .palette-item {
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-inner);
   background: var(--raised);
   cursor: grab;
+  transition: background-color var(--dur-quick) var(--ease-out);
 }
 .palette-item:hover {
   background: var(--active);
@@ -1254,8 +1419,8 @@ table.list tr.clickable:hover td {
   min-height: 260px;
 }
 .calendar-day.today {
-  outline: 1px solid var(--accent);
-  outline-offset: -1px;
+  outline: 2px dashed var(--red-ink);
+  outline-offset: -2px;
 }
 .calendar-day.other {
   opacity: 0.45;
@@ -1263,7 +1428,7 @@ table.list tr.clickable:hover td {
 .plan-item {
   font-size: 13px;
   padding: 6px 8px;
-  border-radius: 8px;
+  border-radius: var(--radius-inner);
   background: var(--raised);
   border-left: 3px solid var(--z2);
   cursor: pointer;
@@ -1292,7 +1457,7 @@ table.list tr.clickable:hover td {
 }
 .ride-sim {
   bottom: auto;
-  top: 340px;
+  top: 360px;
 }
 
 .gear-hud {
@@ -1302,27 +1467,19 @@ table.list tr.clickable:hover td {
   align-self: flex-end;
 }
 .gear-hud .gear-value {
-  font-size: 88px;
-  animation: gear-shift 0.35s ease-out;
+  font-size: 96px;
+  animation: gear-shift var(--dur-slow) var(--ease-out);
   display: inline-block;
 }
+/* a gear is a discrete state, so a short pop is fine (no overshoot) */
 @keyframes gear-shift {
   0% {
-    transform: scale(1.35);
-    color: var(--warning);
+    transform: scale(1.25);
+    color: var(--cream);
   }
   100% {
     transform: scale(1);
     color: var(--text);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .gear-hud .gear-value {
-    animation: none;
-  }
-  button:active,
-  .btn:active {
-    transform: none;
   }
 }
 .vs-debug {
@@ -1371,4 +1528,315 @@ table.list tr.clickable:hover td {
 }
 .first-steps li.done span {
   color: var(--positive);
+}
+
+/* ======================================================================================================
+ * Stube & Strasse — signature components and playful moments (design-system/velostube/MASTER.md)
+ * ====================================================================================================== */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* zone badge: zone colour + "Z4 Threshold" (never colour alone); soft heat ring at Z6/Z7 */
+.zone-badge {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 17px;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  padding: 2px 12px;
+  border-radius: 999px;
+  color: var(--ground);
+  white-space: nowrap;
+  transition: background-color var(--dur-base) var(--ease-out);
+}
+.zone-badge.light-ink {
+  color: #ffffff;
+}
+.zone-badge.hot {
+  animation: zone-heat 1.2s ease-in-out infinite;
+}
+@keyframes zone-heat {
+  50% {
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--zone-c, var(--z6)) 32%, transparent);
+  }
+}
+.power-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+.power-meta .wkg {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.power-meta .wkg small {
+  font-size: 14px;
+  color: var(--muted);
+  margin-left: 2px;
+}
+
+/* road line: the dashed centre line of the "S", rolling with virtual speed */
+/* (position driven by requestAnimationFrame in hud/RoadLine.tsx) */
+.road {
+  height: 6px;
+  border-radius: 3px;
+  background: repeating-linear-gradient(90deg, var(--roadline) 0 22px, transparent 22px 40px);
+  background-size: 40px 6px;
+  opacity: 0.85;
+  transition: opacity var(--dur-base) var(--ease-out);
+}
+.road.stopped {
+  opacity: 0.4;
+}
+
+/* heart beats at the real bpm, crank turns at the real rpm */
+.hud-icon {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+.hud-icon.heart {
+  color: var(--red-ink);
+}
+.hud-icon.heart.live {
+  animation: heart-beat var(--beat, 0.8s) ease-in-out infinite;
+}
+.hud-icon.crank.live {
+  animation: crank-spin var(--crank, 1s) linear infinite;
+}
+@keyframes heart-beat {
+  0%,
+  60%,
+  100% {
+    transform: scale(1);
+  }
+  20% {
+    transform: scale(1.25);
+  }
+}
+@keyframes crank-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* celebration rail: top centre, clear of the HUD (left) and the top bar (right) */
+.celebrations {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 35;
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  pointer-events: none;
+  width: min(420px, calc(100% - 32px));
+}
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--raised);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  padding: 8px 16px 8px 8px;
+  font-size: 15px;
+  max-width: 100%;
+  animation: toast-in var(--dur-slow) var(--ease-spring) both;
+}
+.toast.leaving {
+  animation: toast-out var(--dur-base) var(--ease-in) forwards;
+}
+.toast b {
+  font-weight: 600;
+}
+.toast .avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: var(--ground);
+  flex: none;
+}
+.toast .bell {
+  width: 20px;
+  height: 20px;
+  color: var(--warning);
+  transform-origin: 50% 10%;
+  animation: bell-ring 600ms ease-in-out 2;
+  flex: none;
+}
+@keyframes toast-in {
+  from {
+    transform: translateY(-14px) scale(0.96);
+    opacity: 0;
+  }
+}
+@keyframes toast-out {
+  to {
+    transform: translateY(-8px);
+    opacity: 0;
+  }
+}
+@keyframes bell-ring {
+  25% {
+    transform: rotate(14deg);
+  }
+  75% {
+    transform: rotate(-14deg);
+  }
+}
+
+/* Gipfel-Fähnli: a Swiss flag hoisted with a spring, plus a short red/white confetti burst */
+.summit-flag {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  flex: none;
+}
+.summit-flag .pole {
+  position: absolute;
+  left: 4px;
+  top: 2px;
+  bottom: 0;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--muted);
+}
+.summit-flag .flag {
+  position: absolute;
+  left: 7px;
+  top: 3px;
+  width: 28px;
+  height: 20px;
+  border-radius: 0 4px 4px 0;
+  background: var(--red);
+  transform-origin: left center;
+  animation:
+    flag-hoist var(--dur-party) var(--ease-spring) both,
+    flag-wave 2.4s ease-in-out var(--dur-party) 2;
+}
+.summit-flag .flag::before,
+.summit-flag .flag::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  background: #ffffff;
+  transform: translate(-50%, -50%);
+}
+.summit-flag .flag::before {
+  width: 12px;
+  height: 4px;
+}
+.summit-flag .flag::after {
+  width: 4px;
+  height: 12px;
+}
+@keyframes flag-hoist {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes flag-wave {
+  50% {
+    transform: skewY(-5deg);
+  }
+}
+.confetti {
+  position: absolute;
+  left: 20px;
+  top: 14px;
+  width: 6px;
+  height: 6px;
+  border-radius: 1px;
+  pointer-events: none;
+  animation: confetti-fall 1.1s var(--ease-in) forwards;
+}
+@keyframes confetti-fall {
+  from {
+    transform: translate(0, 0) rotate(0);
+    opacity: 1;
+  }
+  to {
+    transform: translate(var(--dx), var(--dy)) rotate(var(--rot));
+    opacity: 0;
+  }
+}
+.ftp-result .summit-flag {
+  width: 48px;
+  height: 48px;
+}
+
+/* Kilometerstein: the week as milestone stones (ridden = cream, today = dashed red outline) */
+.streak {
+  display: flex;
+  gap: 6px;
+  margin-top: 12px;
+}
+.streak span {
+  width: 28px;
+  height: 34px;
+  border-radius: 6px 6px 3px 3px;
+  background: var(--raised);
+  display: grid;
+  place-items: end center;
+  padding-bottom: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--faint);
+  transition: background-color var(--dur-base) var(--ease-out);
+}
+.streak span.on {
+  background: var(--cream);
+  color: var(--asphalt);
+}
+.streak span.today {
+  outline: 2px dashed var(--red-ink);
+  outline-offset: 2px;
+}
+
+/* group ride: cowbell button in the rider list */
+.cheer-btn {
+  margin-top: 8px;
+  width: 100%;
+  min-height: var(--hud-target);
+}
+.cheer-btn svg {
+  color: var(--warning);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+  .zone-badge.hot,
+  .hud-icon.live,
+  .metric .value.final,
+  .gear-hud .gear-value {
+    animation: none !important;
+  }
+  .confetti {
+    display: none;
+  }
+  button:active,
+  .btn:active {
+    transform: none;
+  }
 }

@@ -76,4 +76,10 @@ export const en: Partial<Record<MessageKey, string>> = {
   'error.title': 'Something went wrong.',
   'error.hint': 'This view crashed. A running ride is saved every 10 s and can be resumed after reloading.',
   'error.reload': 'Reload',
+  'fun.summit': 'Summit reached!',
+  'fun.summitSub': '{gain} m of climbing done',
+  'fun.cheer': 'Hopp hopp!',
+  'fun.cheerSend': 'Cowbell (H)',
+  'fun.cheerYou': 'You rang the bell',
+  'fun.weekStones': 'This week: rode on {n} of 7 days',
 };

@@ -156,19 +156,19 @@ export function RideSummaryPage() {
             />
             <Chart
               x={charts.x}
-              series={[{ label: 'bpm', values: charts.hr, color: '#e8e6e3' }]}
+              series={[{ label: 'bpm', values: charts.hr, color: '#f7f2ea' }]}
               height={140}
               yLabel="bpm"
             />
             <Chart
               x={charts.x}
-              series={[{ label: 'rpm', values: charts.cadence, color: '#b4b4b4' }]}
+              series={[{ label: 'rpm', values: charts.cadence, color: '#b5ada4' }]}
               height={140}
               yLabel="rpm"
             />
             <Chart
               x={charts.x}
-              series={[{ label: 'm', values: charts.alt, color: '#b4b4b4', fill: 'rgba(180,180,180,0.12)' }]}
+              series={[{ label: 'm', values: charts.alt, color: '#b5ada4', fill: 'rgba(181,173,164,0.12)' }]}
               height={140}
               yLabel="m"
             />

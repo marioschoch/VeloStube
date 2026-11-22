@@ -18,6 +18,7 @@ import { workoutStats } from '@/workouts/stats';
 import { useSettings } from '@/store/settings';
 import { fmtDuration, useT } from '@/ui/i18n';
 import { useAsync } from '@/ui/useAsync';
+import { PlayIcon } from '@/ui/components/Icons';
 
 type ViewKind = 'week' | 'month';
 
@@ -169,7 +170,8 @@ function PlanItem({
       {open && (
         <div className="grid" style={{ gap: 4, marginTop: 6 }} onClick={(e) => e.stopPropagation()}>
           {plan.status === 'planned' && (
-            <button className="primary" onClick={onStart}>
+            <button className="go" onClick={onStart}>
+              <PlayIcon />
               {t('common.start')}
             </button>
           )}

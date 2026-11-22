@@ -16,6 +16,9 @@ import { GearHud } from '@/ui/hud/GearHud';
 import { RiderList } from '@/ui/hud/RiderList';
 import type { QualityPreset, RideMode } from '@/store/settingsModel';
 import { useWakeLock } from '@/ui/useWakeLock';
+import { Celebrations } from '@/ui/hud/Celebrations';
+import { useRemoteHud } from '@/multiplayer/groupRide';
+import { mp } from '@/multiplayer/client';
 
 function toggleFullscreen(): void {
   if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
@@ -33,6 +36,7 @@ export function RideScreen() {
   const [saving, setSaving] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const updateSettings = useSettings((s) => s.update);
+  const groupActive = useRemoteHud((s) => s.active);
   useWakeLock();
 
   useEffect(() => {
@@ -51,6 +55,11 @@ export function RideScreen() {
         return;
       }
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
+      if ((e.key === 'h' || e.key === 'H') && !e.repeat && useRemoteHud.getState().active) {
+        mp.cheer();
+        e.preventDefault();
+        return;
+      }
       if (keyDown(e)) e.preventDefault();
     };
     const onKeyUp = (e: KeyboardEvent) => keyUp(e);
@@ -86,6 +95,7 @@ export function RideScreen() {
     <div className="ride-screen" data-testid="ride-screen">
       <RideStage />
       <RideHud />
+      <Celebrations />
       <div className="ride-bottom">
         {view.workout && stage === '3d' && (
           <div style={{ flex: '0 1 760px' }}>
@@ -221,6 +231,7 @@ export function RideScreen() {
             <p className="dim small">
               Space: {t('action.pause')} · ←/→: {t('ride.gear')} · ↑/↓: ERG ±5 W · L: {t('action.lap')} · C:{' '}
               {t('action.camera')} · F: {t('ride.fullscreen')}
+              {groupActive ? ` · H: ${t('fun.cheer')}` : ''}
               {settings.autoPause ? ` · ${t('settings.autoPause')} an` : ''}
             </p>
           </div>

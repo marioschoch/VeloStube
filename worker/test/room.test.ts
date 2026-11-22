@@ -139,6 +139,30 @@ describe('multiplayer room (Durable Object)', () => {
     b2.ws.close();
   });
 
+  it('relays a cowbell ("Hopp hopp!") to the others, with a per-rider cooldown', async () => {
+    const aCookie = await devLogin('Corsin');
+    const code = await createRoom(aCookie);
+    const a = await connect(code, aCookie);
+    a.send({ type: 'hello', riderId: '', name: 'Corsin', color: '#e63946' });
+    const b = await connect(code, await devLogin('Dora'));
+    b.send({ type: 'hello', riderId: '', name: 'Dora', color: '#3a86ff' });
+    await a.next('lobby', (m) => m.riders.length === 2);
+
+    a.send({ type: 'cheer' });
+    const cheer = await b.next('cheer');
+    expect(cheer).toMatchObject({ name: 'Corsin', color: '#e63946' });
+
+    // a second ring inside the cooldown is dropped; the sender never gets its own cheer back
+    a.send({ type: 'cheer' });
+    a.send({ type: 'ping', tClient: 1 });
+    await a.next('pong');
+    await new Promise((r) => setTimeout(r, 100));
+    expect(b.msgs.some((m) => m.type === 'cheer')).toBe(false);
+    expect(a.msgs.some((m) => m.type === 'cheer')).toBe(false);
+    a.ws.close();
+    b.ws.close();
+  });
+
   it('rejects the 11th rider', async () => {
     const host = await devLogin('Host');
     const code = await createRoom(host);

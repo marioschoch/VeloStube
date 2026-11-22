@@ -1,4 +1,6 @@
 import { useRemoteHud } from '@/multiplayer/groupRide';
+import { mp } from '@/multiplayer/client';
+import { BellIcon } from '@/ui/components/Icons';
 import { useSettings } from '@/store/settings';
 import { useAccount } from '@/store/account';
 import { useT } from '@/ui/i18n';
@@ -59,6 +61,9 @@ export function RiderList() {
           </span>
         </div>
       ))}
+      <button className="cheer-btn" onClick={() => mp.cheer()} data-testid="cheer-send">
+        <BellIcon /> {t('fun.cheerSend')}
+      </button>
     </div>
   );
 }

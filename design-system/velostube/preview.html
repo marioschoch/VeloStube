@@ -1,0 +1,2384 @@
+<!doctype html>
+<html lang="de-CH">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>VeloStube Design System</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap"
+    />
+    <style>
+      /* Layout: 12-col content column (max 1160) on a warm evening ground; one bold full-bleed "asphalt" band for the ride HUD.
+   Dials: density 7 · variance 5 · motion 6. Single dark look by choice: VeloStube is used in the evening next to a trainer. */
+      :root {
+        color-scheme: dark;
+        /* ground & surfaces: elevation is a lightness step */
+        --ground: #0e0d0c;
+        --sunken: #0a0908;
+        --surface: #181716;
+        --raised: #242221;
+        --line: #2e2b29;
+        --control: #4a4643;
+        /* text: warm white from the mark's cream */
+        --text: #f7f2ea;
+        --muted: #b5ada4;
+        --faint: #8c847c;
+        /* brand, straight from velo-stube-icon */
+        --red: #e2372a;
+        --red-ink: #ff6a5c;
+        --red-wash: #2c1614;
+        --cream: #fff4e6;
+        --asphalt: #2a2a2e;
+        --asphalt-deep: #1c1c1f;
+        --roadline: #f7f2ea;
+        /* status (separate from brand) */
+        --positive: #3fc07a;
+        --positive-wash: #172a1d;
+        --warning: #f2b33d;
+        --warning-wash: #2b2414;
+        --negative: #ff6b6b;
+        --negative-wash: #2c1a1a;
+        --strava: #fc4c02;
+        /* Coggan power zones: the rider's own colour language */
+        --z1: #8a96a3;
+        --z2: #3a86ff;
+        --z3: #2ec27e;
+        --z4: #f6c343;
+        --z5: #f77f00;
+        --z6: #e63946;
+        --z7: #9d4edd;
+        /* type */
+        --font-display: 'Barlow Condensed', 'Arial Narrow', 'Roboto Condensed', system-ui, sans-serif;
+        --font-ui: 'Barlow', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+        /* space: density 7 → 4–48 */
+        --s1: 4px;
+        --s2: 8px;
+        --s3: 12px;
+        --s4: 16px;
+        --s5: 24px;
+        --s6: 32px;
+        --s7: 48px;
+        --r-sm: 8px;
+        --r-md: 14px;
+        --r-pill: 999px;
+        /* motion: motion 6 → standard, springs only for celebrations */
+        --dur-press: 80ms;
+        --dur-quick: 140ms;
+        --dur-base: 220ms;
+        --dur-slow: 360ms;
+        --dur-party: 600ms;
+        --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+        --ease-in: cubic-bezier(0.4, 0, 1, 1);
+        --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        background: var(--ground);
+        color: var(--text);
+      }
+      body {
+        font-family: var(--font-ui);
+        font-size: 15px;
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+      }
+      .num {
+        font-variant-numeric: tabular-nums;
+      }
+      h1,
+      h2,
+      h3 {
+        margin: 0;
+        text-wrap: balance;
+      }
+      p {
+        margin: 0;
+      }
+      a {
+        color: var(--text);
+        text-underline-offset: 3px;
+        text-decoration-color: var(--control);
+      }
+      :focus-visible {
+        outline: 2px solid var(--cream);
+        outline-offset: 2px;
+      }
+
+      .wrap {
+        max-width: 1160px;
+        margin: 0 auto;
+        padding-left: max(16px, env(safe-area-inset-left, 0px));
+        padding-right: max(16px, env(safe-area-inset-right, 0px));
+      }
+
+      /* ---------- top bar ---------- */
+      body::before {
+        content: '';
+        position: fixed;
+        inset: 0 0 auto;
+        height: env(safe-area-inset-top, 0px);
+        z-index: 10;
+        background: var(--ground);
+      }
+      .topbar {
+        position: sticky;
+        top: env(safe-area-inset-top, 0px);
+        z-index: 5;
+        background: color-mix(in srgb, var(--ground) 92%, transparent);
+        border-bottom: 1px solid var(--line);
+      }
+      .topbar .wrap {
+        display: flex;
+        align-items: center;
+        gap: var(--s5);
+        min-height: 56px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: var(--s2);
+        font-family: var(--font-display);
+        font-weight: 700;
+        font-size: 22px;
+        letter-spacing: 0.01em;
+        text-decoration: none;
+        flex: none;
+      }
+      .brand .v {
+        color: var(--red-ink);
+      }
+      .toc {
+        display: flex;
+        gap: var(--s1);
+        overflow-x: auto;
+        scrollbar-width: none;
+        min-width: 0;
+      }
+      .toc a {
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--muted);
+        text-decoration: none;
+        padding: 6px 10px;
+        border-radius: var(--r-pill);
+        white-space: nowrap;
+        transition:
+          background var(--dur-quick) var(--ease-out),
+          color var(--dur-quick) var(--ease-out);
+      }
+      .toc a:hover {
+        background: var(--raised);
+        color: var(--text);
+      }
+
+      /* ---------- section scaffolding ---------- */
+      section {
+        padding-block: var(--s7) 0;
+        scroll-margin-top: 64px;
+      }
+      .sec-head {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: var(--s2);
+        margin-bottom: var(--s5);
+      }
+      .eyebrow {
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--faint);
+      }
+      .sec-head h2 {
+        font-family: var(--font-display);
+        font-weight: 700;
+        font-size: 34px;
+        line-height: 1;
+        text-transform: uppercase;
+        letter-spacing: 0.01em;
+      }
+      .sec-head p {
+        color: var(--muted);
+        max-width: 64ch;
+      }
+
+      .card {
+        background: var(--surface);
+        border-radius: var(--r-md);
+        padding: var(--s5);
+      }
+      .grid {
+        display: grid;
+        gap: var(--s4);
+      }
+      .g2 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .g3 {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      .g4 {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+      @media (max-width: 900px) {
+        .g3,
+        .g4 {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      @media (max-width: 560px) {
+        .g2,
+        .g3,
+        .g4 {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      /* ---------- hero ---------- */
+      .hero {
+        padding-block: var(--s7) var(--s5);
+        display: grid;
+        grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+        gap: var(--s6);
+        align-items: end;
+      }
+      @media (max-width: 860px) {
+        .hero {
+          grid-template-columns: 1fr;
+        }
+      }
+      .hero h1 {
+        font-family: var(--font-display);
+        font-weight: 700;
+        font-size: clamp(48px, 9vw, 104px);
+        line-height: 0.88;
+        text-transform: uppercase;
+        letter-spacing: -0.005em;
+      }
+      .hero h1 em {
+        font-style: normal;
+        color: var(--red-ink);
+      }
+      .hero .lede {
+        color: var(--muted);
+        font-size: 17px;
+        max-width: 52ch;
+        margin-top: var(--s4);
+      }
+      .dials {
+        display: grid;
+        gap: var(--s3);
+      }
+      .dial {
+        display: grid;
+        grid-template-columns: 84px minmax(0, 1fr) 40px;
+        align-items: center;
+        gap: var(--s3);
+      }
+      .dial span:first-child {
+        font-size: 12px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--muted);
+      }
+      .dial .track {
+        display: grid;
+        grid-template-columns: repeat(10, 1fr);
+        gap: 3px;
+      }
+      .dial .track i {
+        height: 10px;
+        border-radius: 2px;
+        background: var(--raised);
+      }
+      .dial .track i.on {
+        background: var(--cream);
+      }
+      .dial b {
+        font-family: var(--font-display);
+        font-size: 20px;
+        text-align: right;
+      }
+      .dial-note {
+        font-size: 13px;
+        color: var(--faint);
+      }
+
+      /* road line (signature motif from the "S" of the mark) */
+      .road {
+        --speed: 1.2s;
+        height: 6px;
+        border-radius: 3px;
+        background: repeating-linear-gradient(90deg, var(--roadline) 0 22px, transparent 22px 40px);
+        background-size: 40px 6px;
+        animation: roll var(--speed) linear infinite;
+        opacity: 0.9;
+      }
+      .road.paused {
+        animation-play-state: paused;
+      }
+      @keyframes roll {
+        to {
+          background-position: -40px 0;
+        }
+      }
+
+      /* ---------- principles ---------- */
+      .principle h3 {
+        font-family: var(--font-display);
+        font-size: 22px;
+        font-weight: 600;
+        text-transform: uppercase;
+        margin-bottom: var(--s2);
+      }
+      .principle p {
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .principle .k {
+        font-family: var(--font-display);
+        font-size: 15px;
+        color: var(--red-ink);
+        font-weight: 600;
+        margin-bottom: var(--s1);
+      }
+
+      /* ---------- colour ---------- */
+      .swatches {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+        gap: var(--s3);
+      }
+      .sw {
+        border-radius: var(--r-sm);
+        overflow: hidden;
+        background: var(--surface);
+      }
+      .sw .chip {
+        height: 64px;
+        border-bottom: 1px solid var(--line);
+      }
+      .sw .meta {
+        padding: var(--s2) var(--s3) var(--s3);
+        display: grid;
+        gap: 2px;
+      }
+      .sw .meta b {
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .sw .meta code {
+        font-family: var(--font-mono);
+        font-size: 11.5px;
+        color: var(--faint);
+      }
+      .group-label {
+        font-size: 12px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--muted);
+        margin: var(--s5) 0 var(--s3);
+      }
+      .zone-strip {
+        display: grid;
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+        border-radius: var(--r-sm);
+        overflow: hidden;
+      }
+      .zone-strip div {
+        padding: var(--s3) var(--s2);
+        color: #0e0d0c;
+        font-family: var(--font-display);
+        font-weight: 700;
+        font-size: 18px;
+        line-height: 1.1;
+      }
+      .zone-strip div small {
+        display: block;
+        font-family: var(--font-ui);
+        font-weight: 600;
+        font-size: 11px;
+        opacity: 0.8;
+      }
+      .zone-strip .dark {
+        color: #fff;
+      }
+      @media (max-width: 560px) {
+        .zone-strip {
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
+      }
+      .ratio-note {
+        margin-top: var(--s3);
+        font-size: 13px;
+        color: var(--faint);
+        max-width: 72ch;
+      }
+
+      /* ---------- type ---------- */
+      .type-row {
+        display: grid;
+        grid-template-columns: 150px minmax(0, 1fr);
+        gap: var(--s4);
+        align-items: baseline;
+        padding-block: var(--s3);
+        border-bottom: 1px solid var(--line);
+      }
+      .type-row:last-child {
+        border-bottom: 0;
+      }
+      .type-row .spec {
+        font-size: 12px;
+        color: var(--faint);
+        font-family: var(--font-mono);
+        line-height: 1.4;
+      }
+      @media (max-width: 560px) {
+        .type-row {
+          grid-template-columns: 1fr;
+          gap: var(--s1);
+        }
+      }
+      .t-hud {
+        font-family: var(--font-display);
+        font-weight: 700;
+        font-size: 96px;
+        line-height: 0.85;
+        font-variant-numeric: tabular-nums;
+      }
+      .t-hud small {
+        font-size: 28px;
+        color: var(--muted);
+        font-weight: 600;
+        margin-left: 4px;
+      }
+      .t-d1 {
+        font-family: var(--font-display);
+        font-weight: 700;
+        font-size: 48px;
+        line-height: 0.95;
+        text-transform: uppercase;
+      }
+      .t-d2 {
+        font-family: var(--font-display);
+        font-weight: 600;
+        font-size: 32px;
+        line-height: 1;
+        text-transform: uppercase;
+      }
+      .t-title {
+        font-weight: 600;
+        font-size: 22px;
+        line-height: 1.2;
+      }
+      .t-h3 {
+        font-weight: 600;
+        font-size: 16px;
+      }
+      .t-body {
+        font-size: 15px;
+        color: var(--text);
+        max-width: 60ch;
+      }
+      .t-small {
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .t-label {
+        font-size: 12px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--muted);
+      }
+      .t-mono {
+        font-family: var(--font-mono);
+        font-size: 12.5px;
+        color: var(--muted);
+      }
+
+      /* ---------- space & radius ---------- */
+      .space-row {
+        display: flex;
+        align-items: center;
+        gap: var(--s3);
+        font-size: 13px;
+      }
+      .space-row .bar {
+        height: 12px;
+        background: var(--red);
+        border-radius: 2px;
+      }
+      .space-row code {
+        font-family: var(--font-mono);
+        color: var(--faint);
+        width: 64px;
+        flex: none;
+      }
+      .radii {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--s4);
+      }
+      .radii div {
+        width: 88px;
+        height: 64px;
+        background: var(--raised);
+        border: 1px solid var(--control);
+        display: grid;
+        place-items: center;
+        font-size: 12px;
+        color: var(--muted);
+        font-family: var(--font-mono);
+      }
+
+      /* ---------- components ---------- */
+      .btn {
+        font: inherit;
+        font-size: 14px;
+        font-weight: 600;
+        min-height: 40px;
+        padding: 0 18px;
+        border-radius: var(--r-pill);
+        border: 1px solid var(--control);
+        background: transparent;
+        color: var(--text);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: var(--s2);
+        cursor: pointer;
+        text-decoration: none;
+        transition:
+          background var(--dur-quick) var(--ease-out),
+          border-color var(--dur-quick) var(--ease-out),
+          transform var(--dur-press) var(--ease-out);
+      }
+      .btn:hover {
+        background: var(--raised);
+        border-color: var(--muted);
+      }
+      .btn:active {
+        transform: scale(0.97);
+      }
+      .btn.primary {
+        background: var(--cream);
+        color: var(--asphalt);
+        border-color: var(--cream);
+      }
+      .btn.primary:hover {
+        background: #fff;
+      }
+      .btn.go {
+        background: var(--red);
+        border-color: var(--red);
+        color: #fff;
+      }
+      .btn.go:hover {
+        background: #ee4234;
+      }
+      .btn.ghost {
+        border-color: transparent;
+        color: var(--muted);
+      }
+      .btn.ghost:hover {
+        color: var(--text);
+      }
+      .btn.lg {
+        min-height: 52px;
+        padding: 0 26px;
+        font-size: 16px;
+      }
+      .btn[disabled] {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      .btn svg {
+        width: 16px;
+        height: 16px;
+        flex: none;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--s3);
+        align-items: center;
+      }
+
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        font-weight: 600;
+        padding: 3px 10px;
+        border-radius: var(--r-pill);
+        white-space: nowrap;
+      }
+      .pill::before {
+        content: '';
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: currentColor;
+      }
+      .pill.ok {
+        background: var(--positive-wash);
+        color: var(--positive);
+      }
+      .pill.warn {
+        background: var(--warning-wash);
+        color: var(--warning);
+      }
+      .pill.bad {
+        background: var(--negative-wash);
+        color: var(--negative);
+      }
+      .pill.neutral {
+        background: var(--raised);
+        color: var(--text);
+      }
+      .pill.neutral::before {
+        background: var(--faint);
+      }
+      .zchip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-family: var(--font-display);
+        font-weight: 700;
+        font-size: 15px;
+        padding: 2px 10px 2px 4px;
+        border-radius: var(--r-pill);
+        background: var(--raised);
+      }
+      .zchip i {
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        font-style: normal;
+        font-size: 13px;
+        color: #0e0d0c;
+      }
+
+      .metric {
+        background: var(--surface);
+        border-radius: var(--r-md);
+        padding: var(--s4);
+        display: grid;
+        gap: var(--s1);
+      }
+      .metric .lbl {
+        font-size: 12px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--muted);
+      }
+      .metric .val {
+        font-family: var(--font-display);
+        font-weight: 700;
+        font-size: 36px;
+        line-height: 1;
+        font-variant-numeric: tabular-nums;
+      }
+      .metric .val small {
+        font-size: 16px;
+        color: var(--muted);
+        font-weight: 600;
+        margin-left: 2px;
+      }
+      .metric .delta {
+        font-size: 13px;
+        color: var(--positive);
+        font-weight: 600;
+      }
+      .metric .delta.flat {
+        color: var(--faint);
+      }
+
+      .field {
+        display: grid;
+        gap: 6px;
+      }
+      .field label {
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .field .hint {
+        font-size: 12px;
+        color: var(--faint);
+      }
+      .input-wrap {
+        display: flex;
+        align-items: center;
+        background: var(--sunken);
+        border: 1px solid var(--control);
+        border-radius: var(--r-sm);
+        transition: border-color var(--dur-quick) var(--ease-out);
+      }
+      .input-wrap:focus-within {
+        border-color: var(--cream);
+      }
+      .input-wrap input {
+        font: inherit;
+        font-family: var(--font-display);
+        font-size: 22px;
+        font-weight: 600;
+        background: transparent;
+        border: 0;
+        color: var(--text);
+        padding: 8px 12px;
+        width: 100%;
+        min-width: 0;
+        outline: none;
+        font-variant-numeric: tabular-nums;
+      }
+      .input-wrap span {
+        padding-right: 12px;
+        color: var(--muted);
+        font-weight: 600;
+      }
+
+      .switch {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--s3);
+        cursor: pointer;
+        font-size: 14px;
+      }
+      .switch input {
+        appearance: none;
+        width: 40px;
+        height: 24px;
+        border-radius: 12px;
+        background: var(--control);
+        position: relative;
+        cursor: pointer;
+        transition: background var(--dur-base) var(--ease-out);
+        margin: 0;
+      }
+      .switch input::after {
+        content: '';
+        position: absolute;
+        top: 3px;
+        left: 3px;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: var(--text);
+        transition: transform var(--dur-base) var(--ease-spring);
+      }
+      .switch input:checked {
+        background: var(--positive);
+      }
+      .switch input:checked::after {
+        transform: translateX(16px);
+      }
+
+      .seg {
+        display: inline-flex;
+        background: var(--sunken);
+        border: 1px solid var(--line);
+        border-radius: var(--r-pill);
+        padding: 3px;
+      }
+      .seg button {
+        font: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        border: 0;
+        background: transparent;
+        color: var(--muted);
+        padding: 6px 14px;
+        border-radius: var(--r-pill);
+        cursor: pointer;
+        min-height: 32px;
+        transition:
+          background var(--dur-quick) var(--ease-out),
+          color var(--dur-quick) var(--ease-out);
+      }
+      .seg button[aria-pressed='true'] {
+        background: var(--raised);
+        color: var(--text);
+      }
+
+      .device {
+        display: grid;
+        grid-template-columns: 40px minmax(0, 1fr) auto;
+        gap: var(--s3);
+        align-items: center;
+        padding: var(--s3) 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .device:last-child {
+        border-bottom: 0;
+      }
+      .device .ic {
+        width: 40px;
+        height: 40px;
+        border-radius: 10px;
+        background: var(--raised);
+        display: grid;
+        place-items: center;
+        color: var(--muted);
+      }
+      .device .ic svg {
+        width: 20px;
+        height: 20px;
+      }
+      .device b {
+        font-weight: 600;
+        font-size: 14px;
+        display: block;
+      }
+      .device small {
+        color: var(--faint);
+        font-size: 12px;
+      }
+
+      /* workout card */
+      .today {
+        display: grid;
+        gap: var(--s4);
+      }
+      .today-top {
+        display: flex;
+        justify-content: space-between;
+        gap: var(--s4);
+        align-items: start;
+        flex-wrap: wrap;
+      }
+      .today h3 {
+        font-family: var(--font-display);
+        font-size: 28px;
+        font-weight: 700;
+        text-transform: uppercase;
+        line-height: 1;
+      }
+      .today .facts {
+        display: flex;
+        gap: var(--s5);
+        flex-wrap: wrap;
+      }
+      .today .facts div {
+        display: grid;
+      }
+      .today .facts span {
+        font-size: 12px;
+        color: var(--muted);
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+      }
+      .today .facts b {
+        font-family: var(--font-display);
+        font-size: 24px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+      }
+      .wo-graph {
+        width: 100%;
+        height: auto;
+        display: block;
+      }
+
+      /* ---------- ride HUD band ---------- */
+      .band {
+        background: var(--asphalt-deep);
+        margin-top: var(--s7);
+        padding-block: var(--s7);
+        border-block: 1px solid #2a2a2e;
+      }
+      .band .sec-head h2 {
+        color: var(--cream);
+      }
+      .hud {
+        display: grid;
+        grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+        gap: var(--s4);
+      }
+      @media (max-width: 860px) {
+        .hud {
+          grid-template-columns: 1fr;
+        }
+      }
+      .hud-main {
+        background: var(--asphalt);
+        border-radius: var(--r-md);
+        padding: var(--s5);
+        display: grid;
+        gap: var(--s4);
+        position: relative;
+        overflow: hidden;
+      }
+      .hud-power {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: var(--s4);
+        flex-wrap: wrap;
+      }
+      .hud-power .big {
+        font-family: var(--font-display);
+        font-weight: 700;
+        font-size: clamp(88px, 14vw, 148px);
+        line-height: 0.8;
+        font-variant-numeric: tabular-nums;
+        transition: color var(--dur-base) var(--ease-out);
+      }
+      .hud-power .big small {
+        font-size: 0.26em;
+        color: var(--muted);
+        margin-left: 6px;
+      }
+      .hud-side {
+        display: grid;
+        gap: var(--s2);
+        justify-items: end;
+      }
+      .hud-side .wkg {
+        font-family: var(--font-display);
+        font-size: 28px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      .hud-side .wkg small {
+        font-size: 16px;
+        color: var(--muted);
+      }
+      .zone-badge {
+        font-family: var(--font-display);
+        font-weight: 700;
+        font-size: 18px;
+        padding: 4px 14px;
+        border-radius: var(--r-pill);
+        color: #0e0d0c;
+        transition: background var(--dur-base) var(--ease-out);
+        text-transform: uppercase;
+        letter-spacing: 0.02em;
+      }
+      .zone-badge.hot {
+        animation: heat 1.2s ease-in-out infinite;
+      }
+      @keyframes heat {
+        50% {
+          box-shadow: 0 0 0 6px color-mix(in srgb, var(--zc, #e63946) 30%, transparent);
+        }
+      }
+      .zonebar {
+        position: relative;
+        display: grid;
+        grid-template-columns: 55fr 20fr 15fr 15fr 15fr 30fr 30fr;
+        height: 12px;
+        border-radius: 6px;
+        overflow: hidden;
+      }
+      .zonebar i {
+        display: block;
+      }
+      .zonebar-wrap {
+        position: relative;
+        padding-top: 14px;
+      }
+      .zonebar-wrap .marker {
+        position: absolute;
+        top: 0;
+        width: 0;
+        height: 0;
+        border-left: 7px solid transparent;
+        border-right: 7px solid transparent;
+        border-top: 10px solid var(--cream);
+        transform: translateX(-7px);
+        transition: left var(--dur-base) var(--ease-out);
+      }
+      .zonebar-scale {
+        display: flex;
+        justify-content: space-between;
+        font-size: 11px;
+        color: var(--faint);
+        margin-top: 4px;
+        font-variant-numeric: tabular-nums;
+      }
+      .hud-mini {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: var(--s3);
+      }
+      .hud-mini div {
+        background: var(--asphalt-deep);
+        border-radius: var(--r-sm);
+        padding: var(--s3);
+      }
+      .hud-mini span {
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--muted);
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .hud-mini b {
+        font-family: var(--font-display);
+        font-size: 34px;
+        font-weight: 700;
+        line-height: 1.05;
+        font-variant-numeric: tabular-nums;
+        display: block;
+      }
+      .hud-mini b small {
+        font-size: 15px;
+        color: var(--muted);
+        font-weight: 600;
+        margin-left: 2px;
+      }
+      .heart {
+        width: 12px;
+        height: 12px;
+        color: var(--red-ink);
+      }
+      .heart.beat {
+        animation: beat var(--beat, 0.8s) ease-in-out infinite;
+      }
+      @keyframes beat {
+        0%,
+        60%,
+        100% {
+          transform: scale(1);
+        }
+        20% {
+          transform: scale(1.25);
+        }
+      }
+      .crank {
+        width: 16px;
+        height: 16px;
+      }
+      .crank.spin {
+        animation: spin var(--crank, 1s) linear infinite;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      .hud-side-col {
+        display: grid;
+        gap: var(--s4);
+        align-content: start;
+      }
+      .interval {
+        background: var(--asphalt);
+        border-radius: var(--r-md);
+        padding: var(--s5);
+        display: grid;
+        gap: var(--s3);
+      }
+      .interval .now {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: var(--s3);
+      }
+      .interval .now b {
+        font-family: var(--font-display);
+        font-size: 22px;
+        font-weight: 700;
+        text-transform: uppercase;
+      }
+      .interval .clock {
+        font-family: var(--font-display);
+        font-size: 56px;
+        font-weight: 700;
+        line-height: 0.9;
+        font-variant-numeric: tabular-nums;
+      }
+      .interval .clock.final {
+        color: var(--red-ink);
+        animation: tick 1s steps(1) infinite;
+      }
+      @keyframes tick {
+        50% {
+          opacity: 0.55;
+        }
+      }
+      .interval .next {
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .progress {
+        height: 6px;
+        background: var(--asphalt-deep);
+        border-radius: 3px;
+        overflow: hidden;
+      }
+      .progress i {
+        display: block;
+        height: 100%;
+        background: var(--cream);
+        border-radius: 3px;
+        transition: width var(--dur-slow) linear;
+      }
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--s3);
+        align-items: center;
+      }
+      .controls label {
+        font-size: 13px;
+        color: var(--muted);
+        display: grid;
+        gap: 4px;
+        flex: 1 1 220px;
+      }
+      .controls input[type='range'] {
+        width: 100%;
+        accent-color: var(--cream);
+      }
+      .road-wrap {
+        display: grid;
+        gap: var(--s2);
+      }
+      .road-wrap small {
+        font-size: 12px;
+        color: var(--faint);
+      }
+      .elev {
+        width: 100%;
+        height: auto;
+        display: block;
+      }
+
+      /* ---------- playful ---------- */
+      .stage {
+        position: relative;
+        min-height: 210px;
+        background: var(--surface);
+        border-radius: var(--r-md);
+        padding: var(--s5);
+        display: grid;
+        gap: var(--s3);
+        align-content: start;
+        overflow: hidden;
+      }
+      .stage h3 {
+        font-family: var(--font-display);
+        font-size: 22px;
+        font-weight: 600;
+        text-transform: uppercase;
+      }
+      .stage p {
+        font-size: 14px;
+        color: var(--muted);
+      }
+      .stage .btn {
+        justify-self: start;
+      }
+
+      .summit {
+        position: absolute;
+        right: var(--s5);
+        bottom: var(--s4);
+        width: 76px;
+        height: 96px;
+      }
+      .summit .pole {
+        position: absolute;
+        left: 6px;
+        bottom: 0;
+        width: 4px;
+        height: 92px;
+        border-radius: 2px;
+        background: var(--asphalt);
+        background: #5a5650;
+      }
+      .summit .flag {
+        position: absolute;
+        left: 10px;
+        top: 4px;
+        width: 52px;
+        height: 38px;
+        background: var(--red);
+        border-radius: 0 6px 6px 0;
+        display: grid;
+        place-items: center;
+        transform-origin: left center;
+        transform: scaleX(0);
+      }
+      .summit .flag::before,
+      .summit .flag::after {
+        content: '';
+        position: absolute;
+        background: #fff;
+      }
+      .summit .flag::before {
+        width: 22px;
+        height: 7px;
+      }
+      .summit .flag::after {
+        width: 7px;
+        height: 22px;
+      }
+      .summit.up .flag {
+        animation:
+          hoist var(--dur-party) var(--ease-spring) forwards,
+          wave 2.4s ease-in-out var(--dur-party) 2;
+      }
+      @keyframes hoist {
+        from {
+          transform: scaleX(0);
+        }
+        to {
+          transform: scaleX(1);
+        }
+      }
+      @keyframes wave {
+        50% {
+          transform: scaleX(1) skewY(-4deg);
+        }
+      }
+      .confetti {
+        position: absolute;
+        width: 7px;
+        height: 7px;
+        border-radius: 1px;
+        pointer-events: none;
+        animation: fall 1.1s var(--ease-in) forwards;
+      }
+      @keyframes fall {
+        from {
+          transform: translate(0, 0) rotate(0);
+          opacity: 1;
+        }
+        to {
+          transform: translate(var(--dx), var(--dy)) rotate(var(--rot));
+          opacity: 0;
+        }
+      }
+
+      .toast-zone {
+        position: absolute;
+        left: var(--s5);
+        right: var(--s5);
+        bottom: var(--s4);
+        display: grid;
+        gap: var(--s2);
+        justify-items: start;
+      }
+      .toast {
+        display: flex;
+        align-items: center;
+        gap: var(--s3);
+        background: var(--raised);
+        border: 1px solid var(--line);
+        border-radius: var(--r-md);
+        padding: var(--s2) var(--s4) var(--s2) var(--s2);
+        font-size: 14px;
+        animation: toast-in var(--dur-slow) var(--ease-spring) both;
+        max-width: 100%;
+      }
+      .toast.out {
+        animation: toast-out var(--dur-base) var(--ease-in) forwards;
+      }
+      .toast .av {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        font-family: var(--font-display);
+        font-weight: 700;
+        background: var(--z2);
+        color: #0e0d0c;
+        flex: none;
+      }
+      .toast .bell {
+        width: 20px;
+        height: 20px;
+        color: var(--warning);
+        transform-origin: 50% 10%;
+        animation: ring 600ms ease-in-out 2;
+        flex: none;
+      }
+      @keyframes toast-in {
+        from {
+          transform: translateY(16px) scale(0.96);
+          opacity: 0;
+        }
+      }
+      @keyframes toast-out {
+        to {
+          transform: translateY(8px);
+          opacity: 0;
+        }
+      }
+      @keyframes ring {
+        25% {
+          transform: rotate(14deg);
+        }
+        75% {
+          transform: rotate(-14deg);
+        }
+      }
+
+      .streak {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .streak span {
+        width: 30px;
+        height: 38px;
+        border-radius: 6px 6px 3px 3px;
+        background: var(--raised);
+        display: grid;
+        place-items: end center;
+        padding-bottom: 4px;
+        font-size: 11px;
+        color: var(--faint);
+        font-weight: 600;
+      }
+      .streak span.on {
+        background: var(--cream);
+        color: var(--asphalt);
+      }
+      .streak span.today {
+        outline: 2px dashed var(--red-ink);
+        outline-offset: 2px;
+      }
+
+      /* ---------- motion ---------- */
+      .motion-list {
+        display: grid;
+        gap: var(--s2);
+      }
+      .mrow {
+        display: grid;
+        grid-template-columns: 140px minmax(0, 1fr) 110px;
+        gap: var(--s4);
+        align-items: center;
+        padding: var(--s3) var(--s4);
+        background: var(--surface);
+        border-radius: var(--r-sm);
+        cursor: pointer;
+        border: 1px solid transparent;
+        font: inherit;
+        color: inherit;
+        text-align: left;
+        width: 100%;
+        transition: border-color var(--dur-quick) var(--ease-out);
+      }
+      .mrow:hover {
+        border-color: var(--control);
+      }
+      .mrow b {
+        font-weight: 600;
+        font-size: 14px;
+        display: block;
+      }
+      .mrow small {
+        color: var(--faint);
+        font-size: 12px;
+        font-family: var(--font-mono);
+      }
+      .mrow .lane {
+        position: relative;
+        height: 18px;
+        background: var(--sunken);
+        border-radius: 9px;
+      }
+      .mrow .dot {
+        position: absolute;
+        left: 3px;
+        top: 3px;
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: var(--cream);
+      }
+      .mrow.run .dot {
+        left: calc(100% - 15px);
+      }
+      .mrow .use {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      @media (max-width: 640px) {
+        .mrow {
+          grid-template-columns: 1fr;
+          gap: var(--s2);
+        }
+      }
+
+      /* do / don't */
+      .rules li {
+        margin-bottom: var(--s2);
+        font-size: 14px;
+        color: var(--muted);
+      }
+      .rules li b {
+        color: var(--text);
+        font-weight: 600;
+      }
+      .rules ul {
+        margin: 0;
+        padding-left: 18px;
+      }
+      .rules h3 {
+        font-family: var(--font-display);
+        font-size: 22px;
+        text-transform: uppercase;
+        margin-bottom: var(--s3);
+        display: flex;
+        align-items: center;
+        gap: var(--s2);
+      }
+      .yes h3 {
+        color: var(--positive);
+      }
+      .no h3 {
+        color: var(--negative);
+      }
+
+      footer {
+        padding-block: var(--s7);
+        color: var(--faint);
+        font-size: 13px;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation-duration: 1ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: 1ms !important;
+        }
+        .road {
+          animation: none;
+        }
+        .zone-badge.hot,
+        .heart.beat,
+        .crank.spin,
+        .interval .clock.final {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="wrap">
+        <a class="brand" href="#top" aria-label="VeloStube design system, back to top">
+          <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
+            <rect width="22" height="22" rx="5" fill="#e2372a" />
+            <rect x="9" y="4.5" width="4" height="13" fill="#fff" />
+            <rect x="4.5" y="9" width="13" height="4" fill="#fff" />
+          </svg>
+          <span><span class="v">Velo</span>Stube</span>
+        </a>
+        <nav class="toc" aria-label="Sections">
+          <a href="#principles">Principles</a>
+          <a href="#color">Colour</a>
+          <a href="#type">Type</a>
+          <a href="#space">Space</a>
+          <a href="#components">Components</a>
+          <a href="#ride">Ride HUD</a>
+          <a href="#playful">Playful</a>
+          <a href="#motion">Motion</a>
+          <a href="#rules">Rules</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="top">
+      <div class="wrap">
+        <div class="hero">
+          <div>
+            <div class="eyebrow">VeloStube design system · concept v1</div>
+            <h1>Stube <em>&amp;</em><br />Strasse</h1>
+            <p class="lede">
+              A warm evening room with the road running through it. Big condensed numbers you can read
+              mid-interval, Swiss red from the mark used as the rider's colour, and the dashed centre line of
+              the "S" as the signature motif. It stays calm while you ride and gets playful once you've
+              finished.
+            </p>
+          </div>
+          <div class="card dials" aria-label="Design dials">
+            <div class="dial">
+              <span>Density</span>
+              <div class="track" data-v="7"></div>
+              <b>7</b>
+            </div>
+            <div class="dial-note">
+              Compact app spacing (4–48 px) so lots of data fits on screen. Ride HUD numbers stay oversized.
+            </div>
+            <div class="dial">
+              <span>Variance</span>
+              <div class="track" data-v="5"></div>
+              <b>5</b>
+            </div>
+            <div class="dial-note">A calm 12-column grid with one bold asphalt band for the ride screen.</div>
+            <div class="dial">
+              <span>Motion</span>
+              <div class="track" data-v="6"></div>
+              <b>6</b>
+            </div>
+            <div class="dial-note">
+              Standard motion for the UI, springy only for celebrations, nothing decorative during a ride.
+            </div>
+            <div class="road" aria-hidden="true"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- principles -->
+      <section id="principles">
+        <div class="wrap">
+          <div class="sec-head">
+            <div class="eyebrow">01 · How it behaves</div>
+            <h2>Principles</h2>
+          </div>
+          <div class="grid g4">
+            <div class="card principle">
+              <div class="k">Glance, don't read</div>
+              <h3>Numbers first</h3>
+              <p>
+                Riding at 300 W with sweat in your eyes, you read numbers, not sentences. Every live value
+                uses condensed tabular figures and keeps its unit beside it, smaller and muted.
+              </p>
+            </div>
+            <div class="card principle">
+              <div class="k">Colour = meaning</div>
+              <h3>Zones own colour</h3>
+              <p>
+                The Coggan zone colours are the only rainbow. Swiss red marks the rider, the route and the
+                start button. Everything else stays warm neutral.
+              </p>
+            </div>
+            <div class="card principle">
+              <div class="k">Calm on the bike</div>
+              <h3>Still while riding</h3>
+              <p>
+                On the ride screen, animation only reports real state: zone changes, the last 3 seconds of an
+                interval, cadence and heartbeat. Nothing moves just for decoration.
+              </p>
+            </div>
+            <div class="card principle">
+              <div class="k">Earned fun</div>
+              <h3>Party after</h3>
+              <p>
+                Summit flags, cowbells and confetti come after a climb, a PR or a finished workout. They never
+                cover data and they skip with reduced motion.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- colour -->
+      <section id="color">
+        <div class="wrap">
+          <div class="sec-head">
+            <div class="eyebrow">02 · Tokens</div>
+            <h2>Colour</h2>
+            <p>
+              Warm near-black ground taken from the evening Stube. Elevation is shown as a lightness step,
+              never as a shadow. The cream, red and asphalt all come straight from the app icon.
+            </p>
+          </div>
+          <div class="group-label">Ground &amp; text</div>
+          <div class="swatches" id="sw-ground"></div>
+          <div class="group-label">Brand</div>
+          <div class="swatches" id="sw-brand"></div>
+          <div class="group-label">Status</div>
+          <div class="swatches" id="sw-status"></div>
+          <div class="group-label">Power zones (Coggan, % FTP)</div>
+          <div class="zone-strip" id="zstrip"></div>
+          <p class="ratio-note">
+            Contrast on ground: text 17.9:1 · muted 8.6:1 · faint 5.2:1 · red-ink 6.6:1. Use
+            <b>red-ink</b> for red text and <b>red</b> only for fills (4.1:1 is too low for small text).
+          </p>
+        </div>
+      </section>
+
+      <!-- type -->
+      <section id="type">
+        <div class="wrap">
+          <div class="sec-head">
+            <div class="eyebrow">03 · Barlow + Barlow Condensed</div>
+            <h2>Typography</h2>
+            <p>
+              A road-sign family. Condensed for display and live numbers, so more digits fit at a larger size.
+              Regular Barlow for UI text. Both have tabular figures, so values don't jitter when they change.
+            </p>
+          </div>
+          <div class="card">
+            <div class="type-row">
+              <div class="spec">hud · Condensed 700<br />96–148 / .85 · tnum</div>
+              <div class="t-hud num">287<small>W</small></div>
+            </div>
+            <div class="type-row">
+              <div class="spec">display-1 · Cond 700<br />48 / .95 · upper</div>
+              <div class="t-d1">Chasseral Climb</div>
+            </div>
+            <div class="type-row">
+              <div class="spec">display-2 · Cond 600<br />32 / 1 · upper</div>
+              <div class="t-d2">4 × 8 min Sweet Spot</div>
+            </div>
+            <div class="type-row">
+              <div class="spec">title · Barlow 600<br />22 / 1.2</div>
+              <div class="t-title">Heutiges Training</div>
+            </div>
+            <div class="type-row">
+              <div class="spec">h3 · Barlow 600<br />16 / 1.3</div>
+              <div class="t-h3">Geräte verbinden</div>
+            </div>
+            <div class="type-row">
+              <div class="spec">body · Barlow 400<br />15 / 1.5</div>
+              <div class="t-body">
+                Four sweet-spot blocks at 88–93 % FTP with 4 minutes of easy spinning between them. Keep your
+                cadence above 85 rpm in the last block.
+              </div>
+            </div>
+            <div class="type-row">
+              <div class="spec">small · Barlow 400<br />13 / 1.45</div>
+              <div class="t-small">Zuletzt verbunden vor 2 Minuten · Akku 84 %</div>
+            </div>
+            <div class="type-row">
+              <div class="spec">label · Barlow 600<br />12 · +.08em · upper</div>
+              <div class="t-label">Trittfrequenz</div>
+            </div>
+            <div class="type-row">
+              <div class="spec">mono · system<br />12.5 · IDs only</div>
+              <div class="t-mono">0x1826 · FTMS · room VS-7Q4K</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- space -->
+      <section id="space">
+        <div class="wrap">
+          <div class="sec-head">
+            <div class="eyebrow">04 · Density 7</div>
+            <h2>Space &amp; shape</h2>
+            <p>
+              Compact 4-based scale for app screens. Gutter 16, card padding 24, section gap 48. Controls are
+              40 px (desktop next to the trainer), ride-screen targets 44 px.
+            </p>
+          </div>
+          <div class="grid g2">
+            <div class="card" style="display: grid; gap: 10px" id="spaces"></div>
+            <div class="card" style="display: grid; gap: var(--s4); align-content: start">
+              <div class="t-label">Radius</div>
+              <div class="radii">
+                <div style="border-radius: 8px">sm 8</div>
+                <div style="border-radius: 14px">md 14</div>
+                <div style="border-radius: 999px">pill</div>
+              </div>
+              <p class="t-small">
+                Cards take md, inputs and swatches take sm, all buttons and chips take pill. No shadows on
+                resting cards. A 1 px line only separates rows inside a card.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- components -->
+      <section id="components">
+        <div class="wrap">
+          <div class="sec-head">
+            <div class="eyebrow">05 · Building blocks</div>
+            <h2>Components</h2>
+            <p>
+              Three button weights. <b>Cream</b> is the primary action on a screen. <b>Red</b> appears once
+              per screen and only starts a ride. Outline and ghost are for everything else.
+            </p>
+          </div>
+          <div class="grid g2">
+            <div class="card" style="display: grid; gap: var(--s5)">
+              <div class="row">
+                <button class="btn go lg">
+                  <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                    <path d="M4 2.5v11l9-5.5z" /></svg
+                  >Fahrt starten
+                </button>
+                <button class="btn primary">Training planen</button>
+              </div>
+              <div class="row">
+                <button class="btn">Freie Fahrt</button>
+                <button class="btn ghost">Überspringen</button>
+                <button class="btn" disabled>Synchronisieren</button>
+              </div>
+              <div class="row">
+                <span class="pill ok">Verbunden</span>
+                <span class="pill warn">Akku schwach</span>
+                <span class="pill bad">Getrennt</span>
+                <span class="pill neutral">Gast</span>
+              </div>
+              <div class="row" id="zchips"></div>
+              <div class="row">
+                <div class="seg" role="group" aria-label="Trainer mode">
+                  <button aria-pressed="true">ERG</button><button aria-pressed="false">SIM</button
+                  ><button aria-pressed="false">Level</button>
+                </div>
+                <label class="switch"><input type="checkbox" id="sw-auto" checked /> Auto-Verbinden</label>
+              </div>
+              <div class="grid g2">
+                <div class="field">
+                  <label for="ftp">FTP</label>
+                  <div class="input-wrap">
+                    <input id="ftp" type="number" value="250" inputmode="numeric" /><span>W</span>
+                  </div>
+                  <span class="hint">Change it and the HUD below updates its zones.</span>
+                </div>
+                <div class="field">
+                  <label for="mass">Gewicht</label>
+                  <div class="input-wrap">
+                    <input id="mass" type="number" value="72" inputmode="numeric" /><span>kg</span>
+                  </div>
+                  <span class="hint">Used for W/kg and the climbing physics.</span>
+                </div>
+              </div>
+            </div>
+
+            <div style="display: grid; gap: var(--s4)">
+              <div class="card today">
+                <div class="today-top">
+                  <div>
+                    <div class="eyebrow" style="margin-bottom: 6px">Heute · Example</div>
+                    <h3>4 × 8 min Sweet Spot</h3>
+                  </div>
+                  <button class="btn go">
+                    <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                      <path d="M4 2.5v11l9-5.5z" /></svg
+                    >Start
+                  </button>
+                </div>
+                <svg
+                  class="wo-graph"
+                  id="wo"
+                  viewBox="0 0 600 110"
+                  role="img"
+                  aria-label="Workout power profile: warm-up, four 8-minute sweet-spot blocks, cool-down"
+                ></svg>
+                <div class="facts">
+                  <div><span>Dauer</span><b class="num">1:05</b></div>
+                  <div><span>TSS</span><b class="num">78</b></div>
+                  <div><span>IF</span><b class="num">0.85</b></div>
+                </div>
+              </div>
+              <div class="grid g3" style="grid-template-columns: repeat(3, minmax(0, 1fr))">
+                <div class="metric">
+                  <span class="lbl">Woche</span><span class="val num">142<small>km</small></span
+                  ><span class="delta">+18 %</span>
+                </div>
+                <div class="metric">
+                  <span class="lbl">Höhe</span><span class="val num">2.3<small>k m</small></span
+                  ><span class="delta flat">± 0</span>
+                </div>
+                <div class="metric">
+                  <span class="lbl">Zeit</span><span class="val num">5:12</span
+                  ><span class="delta">+0:40</span>
+                </div>
+              </div>
+              <div class="card" style="padding-block: var(--s2)">
+                <div class="device">
+                  <div class="ic">
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      aria-hidden="true"
+                    >
+                      <circle cx="6" cy="16" r="4" />
+                      <circle cx="18" cy="16" r="4" />
+                      <path d="M6 16l5-8h5l2 8M11 8l-2-3H7" />
+                    </svg>
+                  </div>
+                  <div><b>KICKR CORE</b><small>FTMS · ERG · 84 %</small></div>
+                  <span class="pill ok">Verbunden</span>
+                </div>
+                <div class="device">
+                  <div class="ic">
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      aria-hidden="true"
+                    >
+                      <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />
+                    </svg>
+                  </div>
+                  <div><b>HRM-Dual</b><small>Herzfrequenz · 61 %</small></div>
+                  <span class="pill warn">Akku schwach</span>
+                </div>
+                <div class="device">
+                  <div class="ic">
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      aria-hidden="true"
+                    >
+                      <rect x="7" y="3" width="10" height="18" rx="3" />
+                      <path d="M12 8v3" />
+                    </svg>
+                  </div>
+                  <div><b>Zwift Click</b><small>Schalten</small></div>
+                  <button class="btn" style="min-height: 32px; padding: 0 12px; font-size: 13px">
+                    Neu verbinden
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ride HUD -->
+      <section id="ride" class="band">
+        <div class="wrap">
+          <div class="sec-head">
+            <div class="eyebrow" style="color: var(--muted)">06 · The bold moment</div>
+            <h2>Ride HUD</h2>
+            <p>
+              The asphalt band. Everything you need mid-effort is readable from 2 m away. Drag the power
+              slider or press play to see the zone colour, the heat pulse at Z6+, the cadence crank and the
+              road line move with your speed. Values are a simulation.
+            </p>
+          </div>
+          <div class="hud">
+            <div class="hud-main">
+              <div class="hud-power">
+                <div class="big num" id="h-power">212<small>W</small></div>
+                <div class="hud-side">
+                  <span class="zone-badge" id="h-zone">Z3 Tempo</span>
+                  <span class="wkg num" id="h-wkg">2.94<small> W/kg</small></span>
+                </div>
+              </div>
+              <div class="zonebar-wrap">
+                <span class="marker" id="h-marker" style="left: 40%"></span>
+                <div class="zonebar" id="h-zonebar" aria-hidden="true"></div>
+                <div class="zonebar-scale num" id="h-scale"></div>
+              </div>
+              <div class="hud-mini">
+                <div>
+                  <span
+                    ><svg
+                      class="heart beat"
+                      id="h-heart"
+                      viewBox="0 0 24 24"
+                      fill="currentColor"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6-8 11-8 11z"
+                      /></svg
+                    >Puls</span
+                  ><b class="num" id="h-hr">142<small>bpm</small></b>
+                </div>
+                <div>
+                  <span
+                    ><svg
+                      class="crank spin"
+                      id="h-crank"
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      aria-hidden="true"
+                    >
+                      <circle cx="8" cy="8" r="6" />
+                      <path d="M8 8l4-3" /></svg
+                    >Kadenz</span
+                  ><b class="num" id="h-cad">88<small>rpm</small></b>
+                </div>
+                <div>
+                  <span>Tempo</span><b class="num" id="h-speed">33.4<small>km/h</small></b>
+                </div>
+              </div>
+              <div class="road-wrap">
+                <div class="road" id="h-road" aria-hidden="true"></div>
+                <small>Road line speed follows your virtual speed. It stops when you stop pedalling.</small>
+              </div>
+              <div class="controls">
+                <button class="btn primary" id="h-play" aria-pressed="false">
+                  <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                    <path d="M4 2.5v11l9-5.5z" /></svg
+                  ><span>Simulate</span>
+                </button>
+                <label for="h-slider"
+                  >Target power <input type="range" id="h-slider" min="60" max="480" step="5" value="212"
+                /></label>
+              </div>
+            </div>
+            <div class="hud-side-col">
+              <div class="interval">
+                <div class="now">
+                  <b>Block 2 / 4</b><span class="zchip"><i style="background: var(--z4)">4</i>230 W</span>
+                </div>
+                <div class="clock num" id="h-clock">02:41</div>
+                <div class="progress"><i id="h-prog" style="width: 66%"></i></div>
+                <div class="next">
+                  Next up: 4:00 easy at 125 W. In the last 3 s the clock turns red and blinks.
+                </div>
+              </div>
+              <div class="interval">
+                <div class="now"><b>Chasseral</b><span class="t-small num">km 18.4 / 31.2</span></div>
+                <svg
+                  class="elev"
+                  id="elev"
+                  viewBox="0 0 400 90"
+                  role="img"
+                  aria-label="Elevation profile, rider at 59 percent of route"
+                ></svg>
+                <div class="next num">Grade 7.8 % · 412 m to the summit</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- playful -->
+      <section id="playful">
+        <div class="wrap">
+          <div class="sec-head">
+            <div class="eyebrow">07 · Earned fun</div>
+            <h2>Playful moments</h2>
+            <p>
+              Swiss and cycling in-jokes, kept small and tied to something you actually did. Each has one
+              trigger and one animation, and appears only after an effort or in the social parts of the app.
+            </p>
+          </div>
+          <div class="grid g3">
+            <div class="stage" id="st-summit">
+              <h3>Gipfel-Fähnli</h3>
+              <p>
+                You reach a summit or set a climb PR. A Swiss flag goes up the pole with a spring and a short
+                burst of red and white confetti.
+              </p>
+              <button class="btn" id="b-summit">Gipfel erreichen</button>
+              <div class="summit" id="summit" aria-hidden="true">
+                <span class="pole"></span><span class="flag"></span>
+              </div>
+            </div>
+            <div class="stage" id="st-hopp">
+              <h3>Hopp Hopp!</h3>
+              <p>
+                A friend in your group ride sends a cowbell. The toast springs in, the bell rings twice, and
+                it leaves after 3 s at the screen edge, away from your numbers.
+              </p>
+              <button class="btn" id="b-hopp">Kuhglocke senden</button>
+              <div class="toast-zone" id="toasts" aria-live="polite"></div>
+            </div>
+            <div class="stage">
+              <h3>Kilometerstein</h3>
+              <p>
+                The week as milestone stones. Each ridden day turns cream and today's stone has a dashed red
+                outline. Seven stones in a row unlocks a road-line badge.
+              </p>
+              <div
+                class="streak"
+                aria-label="This week: ridden Monday, Tuesday, Thursday, Friday; today is Saturday"
+              >
+                <span class="on">Mo</span><span class="on">Di</span><span>Mi</span><span class="on">Do</span
+                ><span class="on">Fr</span><span class="today">Sa</span><span>So</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- motion -->
+      <section id="motion">
+        <div class="wrap">
+          <div class="sec-head">
+            <div class="eyebrow">08 · Motion 6</div>
+            <h2>Motion tokens</h2>
+            <p>
+              Each duration has a job. Exits run faster than entrances. The spring curve is only for
+              celebrations and toggles, never for data, because an overshoot on a number looks like a wrong
+              reading. Click a row to replay it.
+            </p>
+          </div>
+          <div class="motion-list" id="mlist"></div>
+        </div>
+      </section>
+
+      <!-- rules -->
+      <section id="rules">
+        <div class="wrap">
+          <div class="sec-head">
+            <div class="eyebrow">09 · Guardrails</div>
+            <h2>Do &amp; don't</h2>
+          </div>
+          <div class="grid g2">
+            <div class="card rules yes">
+              <h3>Do</h3>
+              <ul>
+                <li><b>Tabular numbers everywhere</b> digits change: HUD, tables, summaries.</li>
+                <li><b>Zone colour plus a label</b> (Z4 Threshold), never colour alone.</li>
+                <li><b>One red button per screen.</b> It starts a ride.</li>
+                <li><b>Use red-ink for red text.</b> Plain red is only for fills.</li>
+                <li><b>Give live data a pause</b>, and announce interval changes with aria-live.</li>
+                <li>
+                  <b>Honour reduced motion.</b> The road line stops, celebrations switch to a plain toast.
+                </li>
+                <li><b>SVG icons</b> with a 2 px stroke, matching Barlow's weight.</li>
+              </ul>
+            </div>
+            <div class="card rules no">
+              <h3>Don't</h3>
+              <ul>
+                <li><b>Don't tween live values.</b> Power that counts up from 0 is lying for 300 ms.</li>
+                <li><b>Don't celebrate mid-interval.</b> Queue it for the recovery or the summary.</li>
+                <li><b>No shadows, gradients or blur</b> on resting cards.</li>
+                <li><b>No emoji as icons</b> and no rainbow outside the zone scale.</li>
+                <li><b>Don't animate width or height.</b> Use transform and opacity only.</li>
+                <li><b>No pure white text on pure black</b> for long reading. Use the warm text token.</li>
+                <li>
+                  <b>No hover-only affordances.</b> On the ride screen you have sweaty hands and a keyboard.
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <footer>
+        <div class="wrap">
+          VeloStube · Stube &amp; Strasse concept v1 · generated with ui-ux-pro-max (Dark Mode OLED,
+          Sports/Fitness type pairing, Standard motion tier) and tuned to the brand mark.
+        </div>
+      </footer>
+    </main>
+
+    <script>
+      (function () {
+        const $ = (s) => document.querySelector(s);
+        const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+        const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        // dials
+        document.querySelectorAll('.dial .track').forEach((t) => {
+          const v = +t.dataset.v;
+          for (let i = 1; i <= 10; i++) {
+            const e = document.createElement('i');
+            if (i <= v) e.className = 'on';
+            t.appendChild(e);
+          }
+        });
+
+        // swatches
+        const sw = (id, list) => {
+          $(id).innerHTML = list
+            .map(
+              ([name, tok, note]) =>
+                `<div class="sw"><div class="chip" style="background:var(${tok})"></div><div class="meta"><b>${name}</b><code>${tok} ${css(tok)}</code>${note ? `<code>${note}</code>` : ''}</div></div>`,
+            )
+            .join('');
+        };
+        sw('#sw-ground', [
+          ['Ground', '--ground'],
+          ['Sunken', '--sunken', 'inputs'],
+          ['Surface', '--surface', 'cards'],
+          ['Raised', '--raised', 'hover, chips'],
+          ['Line', '--line'],
+          ['Control', '--control', 'outlines'],
+          ['Text', '--text'],
+          ['Muted', '--muted'],
+          ['Faint', '--faint'],
+        ]);
+        sw('#sw-brand', [
+          ['Swiss red', '--red', 'fills, rider'],
+          ['Red ink', '--red-ink', 'red text'],
+          ['Cream', '--cream', 'primary, focus'],
+          ['Asphalt', '--asphalt', 'HUD band'],
+          ['Road line', '--roadline', 'motif'],
+          ['Strava', '--strava', 'Strava only'],
+        ]);
+        sw('#sw-status', [
+          ['Positive', '--positive'],
+          ['Warning', '--warning'],
+          ['Negative', '--negative'],
+        ]);
+
+        const ZONES = [
+          { n: 1, name: 'Recovery', lo: 0, hi: 0.55 },
+          { n: 2, name: 'Endurance', lo: 0.55, hi: 0.75 },
+          { n: 3, name: 'Tempo', lo: 0.75, hi: 0.9 },
+          { n: 4, name: 'Threshold', lo: 0.9, hi: 1.05 },
+          { n: 5, name: 'VO2max', lo: 1.05, hi: 1.2 },
+          { n: 6, name: 'Anaerobic', lo: 1.2, hi: 1.5 },
+          { n: 7, name: 'Neuromuscular', lo: 1.5, hi: 2.0 },
+        ];
+        const zc = (n) => `var(--z${n})`;
+        $('#zstrip').innerHTML = ZONES.map(
+          (z) =>
+            `<div class="${z.n === 7 || z.n === 2 ? 'dark' : ''}" style="background:${zc(z.n)}">Z${z.n}<small>${z.name}</small><small>${z.n === 1 ? '< 55' : z.n === 7 ? '> 150' : Math.round(z.lo * 100) + '–' + Math.round(z.hi * 100)} %</small></div>`,
+        ).join('');
+        $('#zchips').innerHTML = [2, 4, 6]
+          .map(
+            (n) => `<span class="zchip"><i style="background:${zc(n)}">${n}</i>${ZONES[n - 1].name}</span>`,
+          )
+          .join('');
+
+        // spacing
+        $('#spaces').innerHTML =
+          '<div class="t-label">Spacing scale</div>' +
+          [1, 2, 3, 4, 5, 6, 7]
+            .map((i) => {
+              const v = parseInt(css('--s' + i));
+              return `<div class="space-row"><code>--s${i}</code><span class="bar" style="width:${v * 3}px"></span><span class="num">${v}px</span></div>`;
+            })
+            .join('');
+
+        // workout graph: warm-up, 4×(8' @ 90%, 4' @ 50%), cool-down. FTP 250
+        const blocks = [
+          [10, 0.55, 0.7],
+          [8, 0.9],
+          [4, 0.5],
+          [8, 0.9],
+          [4, 0.5],
+          [8, 0.9],
+          [4, 0.5],
+          [8, 0.9],
+          [11, 0.5, 0.4],
+        ];
+        const total = blocks.reduce((a, b) => a + b[0], 0);
+        const zoneOf = (p) => (ZONES.find((z) => p < z.hi) || ZONES[6]).n;
+        let x = 0,
+          svg = '';
+        const H = 110,
+          top = 1.2;
+        blocks.forEach(([m, a, b]) => {
+          const w = (m / total) * 600;
+          if (b === undefined) {
+            const h = (a / top) * H;
+            svg += `<rect x="${x.toFixed(1)}" y="${(H - h).toFixed(1)}" width="${(w - 1.5).toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="${zc(zoneOf(a))}"/>`;
+          } else {
+            const steps = 6;
+            for (let i = 0; i < steps; i++) {
+              const p = a + (b - a) * (i / (steps - 1));
+              const h = (p / top) * H,
+                sw = w / steps;
+              svg += `<rect x="${(x + i * sw).toFixed(1)}" y="${(H - h).toFixed(1)}" width="${(sw - 1).toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" fill="${zc(zoneOf(p))}"/>`;
+            }
+          }
+          x += w;
+        });
+        $('#wo').innerHTML =
+          `<line x1="0" x2="600" y1="${H - H / top}" y2="${H - H / top}" stroke="var(--control)" stroke-dasharray="4 4"/>` +
+          svg;
+
+        // elevation profile (sample shape)
+        const pts = [];
+        for (let i = 0; i <= 80; i++) {
+          const t = i / 80;
+          const y =
+            70 -
+            (t < 0.25 ? t * 40 : t < 0.85 ? 10 + (t - 0.25) * 95 : 67 - (t - 0.85) * 120) +
+            Math.sin(i * 0.9) * 1.5;
+          pts.push([t * 400, Math.max(8, Math.min(86, y))]);
+        }
+        const at = Math.round(0.59 * 80);
+        const line = pts.map((p) => p.map((n) => n.toFixed(1)).join(',')).join(' ');
+        const done = pts
+          .slice(0, at + 1)
+          .map((p) => p.map((n) => n.toFixed(1)).join(','))
+          .join(' ');
+        $('#elev').innerHTML =
+          `<polygon points="0,90 ${line} 400,90" fill="var(--asphalt-deep)"/>` +
+          `<polyline points="${line}" fill="none" stroke="var(--control)" stroke-width="2"/>` +
+          `<polyline points="${done}" fill="none" stroke="var(--red)" stroke-width="3" stroke-linejoin="round"/>` +
+          `<circle cx="${pts[at][0]}" cy="${pts[at][1]}" r="6" fill="var(--red)" stroke="var(--cream)" stroke-width="2"/>` +
+          `<g transform="translate(${pts[68][0] - 2},${pts[68][1] - 22})"><rect x="0" y="0" width="2" height="22" fill="var(--muted)"/><rect x="2" y="0" width="13" height="9" rx="1.5" fill="var(--red)"/><rect x="7.5" y="2" width="2" height="5" fill="#fff"/><rect x="6" y="3.5" width="5" height="2" fill="#fff"/></g>`;
+
+        // ride HUD
+        const state = { ftp: 250, mass: 72, target: 212, power: 212, playing: false, clock: 161 };
+        const zonebar = $('#h-zonebar');
+        zonebar.innerHTML = ZONES.map((z) => `<i style="background:${zc(z.n)}"></i>`).join('');
+        const scale = () => {
+          $('#h-scale').innerHTML = ['0', '55', '75', '90', '105', '120', '150', '200']
+            .map((p) => `<span>${p}%</span>`)
+            .join('');
+        };
+        scale();
+        // zonebar widths = 55,20,15,15,15,30,50 (% FTP) → total 200
+        const pctToX = (pct) => (Math.min(pct, 2) / 2) * 100;
+        zonebar.style.gridTemplateColumns = '55fr 20fr 15fr 15fr 15fr 30fr 50fr';
+
+        function render() {
+          const p = Math.round(state.power);
+          const pct = p / state.ftp;
+          const z = ZONES[zoneOf(pct) - 1];
+          const cad = state.playing ? Math.round(80 + pct * 12 + (Math.random() * 4 - 2)) : p > 0 ? 88 : 0;
+          const hr = Math.round(95 + pct * 70);
+          const speed = Math.max(0, 9.8 * Math.cbrt(p) - 25 + 26 * (72 / state.mass - 1) * 0).toFixed(1);
+          $('#h-power').innerHTML = `${p}<small>W</small>`;
+          $('#h-power').style.color = z.n >= 5 ? zc(z.n) : 'var(--text)';
+          const badge = $('#h-zone');
+          badge.textContent = `Z${z.n} ${z.name}`;
+          badge.style.background = zc(z.n);
+          badge.style.setProperty('--zc', css('--z' + z.n));
+          badge.style.color = z.n === 2 || z.n === 7 ? '#fff' : '#0e0d0c';
+          badge.classList.toggle('hot', z.n >= 6 && !reduce);
+          $('#h-wkg').innerHTML = `${(p / state.mass).toFixed(2)}<small> W/kg</small>`;
+          $('#h-marker').style.left = pctToX(pct) + '%';
+          $('#h-hr').innerHTML = `${hr}<small>bpm</small>`;
+          $('#h-cad').innerHTML = `${cad}<small>rpm</small>`;
+          $('#h-speed').innerHTML = `${speed}<small>km/h</small>`;
+          $('#h-heart').style.setProperty('--beat', (60 / hr).toFixed(2) + 's');
+          $('#h-crank').style.setProperty('--crank', cad ? (60 / cad).toFixed(2) + 's' : '0s');
+          $('#h-road').style.setProperty(
+            '--speed',
+            Math.max(0.25, 40 / Math.max(+speed, 1)).toFixed(2) + 's',
+          );
+          $('#h-road').classList.toggle('paused', !state.playing);
+          $('#h-heart').classList.toggle('beat', state.playing);
+          $('#h-crank').classList.toggle('spin', state.playing && cad > 0);
+          const c = state.clock,
+            mm = String(Math.floor(c / 60)).padStart(2, '0'),
+            ss = String(c % 60).padStart(2, '0');
+          $('#h-clock').textContent = `${mm}:${ss}`;
+          $('#h-clock').classList.toggle('final', c <= 3);
+          $('#h-prog').style.width = (100 - (c / 480) * 100).toFixed(1) + '%';
+        }
+        render();
+
+        $('#h-slider').addEventListener('input', (e) => {
+          state.target = +e.target.value;
+          if (!state.playing) state.power = state.target;
+          render();
+        });
+        $('#ftp').addEventListener('input', (e) => {
+          const v = +e.target.value;
+          if (v >= 80 && v <= 600) {
+            state.ftp = v;
+            render();
+          }
+        });
+        $('#mass').addEventListener('input', (e) => {
+          const v = +e.target.value;
+          if (v >= 35 && v <= 200) {
+            state.mass = v;
+            render();
+          }
+        });
+
+        let timer = null,
+          tick = 0;
+        $('#h-play').addEventListener('click', (e) => {
+          state.playing = !state.playing;
+          const b = e.currentTarget;
+          b.setAttribute('aria-pressed', state.playing);
+          b.querySelector('span').textContent = state.playing ? 'Pause' : 'Simulate';
+          b.querySelector('svg').innerHTML = state.playing
+            ? '<rect x="3.5" y="2.5" width="3" height="11"/><rect x="9.5" y="2.5" width="3" height="11"/>'
+            : '<path d="M4 2.5v11l9-5.5z"/>';
+          if (state.playing) {
+            timer = setInterval(() => {
+              state.power += (state.target - state.power) * 0.35 + (Math.random() * 14 - 7);
+              state.power = Math.max(0, state.power);
+              if (++tick % 4 === 0) {
+                state.clock = state.clock <= 0 ? 480 : state.clock - 1;
+              }
+              render();
+            }, 250);
+          } else {
+            clearInterval(timer);
+            render();
+          }
+        });
+
+        // summit flag
+        const summit = $('#summit');
+        $('#b-summit').addEventListener('click', () => {
+          summit.classList.remove('up');
+          void summit.offsetWidth;
+          summit.classList.add('up');
+          if (reduce) return;
+          const stage = $('#st-summit');
+          const sr = stage.getBoundingClientRect(),
+            fr = summit.getBoundingClientRect();
+          for (let i = 0; i < 18; i++) {
+            const c = document.createElement('span');
+            c.className = 'confetti';
+            c.style.background = i % 2 ? 'var(--red)' : '#fff';
+            c.style.left = fr.left - sr.left + 34 + 'px';
+            c.style.top = fr.top - sr.top + 20 + 'px';
+            c.style.setProperty('--dx', Math.random() * 160 - 120 + 'px');
+            c.style.setProperty('--dy', Math.random() * 90 + 20 + 'px');
+            c.style.setProperty('--rot', Math.random() * 540 + 'deg');
+            stage.appendChild(c);
+            setTimeout(() => c.remove(), 1200);
+          }
+        });
+
+        // hopp hopp toast
+        const friends = [
+          ['Lea', '--z2'],
+          ['Nico', '--z3'],
+          ['Sämi', '--z5'],
+        ];
+        let fi = 0;
+        $('#b-hopp').addEventListener('click', () => {
+          const [name, col] = friends[fi++ % friends.length];
+          const t = document.createElement('div');
+          t.className = 'toast';
+          t.innerHTML = `<span class="av" style="background:var(${col})">${name[0]}</span><span><b>${name}</b>: Hopp hopp!</span><svg class="bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 4h10l2 12H5z"/><circle cx="12" cy="19" r="2" fill="currentColor"/></svg>`;
+          const zone = $('#toasts');
+          while (zone.children.length >= 2) zone.firstChild.remove();
+          zone.appendChild(t);
+          setTimeout(() => {
+            t.classList.add('out');
+            setTimeout(() => t.remove(), 260);
+          }, 3000);
+        });
+
+        // motion tokens
+        const motions = [
+          ['press', '--dur-press', '--ease-out', 'Button press scale'],
+          ['quick', '--dur-quick', '--ease-out', 'Hover, focus, chips'],
+          ['base', '--dur-base', '--ease-out', 'Zone colour change, panels'],
+          ['slow', '--dur-slow', '--ease-out', 'Sheets, page enter'],
+          ['exit', '--dur-base', '--ease-in', 'Toasts and sheets leaving'],
+          ['party', '--dur-party', '--ease-spring', 'Summit flag, badges, toggles'],
+        ];
+        $('#mlist').innerHTML = motions
+          .map(
+            ([n, d, e, use], i) =>
+              `<button class="mrow" data-i="${i}" type="button"><span><b>${n}</b><small>${css(d)} · ${e.replace('--', '')}</small></span><span class="lane"><span class="dot" style="transition:left var(${d}) var(${e})"></span></span><span class="use">${use}</span></button>`,
+          )
+          .join('');
+        document.querySelectorAll('.mrow').forEach((r) =>
+          r.addEventListener('click', () => {
+            r.classList.toggle('run');
+          }),
+        );
+      })();
+    </script>
+  </body>
+</html>

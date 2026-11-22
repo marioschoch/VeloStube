@@ -43,6 +43,26 @@ function weekTotals(rides: RideRecord[]): Week {
   return w;
 }
 
+/** Weekdays (0 = Monday) with at least one ride since Monday — the "Kilometerstein" stones. */
+function riddenDays(rides: RideRecord[]): Set<number> {
+  const from = weekStart();
+  const days = new Set<number>();
+  for (const r of rides) {
+    if (r.deleted || r.startedAt < from) continue;
+    days.add((new Date(r.startedAt).getDay() + 6) % 7);
+  }
+  return days;
+}
+
+/** Two-letter weekday labels, Monday first (2024-01-01 was a Monday). */
+function stoneLabels(lang: string): string[] {
+  return Array.from({ length: 7 }, (_, i) =>
+    new Date(2024, 0, 1 + i)
+      .toLocaleDateString(lang === 'en' ? 'en-GB' : 'de-CH', { weekday: 'short' })
+      .slice(0, 2),
+  );
+}
+
 function fmtHours(sec: number): string {
   const h = Math.floor(sec / 3600);
   const m = Math.round((sec % 3600) / 60);
@@ -65,6 +85,9 @@ export function HomePage() {
     return all.find((r) => r.meta.builtin) ?? all[0] ?? null;
   }, []);
   const week = weekTotals(rides ?? []);
+  const ridden = riddenDays(rides ?? []);
+  const todayIdx = (new Date().getDay() + 6) % 7;
+  const lang = useSettings((s) => s.settings.language);
   const longest = featured?.climbs.reduce<(typeof featured.climbs)[number] | null>(
     (best, c) => (!best || c.lengthM > best.lengthM ? c : best),
     null,
@@ -82,6 +105,22 @@ export function HomePage() {
               ? t('home.weekNone')
               : t('home.weekSome', { n: week.rides, time: fmtHours(week.sec) })}
           </p>
+          <div
+            className="streak"
+            role="img"
+            aria-label={t('fun.weekStones', { n: ridden.size })}
+            data-testid="week-stones"
+          >
+            {stoneLabels(lang).map((d, i) => (
+              <span
+                key={i}
+                className={`${ridden.has(i) ? 'on' : ''}${i === todayIdx ? ' today' : ''}`}
+                aria-hidden="true"
+              >
+                {d}
+              </span>
+            ))}
+          </div>
         </div>
         <div className="row">
           <Link className="btn ghost" to="/workouts">

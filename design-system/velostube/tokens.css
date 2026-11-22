@@ -1,0 +1,90 @@
+/*
+ * VeloStube design tokens — "Stube & Strasse" (concept v1).
+ * Source of truth for values; app/src/ui/theme.css mirrors these in its :root block.
+ * Dials: density 7 · variance 5 · motion 6. Single dark theme (used in the evening next to the trainer).
+ */
+:root {
+  color-scheme: dark;
+
+  /* ground & surfaces: elevation is a lightness step, never a shadow */
+  --ground: #0e0d0c;
+  --sunken: #0a0908;
+  --surface: #181716;
+  --raised: #242221;
+  --active: #2c2a28;
+  --line: #2e2b29;
+  --control: #4a4643;
+
+  /* text (warm white from the mark's cream) */
+  --text: #f7f2ea;
+  --muted: #b5ada4;
+  --faint: #8c847c;
+
+  /* brand, straight from velo-stube-icon.jpg */
+  --red: #e2372a; /* fills only: start button, rider, route, climbs */
+  --red-ink: #ff6a5c; /* red text (6.6:1 on ground) */
+  --red-wash: #2c1614;
+  --cream: #fff4e6; /* primary button, focus ring, progress */
+  --asphalt: #2a2a2e; /* ride HUD */
+  --asphalt-deep: #1c1c1f;
+  --hud-bg: rgba(28, 28, 31, 0.86); /* HUD panels over the 3D world */
+  --roadline: #f7f2ea;
+
+  /* status (separate from brand) */
+  --positive: #3fc07a;
+  --positive-wash: #172a1d;
+  --warning: #f2b33d;
+  --warning-wash: #2b2414;
+  --negative: #ff6b6b;
+  --negative-wash: #2c1a1a;
+  --strava: #fc4c02;
+
+  /* Coggan power zones (mirrors app/src/ui/zones.ts) */
+  --z1: #8a96a3;
+  --z2: #3a86ff;
+  --z3: #2ec27e;
+  --z4: #f6c343;
+  --z5: #f77f00;
+  --z6: #e63946;
+  --z7: #9d4edd;
+
+  /* type */
+  --font-display: 'Barlow Condensed', 'Arial Narrow', 'Roboto Condensed', system-ui, sans-serif;
+  --font-ui: 'Barlow', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --fs-hud: 104px; /* ride power; 88–148 */
+  --fs-display-1: 48px;
+  --fs-display-2: 32px;
+  --fs-title: 30px; /* page h1, condensed upper */
+  --fs-section: 17px;
+  --fs-kpi: 30px;
+  --fs-body: 15px;
+  --fs-small: 13px;
+  --fs-label: 12px; /* upper, +0.08em */
+
+  /* space (density 7 → 4–48) */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+  --control-height: 40px;
+  --hud-target: 44px;
+
+  /* shape */
+  --r-sm: 8px;
+  --r-md: 14px;
+  --r-pill: 999px;
+
+  /* motion (motion 6 → standard; spring only for celebrations and toggles) */
+  --dur-press: 80ms;
+  --dur-quick: 140ms;
+  --dur-base: 220ms;
+  --dur-slow: 360ms;
+  --dur-party: 600ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}

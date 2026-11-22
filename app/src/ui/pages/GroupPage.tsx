@@ -16,6 +16,7 @@ import { useRide } from '@/store/ride';
 import { fmtNumber, useT } from '@/ui/i18n';
 import { RoutePicker } from '@/ui/components/RoutePicker';
 import { ConnectWithStrava } from '@/ui/components/AccountCard';
+import { PlayIcon } from '@/ui/components/Icons';
 
 const isLocalhost = () => ['localhost', '127.0.0.1'].includes(location.hostname);
 
@@ -312,7 +313,8 @@ function Lobby({ code }: { code: string }) {
           {t('group.ready')}
         </label>
         {isHost && room.phase === 'lobby' && (
-          <button className="primary big" onClick={() => mp.start()} data-testid="lobby-start">
+          <button className="go big" onClick={() => mp.start()} data-testid="lobby-start">
+            <PlayIcon />
             {t('group.startCountdown')}
           </button>
         )}

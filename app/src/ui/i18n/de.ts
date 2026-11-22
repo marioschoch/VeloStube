@@ -435,6 +435,12 @@ export const de = {
 
   'misc.notFound': 'Seite nicht gefunden.',
   'misc.simBanner': 'Simulator-Modus aktiv (?sim=1)',
+  'fun.summit': 'Gipfel erreicht!',
+  'fun.summitSub': '{gain} Höhenmeter geschafft',
+  'fun.cheer': 'Hopp hopp!',
+  'fun.cheerSend': 'Kuhglocke (H)',
+  'fun.cheerYou': 'Du hast geläutet',
+  'fun.weekStones': 'Diese Woche: {n} von 7 Tagen gefahren',
 } as const;
 
 export type MessageKey = keyof typeof de;

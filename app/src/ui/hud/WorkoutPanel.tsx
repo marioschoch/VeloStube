@@ -4,6 +4,7 @@ import { getRunner } from '@/ride/launch';
 import { getSession } from '@/ride/manager';
 import { fmtDuration, useT } from '@/ui/i18n';
 import { WorkoutGraph } from '@/ui/components/WorkoutGraph';
+import { SkipIcon } from '@/ui/components/Icons';
 
 /** Interval panel: current target, next interval, countdown, whole-workout graph + controls (SPEC §7.2). */
 export function WorkoutPanel({ large = false }: { large?: boolean }) {
@@ -21,7 +22,7 @@ export function WorkoutPanel({ large = false }: { large?: boolean }) {
   return (
     <div className={`panel workout-panel ${large ? 'large' : ''}`} data-testid="workout-panel">
       <div className="spread">
-        <strong>{v.workoutName}</strong>
+        <strong className="workout-name">{v.workoutName}</strong>
         <span className="dim small">
           {fmtDuration(wv.elapsedSec)} / {fmtDuration(wv.totalSec)}
         </span>
@@ -46,7 +47,10 @@ export function WorkoutPanel({ large = false }: { large?: boolean }) {
           </div>
           <div className="metric">
             <span className="label">{label || t('ride.interval')}</span>
-            <span className="value" data-testid="workout-countdown">
+            <span
+              className={`value${wv.segmentRemainingSec <= 3 && v.status === 'running' ? ' final' : ''}`}
+              data-testid="workout-countdown"
+            >
               {fmtDuration(wv.segmentRemainingSec)}
             </span>
           </div>
@@ -68,7 +72,7 @@ export function WorkoutPanel({ large = false }: { large?: boolean }) {
       />
       <div className="row" style={{ marginTop: 8 }}>
         <button onClick={() => runner.skip()} data-testid="workout-skip">
-          ⏭ {t('action.skip')}
+          <SkipIcon /> {t('action.skip')}
         </button>
         <button onClick={() => runner.extend()} data-testid="workout-extend">
           {t('ride.extend')}

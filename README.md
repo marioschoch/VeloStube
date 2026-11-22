@@ -43,7 +43,9 @@ Open **http://localhost:5173** in Chrome (Web Bluetooth needs `localhost` or HTT
   `W`/`S` power ±10 W, `E`/`D` cadence ±5 rpm, `Q` constant power ↔ constant cadence, `X` coast,
   `[`/`]` simulated Click buttons. `?sim=0` switches back to real Bluetooth.
 - Ride shortcuts: `Space` pause · `←`/`→` shift · `↑`/`↓` ERG ±5 W · `L` lap · `C` camera · `F` fullscreen ·
-  `Esc` menu.
+  `H` cowbell for the group ("Hopp hopp!", group rides only) · `Esc` menu.
+- **Design system**: `design-system/velostube/MASTER.md` (rules), `tokens.css` and `preview.html` (live style guide).
+  `app/src/ui/theme.css` mirrors the tokens.
 - **Remembered devices** (auto-reconnect without the chooser) need
   `chrome://flags/#enable-web-bluetooth-new-permissions-backend` → _Enabled_. Without it VeloStube shows a one-click
   "Neu verbinden" button.

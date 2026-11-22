@@ -4,6 +4,7 @@
  */
 import { DurableObject } from 'cloudflare:workers';
 import {
+  CHEER_COOLDOWN_MS,
   COUNTDOWN_MS,
   isClientMessage,
   MAX_RIDERS,
@@ -54,6 +55,8 @@ export class Room extends DurableObject<Env> {
   private meta: RoomMeta | null = null;
   private readonly riders = new Map<string, RiderState>();
   private timer: ReturnType<typeof setInterval> | null = null;
+  /** Last cowbell per rider (in memory only; losing it on hibernation just resets the cooldown). */
+  private readonly lastCheer = new Map<string, number>();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -192,6 +195,13 @@ export class Room extends DurableObject<Env> {
       }
       case 'ping':
         return this.send(ws, { type: 'pong', tClient: msg.tClient, tServer: Date.now() });
+      case 'cheer': {
+        const r = this.riders.get(att.riderId);
+        if (!r || now - (this.lastCheer.get(r.id) ?? 0) < CHEER_COOLDOWN_MS) return;
+        this.lastCheer.set(r.id, now);
+        this.broadcast({ type: 'cheer', from: r.id, name: r.name, color: r.color, tServer: now }, ws);
+        return;
+      }
     }
   }
 
