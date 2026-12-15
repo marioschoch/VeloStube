@@ -163,6 +163,19 @@ Riders can propose imported routes for everyone (SPEC §8.5). Each proposal e-ma
 
 ### 4.6 Updating
 
+**Automatic:** every push to `main` runs CI (`.github/workflows/ci.yml`); when lint, typecheck, unit and E2E tests
+pass, the `deploy` job applies new D1 migrations, deploys the Worker and then the Pages app. It needs two GitHub
+repository secrets (_Settings → Secrets and variables → Actions_):
+
+- `CLOUDFLARE_ACCOUNT_ID`: shown by `pnpm wrangler whoami`.
+- `CLOUDFLARE_API_TOKEN`: create one at _Cloudflare dashboard → My Profile → API Tokens_ with the account
+  permissions **Workers Scripts: Edit**, **D1: Edit**, **Cloudflare Pages: Edit** (plus **Workers R2 Storage: Read**
+  and **Account Settings: Read**).
+
+Worker secrets (`wrangler secret put`) are not touched by the pipeline; set them once as described above.
+
+**Manual** (from your machine, e.g. for a fork):
+
 ```sh
 pnpm run deploy                                   # Worker, then app (note: `run` — `pnpm deploy` is a pnpm built-in)
 pnpm --filter @velostube/worker db:migrate:remote     # only when a new file appeared in worker/migrations/
@@ -195,3 +208,7 @@ docs/      PROGRESS.md, HARDWARE_TESTS.md, PROTOCOLS.md
 
 Notes: FIT files are written with manufacturer **development (255)** — VeloStube never pretends to be a Garmin
 device. Garmin Connect, ANT+ USB sticks, Safari/iOS and public sign-up are deliberately out of scope.
+
+## License
+
+[MIT](LICENSE)
