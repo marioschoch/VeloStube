@@ -63,7 +63,7 @@ const VIEWS: Record<string, [THREE.Vector3Tuple, THREE.Vector3Tuple]> = {
   ],
 };
 
-const { scene, camera, controls, sun, run } = bench();
+const { renderer, scene, camera, controls, sun, run } = bench();
 const [eye, target] = VIEWS[q.get('view') ?? 'back'] ?? VIEWS.back!;
 camera.position.set(...eye);
 camera.fov = q.get('view') === 'chase' ? 62 : 38;
@@ -90,11 +90,14 @@ const colors = [
   '#ffffff',
 ];
 const riders = Array.from({ length: n }, (_, i) => {
-  const a = new Avatar(colors[i % colors.length]!, n > 1 ? `Rider ${i + 1}` : (q.get('name') ?? undefined));
+  const a = new Avatar(
+    colors[i % colors.length]!,
+    n > 1 ? `Rider ${i + 1}` : (q.get('name') ?? undefined),
+    !q.has('blob'),
+  );
   a.root.position.set(((i % 5) - (Math.min(n, 5) - 1) / 2) * 1.1, 0, Math.floor(i / 5) * 2.4);
   if (q.has('lod')) a.setLod(100);
   if (q.has('blob')) {
-    a.blob.visible = true;
     sun.castShadow = false;
   }
   scene.add(a.root);
@@ -115,8 +118,10 @@ void Avatar.preload().then(() => {
       for (let i = 0; i < 2000 && Math.cos(a.pose.crank - goal) < 0.999; i++) a.update(1 / 250, motion(0));
     }
   let time = 0;
+  let frames = 0;
   run((dt) => {
     time += dt;
+    if (q.has('freeze') && ++frames > 6) renderer.setAnimationLoop(null);
     if (!q.has('freeze')) for (const a of riders) a.update(dt, motion(time));
   });
 });

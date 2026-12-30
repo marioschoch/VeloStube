@@ -77,7 +77,8 @@ export function roadMaterial(): THREE.MeshLambertMaterial {
           c *= 1.0 + (fine.r - 0.5) * 1.25 + (wide.b - 0.5) * 0.42;
           float lane = abs(au - ROAD_HALF_W * 0.5);
           c *= 1.0 + 0.10 * smoothstep(0.42, 0.18, abs(lane - 0.62)) - 0.07 * smoothstep(0.35, 0.0, lane);
-          float seam = smoothstep(0.25, 0.7, texture2D(tRoad, vec2(u * 0.13, along * 0.11)).g) * age;
+          // hairline cracks: only in old sections, only where the noise says so
+          float seam = smoothstep(0.35, 0.8, texture2D(tRoad, vec2(u * 0.075, along * 0.063)).g) * smoothstep(0.5, 0.75, age) * smoothstep(0.5, 0.65, nz.r) * 0.45;
           seam = max(seam, bandAA(u, 0.07, 0.018, aaU) * 0.7);
           c = mix(c, vec3(0.022), seam * 0.85);
           float cell = floor(along / 23.0);

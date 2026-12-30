@@ -6,7 +6,7 @@ polygonised, decimated with Blender, re-projected onto the field and given the f
 
 GLB vertex layout (read by app/src/world/avatar.ts):
   POSITION, NORMAL   rest pose = seated on the hoods, legs in the middle of the stroke
-  COLOR_0            linear RGB incl. baked occlusion; alpha = how much the rider colour multiplies it
+  COLOR_0            square root of linear RGB incl. baked occlusion; alpha = how much the rider colour multiplies it
   TEXCOORD_0         x = roughness, y = material (0 matt, 0.5 lacquer/lens, 1 metal)
   JOINTS_0/WEIGHTS_0 indices into BONES
 The rest positions of the bones are in the scene extras; app/src/world/rider/pose.ts holds the same numbers (tested).
@@ -103,15 +103,15 @@ B = {n: i for i, n in enumerate(BONES)}
 
 SKIN = (0xC98F70, 0, 0.62, 0)
 JERSEY = (0xF4F4F4, 1, 0.72, 0)
-JERSEY_DK = (0xA8A8A8, 1, 0.72, 0)
-CHARCOAL = (0x23262C, 0, 0.78, 0)
+JERSEY_DK = (0xC4C4C4, 1, 0.72, 0)
+CHARCOAL = (0x30343C, 0, 0.78, 0)
 WHITE = (0xECEDEE, 0, 0.7, 0)
-BIB = (0x1B1D22, 0, 0.8, 0)
+BIB = (0x353942, 0, 0.8, 0)
 GRIPPER = (0xF4F4F4, 1, 0.7, 0)
 SOCK = (0xF0F0EE, 0, 0.85, 0)
 SHOE = (0xEDEDEB, 0, 0.35, 0.5)
 SOLE = (0x17181A, 0, 0.5, 0)
-GLOVE = (0x1C1E22, 0, 0.8, 0)
+GLOVE = (0x292C31, 0, 0.8, 0)
 HELMET = (0xF2F2F0, 0, 0.28, 0.5)
 HELMET_C = (0xF4F4F4, 1, 0.28, 0.5)
 VENT = (0x101114, 0, 0.9, 0)
@@ -269,8 +269,8 @@ def limb(a, b, front, rows):
 
 
 THIGH_ROWS = limb(HIP, KNEE, FWD + UP * 0.8, [
-    (0.00, -0.012, 0.004, 0.086, 0.078, 0.088, 0.092),
-    (0.18, -0.006, 0.002, 0.086, 0.080, 0.088, 0.086),
+    (0.00, -0.012, 0.000, 0.081, 0.078, 0.088, 0.092),
+    (0.18, -0.006, 0.000, 0.082, 0.080, 0.088, 0.086),
     (0.38, 0.002, 0.000, 0.080, 0.074, 0.084, 0.076),
     (0.60, 0.004, 0.000, 0.069, 0.064, 0.074, 0.065),
     (0.80, 0.002, 0.000, 0.058, 0.056, 0.060, 0.056),
@@ -376,13 +376,13 @@ def head_sdf(P):
     ], V(0, -0.6, 0.8), cap=0.03)  # fmt: skip
     d = ell(P, V(0, 1.590, 0.262), (0.076, 0.094, 0.097))
     d = smin(d, ell(P, V(0, 1.545, 0.300), (0.060, 0.074, 0.062)), 0.03)
-    d = smin(d, ell(P, V(0, 1.499, 0.316), (0.042, 0.030, 0.046)), 0.035)  # jaw
-    d = smin(d, ell(P, V(0, 1.484, 0.345), (0.021, 0.017, 0.020)), 0.022)  # chin
+    d = smin(d, ell(P, V(0, 1.500, 0.305), (0.041, 0.030, 0.044)), 0.035)  # jaw
+    d = smin(d, ell(P, V(0, 1.483, 0.337), (0.020, 0.016, 0.017)), 0.022)  # chin
     d = smin(d, ell(P, V(0.036, 1.545, 0.330), (0.022, 0.020, 0.022)), 0.02)  # cheekbone
     d = smin(d, neck, 0.03)
-    d = smin(d, cone(P, V(0, 1.572, 0.359), V(0, 1.541, 0.378), 0.008, 0.012), 0.012)  # nose
-    d = smin(d, ell(P, V(0, 1.513, 0.359), (0.022, 0.0055, 0.009)), 0.006)  # lips
-    d = smin(d, ell(P, V(0, 1.503, 0.357), (0.018, 0.0055, 0.008)), 0.006)
+    d = smin(d, cone(P, V(0, 1.574, 0.357), V(0, 1.539, 0.377), 0.008, 0.0105), 0.010)  # nose
+    d = smin(d, ell(P, V(0, 1.513, 0.349), (0.021, 0.0055, 0.008)), 0.006)  # lips
+    d = smin(d, ell(P, V(0, 1.503, 0.347), (0.018, 0.0055, 0.007)), 0.006)
     d = smin(d, ell(P, V(0.077, 1.552, 0.250), (0.010, 0.031, 0.019), frame_of(V(0, 1, -0.2), V(0.5, 0, 1))), 0.008)  # ear
     return d
 
@@ -657,10 +657,6 @@ class Mesh:
         self.parts = []
 
     def add(self, pos, nor, col, joints, weights):
-        if os.environ.get('STATS'):
-            import inspect
-            f = [q for q in inspect.stack()[1:8] if q.function not in ('emit', 'loft', 'tube', 'lathe')][0]
-            print('   ', f.function, f.lineno, len(pos))
         """pos, nor (T,3,3); col (T,3,7) = rgb mask rough mat occlusion; joints/weights (T,3,4)."""
         self.parts.append((pos, nor, col, joints, weights))
 
@@ -922,7 +918,7 @@ def build_head(out: Mesh, t_head, t_helmet, detail=True):
     j[:, 0], j[:, 1] = B["head"], B["chest"]
     w[:, 0], w[:, 1] = t, 1 - t
     col = np.repeat(mat_row(SKIN)[None], len(dv), 0)
-    lips = np.exp(-(((dv[:, 1] - 1.508) / 0.008) ** 2 + (dv[:, 0] / 0.022) ** 2)) * (dv[:, 2] > 0.35)
+    lips = np.exp(-(((dv[:, 1] - 1.508) / 0.008) ** 2 + (dv[:, 0] / 0.022) ** 2)) * (dv[:, 2] > 0.34)
     col[:, :3] *= 1 - lips[:, None] * np.array([0.25, 0.5, 0.45])
     hair = ramp(0.215, 0.185, dv[:, 2]) * ramp(1.525, 1.55, dv[:, 1])
     col[:, :3] = lp(col[:, :3], np.array(srgb(0x3A2A20)), hair[:, None])
@@ -973,12 +969,14 @@ def place_foot(out: Mesh, target):
     v, q = high_res("shoe", shoe_sdf, (-0.07, 0.0, -0.22), (0.07, 0.13, 0.13), 0.0045)
     dv, df = decimate(v, q, target, symmetric=False)
     dv = project(shoe_sdf, dv, 2)
+    if target > 100:
+        dv, df = cut(dv, df, [(V(0, 0, -0.152), V(0, 0, 1), lambda c: c[:, 2] < -0.1)])
     nor = gradient(shoe_sdf, dv, 0.002)
     dv_c = dv[df].mean(1)
     sole = dv_c[:, 1] < 0.0205 + 0.010 * ramp(0.05, 0.11, dv_c[:, 2]) + 0.004 * ramp(-0.05, -0.09, dv_c[:, 2])
     dial = (np.hypot(dv_c[:, 0] - 0.018, dv_c[:, 2] + 0.052) < 0.009) | (np.hypot(dv_c[:, 0] - 0.018, dv_c[:, 2] + 0.012) < 0.009)
     dial &= dv_c[:, 1] > 0.075
-    heel = (dv_c[:, 2] < -0.157) & ~sole
+    heel = (dv_c[:, 2] < -0.152) & ~sole
     ids = np.where(sole | dial, 1, np.where(heel, 2, 0))
     col = face_rows([SHOE, SOLE, GRIPPER], ids)
     R = np.array([rot_x(e, FOOT_PITCH) for e in np.eye(3)])  # row vectors
@@ -997,9 +995,7 @@ def place_hand(out: Mesh, target):
     dv, df = decimate(v, q, target, symmetric=False)
     dv = project(hand_sdf, dv, 2)
     nor = gradient(hand_sdf, dv, 0.0015)
-    c = dv[df].mean(1)
-    cuff = c[:, 2] < WRIST[2] - 0.026
-    col = face_rows([GLOVE, GRIPPER], cuff.astype(int))
+    col = np.repeat(mat_row(GLOVE)[None, None], len(df), 0).repeat(3, 1)
     for side in (1, -1):
         fl = np.array([side, 1, 1.0])
         f = df if side > 0 else df[:, ::-1]
@@ -1560,10 +1556,10 @@ def preview(m: Mesh, folder, views):
 def main():
     reset()
     hero = Mesh()
-    build_body(hero, 2800)
-    build_head(hero, 700, 300)
-    place_foot(hero, 300)
-    place_hand(hero, 400)
+    build_body(hero, 2480)
+    build_head(hero, 720, 260)
+    place_foot(hero, 250)
+    place_hand(hero, 360)
     rider = hero.tris
     bike(hero)
     print(f"  rider {rider}, bike {hero.tris - rider}")
@@ -1578,7 +1574,7 @@ def main():
         return
     lod = Mesh()
     Q["seg"] = 1.0
-    build_body(lod, 640, detail=False)
+    build_body(lod, 610, detail=False)
     build_head(lod, 110, 130, detail=False)
     place_foot(lod, 50)
     place_hand(lod, 50)

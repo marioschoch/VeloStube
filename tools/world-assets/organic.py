@@ -389,24 +389,35 @@ def crease(m: Mesh, deg=35.0) -> Mesh:
 
 
 def split(m: Mesh, fields):
-    """Cut triangles along f = 0 for every field; returns (mesh, sides) with sides (tris, fields) bool: f > 0."""
+    """Cut triangles along f = 0 for every field; returns (mesh, sides) with sides (tris, fields) bool: f > 0.
+
+    A field may also be a tuple of functions: the region where all are > 0, with straight edges and true corners even
+    when it is smaller than the triangles it crosses (windows, lamps).
+    """
+    flat, owner = [], []
+    for i, f in enumerate(fields):
+        for g in f if isinstance(f, tuple) else (f,):
+            flat.append(g)
+            owner.append((i, isinstance(f, tuple)))
     P, F, N, extra = m.P, m.F, m.N, np.column_stack([m.C, m.part, m.w])
-    vals = np.stack([np.asarray(f(P), float) for f in fields], 1)
-    for k in range(len(fields)):
+    vals = np.stack([np.asarray(f(P), float) for f in flat], 1)
+    for k in range(len(flat)):
+        mates = [j for j in range(len(flat)) if j != k and owner[j][0] == owner[k][0]]
+        near = 0.03 if owner[k][1] else 0.18
         v = vals[:, k].copy()
         # snap borders to nearby vertices: avoids slivers
         E = np.vstack([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]])
         cross = (v[E[:, 0]] > 0) != (v[E[:, 1]] > 0)
         a, b = E[cross, 0], E[cross, 1]
         t = v[a] / (v[a] - v[b])
-        v[a[np.abs(t) < 0.18]] = 0
-        v[b[np.abs(1 - t) < 0.18]] = 0
+        v[a[np.abs(t) < near]] = 0
+        v[b[np.abs(1 - t) < near]] = 0
         # a triangle may not collapse to all-zero corners
         zero = (v[F] == 0).all(1)
         if zero.any():
             v[F[zero, 0]] = vals[F[zero, 0], k]
         vals[:, k] = v
-        cache, newP, tris = {}, [], []
+        cache, newP, tris, rest = {}, [], [], []
         base = len(P)
 
         def mid(i, j):
@@ -418,8 +429,14 @@ def split(m: Mesh, fields):
             return cache[key]
 
         sg = np.sign(v)
-        for tri in F:
+        live = np.ones(len(F), bool)
+        for j in mates:  # only triangles that can touch the region
+            live &= vals[F, j].max(1) > 0
+        for tri, on in zip(F, live):
             s = sg[tri]
+            if not on:
+                rest.append(tri)
+                continue
             if not ((s > 0).any() and (s < 0).any()):
                 tris.append(tri)
                 continue
@@ -434,6 +451,22 @@ def split(m: Mesh, fields):
                     i, j, l = j, l, i
                 p, q = mid(i, j), mid(i, l)
                 tris += [(i, p, q), (p, j, l), (p, l, q)]
+        for i, j, l in rest:  # neighbours outside the region take over new edge points: no hairline cracks
+            for _ in range(3):
+                if (min(i, j), max(i, j)) in cache:
+                    break
+                i, j, l = j, l, i
+            q = cache.get((min(i, j), max(i, j)))
+            if q is None:
+                tris.append((i, j, l))
+                continue
+            for a, b in ((l, i), (j, l)):
+                q2 = cache.get((min(a, b), max(a, b)))
+                other = j if (a, b) == (l, i) else i
+                if q2 is None:
+                    tris.append((l, i, q) if other == j else (j, l, q))
+                else:
+                    tris += [(a, q2, q), (q2, b, q)]
         F = np.array(tris, int)
         if newP:
             a, b, t = (np.array(x) for x in zip(*newP))
@@ -451,7 +484,8 @@ def split(m: Mesh, fields):
             vals = np.vstack([vals, nv])
     out = Mesh(P, F, N, extra[:, :3])
     out.part, out.w = extra[:, 3], extra[:, 4]
-    return out, vals[F].sum(1) > 0
+    each = vals[F].sum(1) > 0
+    return out, np.stack([each[:, [k for k, o in enumerate(owner) if o[0] == i]].all(1) for i in range(len(fields))], 1)
 
 
 def paint(m: Mesh, color, fields=()) -> Mesh:
@@ -463,6 +497,7 @@ def paint(m: Mesh, color, fields=()) -> Mesh:
         v, s = u[:, 0], u[:, 1:].astype(bool)
         out = Mesh(m.P[v], inv.reshape(-1, 3), m.N[v])
         out.part, out.w = m.part[v], m.w[v]
+        out.region = side @ (1 << np.arange(side.shape[1]))
     else:
         out, s = m, np.zeros((len(m.P), 0), bool)
     c = np.asarray(color(out.P, out.N, s))
@@ -514,6 +549,49 @@ def body(sdf: Sdf, tris: int, res=0.02, sym=True, rig=None, ao=0.55, ao_r=0.12) 
     m.ao = m.C[:, :1].copy()
     m.sdf = sdf
     return m
+
+
+def tidy(m: Mesh, deg=4.0) -> Mesh:
+    """Remove the edges that paint() left inside flat single-colour areas; borders, colours and normals stay."""
+    key = np.round(m.P * 2e4).astype(np.int64)
+    _, first, weld = np.unique(key, axis=0, return_index=True, return_inverse=True)
+    weld = weld.ravel()
+    F = weld[m.F]
+    ok = (F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])
+    F, src, region = F[ok], m.F[ok], np.unique(m.region[ok], return_inverse=True)[1].ravel()
+    ob = _bl_mesh(m.P[first], F)
+    for i in range(region.max() + 1):
+        ob.data.materials.append(bpy.data.materials.new(f"r{i}"))
+    ob.data.polygons.foreach_set("material_index", region)
+    d = ob.modifiers.new("d", "DECIMATE")
+    d.decimate_type = "DISSOLVE"
+    d.angle_limit = math.radians(deg)
+    d.delimit = {"MATERIAL"}
+    ev = ob.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    me = ev.to_mesh()
+    me.calc_loop_triangles()
+    P = np.array([v.co[:] for v in me.vertices])
+    T = np.array([t.vertices[:] for t in me.loop_triangles])
+    TM = np.array([t.material_index for t in me.loop_triangles])
+    ev.to_mesh_clear()
+    bpy.data.objects.remove(ob)
+    from scipy.spatial import cKDTree
+
+    back = cKDTree(m.P[first]).query(P)[1]
+    # original vertices per (welded vertex, region): pick the one whose normal suits the new face
+    table = {}
+    for f, s_, r in zip(F, src, region):
+        for a, b in zip(f, s_):
+            table.setdefault((a, r), set()).add(b)
+    fn = face_normals(P, T)
+    keep_ = np.linalg.norm(fn, axis=1) > 1e-9
+    out_ = []
+    for t, r, n in zip(T[keep_], TM[keep_], fn[keep_]):
+        out_.append([max(table[(back[v], r)], key=lambda b: m.N[b] @ n) for v in t])
+    used, inv = np.unique(np.array(out_), return_inverse=True)
+    o = Mesh(m.P[used], inv.reshape(-1, 3), m.N[used], m.C[used])
+    o.part, o.w = m.part[used], m.w[used]
+    return o
 
 
 def paint_body(m: Mesh, color, fields=()) -> Mesh:

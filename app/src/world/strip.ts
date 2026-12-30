@@ -168,7 +168,8 @@ export class CourseStrip {
     if (props)
       for (const [kind, b] of f.props) {
         if (!props.kinds.has(kind)) continue;
-        add(createProps(props, kind, b.matrices, this.q.shadows));
+        const plain = b.tints.every((c) => c.r === 1 && c.g === 1 && c.b === 1);
+        add(createProps(props, kind, b.matrices, this.q.shadows, plain ? undefined : b.tints));
         yield;
       }
     if (fauna)

@@ -167,7 +167,7 @@ export class Horizon {
             float a = alt + (nz.r - 0.5) * 500.0 + (ny.r - 0.5) * 350.0;
             vec3 c = mix(vec3(0.075, 0.115, 0.040), vec3(0.022, 0.042, 0.018), smoothstep(0.4, 0.6, nz.g));
             c = mix(c, vec3(0.130, 0.140, 0.062), smoothstep(1500.0, 1900.0, a));
-            c = mix(c, vec3(0.215, 0.205, 0.190), max(smoothstep(2050.0, 2400.0, a), smoothstep(0.80, 0.62, vUp)));
+            c = mix(c, vec3(0.215, 0.205, 0.190), max(smoothstep(2050.0, 2400.0, a), smoothstep(0.80, 0.62, vUp + 0.16 * (1.0 - smoothstep(1200.0, 1900.0, alt)))));
             float snow = smoothstep(2450.0, 2950.0, a) * smoothstep(0.42, 0.72, vUp + (ny.g - 0.5) * 0.25);
             c = mix(c, vec3(0.86, 0.89, 0.94), max(snow, uSnow * smoothstep(0.4, 0.8, vUp)));
             diffuseColor.rgb = c;`,
@@ -177,7 +177,7 @@ export class Horizon {
             /* glsl */ `
             float far = length(vFogRay);
             // clear mountain air: haze thins with height and builds up slower than near the ground
-            float eff = min(far, 10000.0) + max(far - 10000.0, 0.0) * 0.24;
+            float eff = min(far, 10000.0) + max(far - 10000.0, 0.0) * 0.17;
             float haze = 1.0 - exp(-eff * uHazeDensity * mix(1.25, 0.6, smoothstep(400.0, 3200.0, vP.y)));
             haze = max(haze, 1.0 - exp(-far * uMist.x));
             gl_FragColor.rgb = mix(gl_FragColor.rgb, worldHazeColor(normalize(vFogRay)), haze);`,

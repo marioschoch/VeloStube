@@ -39,8 +39,8 @@ interface WeatherDef {
 }
 
 const DEFS: Record<WeatherId, WeatherDef> = {
-  sunny: { sky: 'fair', haze: 0.00005, mist: 0, veil: 0, wind: 0.3, wet: 0, snow: 0, rainfall: 0, snowfall: 0, dusk: 0, ambient: 1 }, // prettier-ignore
-  clear: { sky: 'clear', haze: 0.00005, mist: 0, veil: 0, wind: 0.2, wet: 0, snow: 0, rainfall: 0, snowfall: 0, dusk: 0, ambient: 1 }, // prettier-ignore
+  sunny: { sky: 'fair', haze: 0.00004, mist: 0, veil: 0, wind: 0.3, wet: 0, snow: 0, rainfall: 0, snowfall: 0, dusk: 0, ambient: 1 }, // prettier-ignore
+  clear: { sky: 'clear', haze: 0.000035, mist: 0, veil: 0, wind: 0.2, wet: 0, snow: 0, rainfall: 0, snowfall: 0, dusk: 0, ambient: 1 }, // prettier-ignore
   evening: { sky: 'golden', haze: 0.00009, mist: 0, veil: 0, wind: 0.15, wet: 0, snow: 0, rainfall: 0, snowfall: 0, dusk: 0.75, ambient: 1.05 }, // prettier-ignore
   cloudy: { sky: 'overcast', haze: 0.00012, mist: 0, veil: 0, wind: 0.5, wet: 0, snow: 0, rainfall: 0, snowfall: 0, dusk: 0, ambient: 1.05 }, // prettier-ignore
   rain: { sky: 'rain', haze: 0.0004, mist: 0, veil: 0.35, wind: 0.7, wet: 1, snow: 0, rainfall: 1, snowfall: 0, dusk: 0.35, ambient: 1.15 }, // prettier-ignore

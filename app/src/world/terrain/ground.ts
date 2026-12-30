@@ -86,13 +86,29 @@ export const GROUND_GLSL = /* glsl */ `
 
     vec3 lawn = mix(vec3(0.085, 0.150, 0.032), vec3(0.120, 0.180, 0.045), nB.r) * (1.0 + g);
     vec3 paved = vec3(0.235, 0.225, 0.205) * (1.0 + (dA.a - 0.5) * 0.9);
-    c = mix(c, mix(lawn, paved, smoothstep(0.56, 0.62, nB.g + (dB.a - 0.5) * 0.12) * 0.85), smoothstep(0.3, 0.6, town));
+    // built-up land is cut into plots with straight borders: lawns, vegetable beds, gravel yards
+    vec2 q = vec2(p.x * 0.91 + p.y * 0.415, -p.x * 0.415 + p.y * 0.91) / vec2(17.0, 23.0);
+    q.x += fract(floor(q.y) * 0.37) * 1.0;
+    vec2 qi = floor(q);
+    vec2 qf = abs(fract(q) - 0.5) * vec2(17.0, 23.0);
+    float qr = fract(sin(dot(mod(qi, 289.0), vec2(12.9898, 78.233))) * 43758.5453);
+    float inset = min(8.5 - qf.x, 11.5 - qf.y);
+    float qe = smoothstep(0.35, 0.55 + fwidth(inset), inset);
+    vec3 plot = lawn * (0.82 + 0.36 * fract(qr * 7.0));
+    vec3 bed = mix(vec3(0.115, 0.078, 0.050), vec3(0.07, 0.14, 0.03), smoothstep(0.45, 0.55, 0.5 + 0.5 * sin(q.x * 107.0)));
+    if (qr < 0.16) plot = paved;
+    else if (qr < 0.22) plot = mix(plot, bed * (1.0 + g * 0.6), smoothstep(3.6, 3.4, max(qf.x, qf.y)));
+    // a clipped hedge or a path between neighbours
+    plot = mix(mix(vec3(0.035, 0.075, 0.018), paved * 0.9, step(0.5, fract(qi.y * 0.5 + qi.x * 0.25))), plot, qe);
+    c = mix(c, plot, smoothstep(0.3, 0.6, town));
 
-    float steep = smoothstep(0.80, 0.62, up + (dB.b - 0.5) * 0.16);
+    // below the tree line only real cliffs are bare
+    float cliff = mix(0.17, 0.0, smoothstep(1200.0, 1900.0, alt));
+    float steep = smoothstep(0.80 - cliff, 0.62 - cliff, up + (dB.b - 0.5) * 0.16);
     float high = smoothstep(2150.0, 2500.0, alt + (nB.r - 0.5) * 300.0);
     vec3 stone = mix(vec3(0.270, 0.255, 0.225), vec3(0.340, 0.330, 0.305), nB.r);
     stone *= 1.0 + (dB.b - 0.5) * 1.7 + (dA.b - 0.5) * 0.9;
-    float bare = max(max(smoothstep(0.3, 0.6, rock), steep), high) * (1.0 - forest * aux.z);
+    float bare = max(max(smoothstep(0.3, 0.6, rock), steep), high) * (1.0 - smoothstep(0.2, 0.6, forest) * aux.z * 0.95);
     c = mix(c, stone, bare);
 
     c *= 1.0 - uWet * 0.22;

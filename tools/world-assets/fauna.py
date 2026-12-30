@@ -334,7 +334,7 @@ def horse():
         crest = np.column_stack([np.zeros(len(t)), 1.565 + 0.40 * t - 0.035 * (t - 0.5) ** 2 * 4, 0.42 + 0.66 * t])
         wave = 0.03 * np.sin(t * 19) * v
         return crest + np.column_stack([0.02 + 0.13 * np.sqrt(v), 0.02 - 0.24 * v + wave, -0.05 * v + wave])
-    mn = grid(mane, 8, 2, flax).double()
+    mn = both(grid(mane, 7, 2, flax).double())
     mn.rig(1, nw)
     mn.shade(lambda P, N: 0.8 + 0.2 * np.sin(P[:, 2] * 60))
     lock = tube([(0, 1.93, 1.09), (0.01, 1.88, 1.21), (0.02, 1.74, 1.31)], [0.03, 0.035, 0.0], 5, False, flax, 1, 2.0)

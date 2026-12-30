@@ -1,7 +1,8 @@
 /**
  * Rider model (SPEC §6.1), integrated at 20 Hz:
- *   m·dv/dt = η·P/v − [ m·g·(sinθ + Crr·cosθ) + ½·ρ·CdA_eff·v² ]
- * with the low-speed form v = max(v, 0.5) in the propulsion term. Coasting and stopping are allowed (v ≥ 0).
+ *   (m + m_w)·dv/dt = η·P/v − [ m·g·(sinθ + Crr·cosθ) + ½·ρ·CdA_eff·(v + w)·|v + w| ]
+ * with w = headwind and m_w = the extra inertia of the spinning wheels, and
+ * the low-speed form v = max(v, 0.5) in the propulsion term. Coasting and stopping are allowed (v ≥ 0).
  * Game speed always comes from measured power, never from trainer-reported speed.
  */
 import { airDensity, DEFAULT_CRR, ETA, G, gradeToAngle } from './constants';
@@ -18,21 +19,27 @@ export interface RiderEnv {
   altitudeM: number;
   /** Draft reduction 0..0.4 (SPEC §9.4). */
   draft?: number;
+  /** Headwind component at rider height (m/s, negative = tailwind). */
+  headwindMps?: number;
 }
+
+/** Rotational inertia of two road wheels, expressed as extra mass (I/r² ≈ 0.7 kg each). */
+const WHEEL_INERTIA_KG = 1.4;
 
 export function resistanceForce(v: number, p: RiderParams, env: RiderEnv): number {
   const theta = gradeToAngle(env.gradePct);
   const crr = p.crr ?? DEFAULT_CRR;
   const rho = airDensity(env.altitudeM);
+  const air = v + (env.headwindMps ?? 0);
   const cdaEff = p.cda * (1 - (env.draft ?? 0));
-  return p.massKg * G * (Math.sin(theta) + crr * Math.cos(theta)) + 0.5 * rho * cdaEff * v * v;
+  return p.massKg * G * (Math.sin(theta) + crr * Math.cos(theta)) + 0.5 * rho * cdaEff * air * Math.abs(air);
 }
 
 export function acceleration(v: number, powerW: number, p: RiderParams, env: RiderEnv): number {
   const eta = p.eta ?? ETA;
   const vEff = Math.max(v, 0.5);
   const propulsion = (eta * Math.max(0, powerW)) / vEff;
-  return (propulsion - resistanceForce(v, p, env)) / p.massKg;
+  return (propulsion - resistanceForce(v, p, env)) / (p.massKg + WHEEL_INERTIA_KG);
 }
 
 /** One integration step. Returns the new speed (m/s, ≥ 0). */

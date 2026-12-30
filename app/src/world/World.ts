@@ -15,13 +15,14 @@ import { Avatar } from './avatar';
 import { CameraRig, type CameraMode } from './camera';
 import { createAnimals, loadFauna, type AnimalKind } from './fauna';
 import { FeatureManager, type FeatureQuality } from './features';
+import { loadFacades } from './terrain/buildings';
 import { createPlants, createTreeImpostors, createTreeLod0, loadFlora, setFloraMsaa } from './flora';
 import { Obstacles } from './obstacles';
 import { CoursePath, type PathPose } from './path';
 import { Place } from './place';
 import { Precipitation } from './precipitation';
 import { createProps, loadProps } from './propkit';
-import { CHUNK_M, QUALITY, RECENTER_M, type QualityConfig } from './quality';
+import { CHUNK_M, lite, QUALITY, RECENTER_M, type QualityConfig } from './quality';
 import { Horizon, loadSwissRelief, NoiseRelief } from './relief';
 import { analyseCourse, reversalBetween, uTurnPose, type CourseLayout } from './retrace';
 import { hashSeed } from './rng';
@@ -74,16 +75,24 @@ const stripQuality = (q: QualityConfig): StripQuality => ({
 
 /** Shadows are drawn this far (m) around the rider. */
 const SHADOW_M = 42;
+/** Static shadows are redrawn after this much riding (m). */
+const SHADOW_STEP_M = 5;
 /** Streaming looks for new pieces every so many seconds or metres. */
 const SCAN_SEC = 0.2;
 const SCAN_M = 3;
+/** Wind at rider height in a storm (m/s); hedges and houses slow it down a lot. */
+const WIND_MPS = 3.5;
+/** On a very slow machine the ride starts before everything is there. */
+const LOADING_MAX_MS = 12_000;
 
 export interface WorldOptions {
   /** The landscape is generated, not surveyed. */
   synthetic?: boolean;
   weather?: WeatherSetting;
-  /** Seconds ridden, decides the automatic weather. */
+  /** Decides the automatic weather. */
   weatherSeed?: number;
+  /** Start in the emergency gear below "low". */
+  lite?: boolean;
 }
 
 export class World {
@@ -119,6 +128,9 @@ export class World {
   private readonly velocity = new THREE.Vector3();
   private q: QualityConfig;
   private preset: QualityPreset;
+  private isLite: boolean;
+  private shadowAt = NaN;
+  private shadowPending = true;
   private scale = 1;
   private size = { w: 1, h: 1 };
   private weatherSetting: WeatherSetting;
@@ -132,6 +144,7 @@ export class World {
   private frames = 0;
   private time = 0;
   private disposed = false;
+  private readonly born = performance.now();
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -142,7 +155,8 @@ export class World {
   ) {
     const route = (this.route = course.route as ProcessedRoute);
     this.preset = preset;
-    this.q = QUALITY[preset];
+    this.isLite = !!opts.lite && preset === 'low';
+    this.q = this.isLite ? lite(QUALITY[preset]) : QUALITY[preset];
     this.realTerrain = !opts.synthetic;
     this.seed = hashSeed(route.id);
     this.ready = new Promise((r) => (this.markReady = r));
@@ -262,7 +276,7 @@ export class World {
       if (!this.disposed) this.strip.assetsReady();
     });
     const rider = Avatar.preload().then(() => void (this.avatarReady = true));
-    void Promise.allSettled([horizon, flora, life, rider, this.weather.ready(), loadTextures(this.q.anisotropy)])
+    void Promise.allSettled([horizon, flora, life, rider, loadFacades(), this.weather.ready(), loadTextures(this.q.anisotropy)])
       .then((r) => {
         for (const x of r) if (x.status === 'rejected') console.warn('world: asset failed', x.reason);
         return this.disposed ? undefined : this.warmUp();
@@ -339,10 +353,16 @@ export class World {
     return this.jobs.size;
   }
 
-  setQuality(preset: QualityPreset): void {
-    if (preset === this.preset) return;
+  /** In the emergency gear below "low". */
+  get lite(): boolean {
+    return this.isLite;
+  }
+
+  setQuality(preset: QualityPreset, emergency = false): void {
+    if (preset === this.preset && emergency === this.isLite) return;
     this.preset = preset;
-    this.q = QUALITY[preset];
+    this.isLite = emergency && preset === 'low';
+    this.q = this.isLite ? lite(QUALITY[preset]) : QUALITY[preset];
     this.scale = 1;
     this.applyPixelRatio();
     const shadows = this.q.shadowMap > 0;
@@ -350,6 +370,9 @@ export class World {
       this.renderer.shadowMap.enabled = shadows;
       this.sun.castShadow = shadows;
     }
+    // riders are built with or without a cast shadow: the next frame makes them anew
+    for (const av of this.avatars.values()) av.dispose();
+    this.avatars.clear();
     if (shadows) {
       this.sun.shadow.mapSize.setScalar(this.q.shadowMap);
       this.sun.shadow.map?.dispose();
@@ -359,6 +382,13 @@ export class World {
     this.features.setQuality(featureQuality(this.q));
     this.strip.setQuality(stripQuality(this.q));
     this.scan.d = NaN;
+  }
+
+  /** Wind at rider height (m/s, x east, z south) and how wet the road is. */
+  get air(): { x: number; z: number; wet: number } {
+    const w = worldUniforms.uWind.value;
+    const v = w.z * WIND_MPS;
+    return { x: w.x * v, z: w.y * v, wet: worldUniforms.uWet.value };
   }
 
   setWeather(w: WeatherSetting): void {
@@ -497,7 +527,7 @@ export class World {
     this.jobs.run(Math.max(now + 0.5, Math.min(now + budget, start + budget + 6)));
 
     this.renderer.render(this.scene, this.camera);
-    if (!this.isReady && this.assetsLoaded && this.frames > 2 && (this.settled || this.frames > 900)) {
+    if (!this.isReady && this.assetsLoaded && this.frames > 2 && (this.settled || start - this.born > LOADING_MAX_MS)) {
       this.isReady = true;
       this.markReady();
     }
@@ -551,7 +581,7 @@ export class World {
       seen.add(r.id);
       let av = this.avatars.get(r.id);
       if (!av) {
-        av = new Avatar(r.color, own ? undefined : r.name, this.q.shadowMap > 0);
+        av = new Avatar(r.color, own ? undefined : r.name, this.q.shadowMap > 0 && !this.q.shadowStatic);
         this.avatars.set(r.id, av);
         this.scene.add(av.root);
       }
@@ -563,7 +593,8 @@ export class World {
         cadence: r.cadence,
         speed: r.speed,
         gradePct: pos.slope * 100,
-        curvature: this.path.curvature(r.d, 5) * r.direction,
+        // lean into the bend a moment before it starts
+        curvature: this.path.curvature(r.d + r.speed * 0.4 * r.direction, 5) * r.direction,
         powerW: r.powerW ?? (r.cadence > 0 ? 180 : 0),
         braking: r.braking ?? false,
         wind: wind.z * (wind.x * -pos.fwd.x + wind.y * -pos.fwd.z),
@@ -592,6 +623,18 @@ export class World {
       const f = this.rig.camera.getWorldDirection(new THREE.Vector3());
       const c = new THREE.Vector3(p.x + f.x * SHADOW_M * 0.6, p.y, p.z + f.z * SHADOW_M * 0.6);
       c.set(Math.round(c.x / texel / 8) * texel * 8, Math.round(c.y), Math.round(c.z / texel / 8) * texel * 8);
+      const map = this.renderer.shadowMap;
+      map.autoUpdate = !this.q.shadowStatic;
+      if (this.q.shadowStatic) {
+        // redraw after some riding, and once whatever was being built has arrived
+        const moved = !(Math.abs(this.lastD - this.shadowAt) < SHADOW_STEP_M);
+        const arrived = this.jobs.size === 0 && this.shadowPending;
+        if (this.jobs.size) this.shadowPending = true;
+        if (!moved && !arrived && this.frames % 90 !== 0) return;
+        if (arrived) this.shadowPending = false;
+        this.shadowAt = this.lastD;
+        map.needsUpdate = true;
+      }
       this.sun.target.position.copy(c);
       this.sun.position.copy(c).addScaledVector(dir, 150);
     } else {

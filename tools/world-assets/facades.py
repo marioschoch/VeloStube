@@ -71,10 +71,10 @@ def detail_images() -> dict[str, bpy.types.Image]:
 # kind: (detail image, colour contrast, bump distance m)
 KINDS = {
     "plaster": ("plaster", 0.12, 0.007),
-    "wood_h": ("grain_h", 1.0, 0.008),
-    "wood_v": ("grain_v", 1.0, 0.008),
-    "stone": ("stone", 0.42, 0.02),
-    "clay": ("fine", 0.6, 0.006),
+    "wood_h": ("grain_h", 0.4, 0.004),
+    "wood_v": ("grain_v", 0.4, 0.004),
+    "stone": ("stone", 0.3, 0.014),
+    "clay": ("fine", 0.3, 0.004),
     "metal": ("metal", 0.30, 0.004),
     "flat": ("fine", 0.12, 0.0),
 }
@@ -143,6 +143,11 @@ def show(mats, which: str) -> None:
 
 
 # ---------------------------------------------------------------- modelling
+
+
+def warm(t: float):
+    """Tone between neutral (0) and warm (1)."""
+    return (1.0, 1.0 - 0.07 * t, 1.0 - 0.17 * t)
 
 
 def grey(v: float, tint=(1.0, 1.0, 1.0)):
@@ -226,7 +231,7 @@ class Module:
 
     # -- building blocks
 
-    def wall(self, holes=(), kind="plaster", col=None, mask=TINT, thick=0.3, accent=0.0):
+    def wall(self, holes=(), kind="plaster", col=None, mask=TINT, thick=0.3, accent=0.0, y0=0.0):
         """Flat wall with rectangular holes (x0, x1, z0, z1), split into boxes on the hole grid."""
         xs = sorted({0.0, M, *(h[0] for h in holes), *(h[1] for h in holes)})
         zs = sorted({0.0, M, *(h[2] for h in holes), *(h[3] for h in holes)})
@@ -235,7 +240,7 @@ class Module:
                 cx, cz = (xs[i] + xs[i + 1]) / 2, (zs[j] + zs[j + 1]) / 2
                 if any(h[0] < cx < h[1] and h[2] < cz < h[3] for h in holes):
                     continue
-                self.box(xs[i], xs[i + 1], zs[j], zs[j + 1], 0, thick, kind, col, mask, accent)
+                self.box(xs[i], xs[i + 1], zs[j], zs[j + 1], y0, thick, kind, col, mask, accent)
 
     def room(self, x0, x1, z0, z1, y=0.75, tone=0.05, curtain="sides"):
         """Dark interior with curtains behind the glass."""
@@ -340,19 +345,17 @@ class Module:
         n = round(M / h)
         for i in range(n):
             z0, z1 = i * h, (i + 1) * h
-            cuts = [0.0, M]
             spans = [(0.0, M)]
             for hx0, hx1, hz0, hz1 in holes:
                 if hz0 < z1 - 0.01 and hz1 > z0 + 0.01:
                     spans = [s for a, b in spans for s in ((a, min(b, hx0)), (max(a, hx1), b)) if s[1] - s[0] > 0.01]
-            del cuts
             tone = PAINT * self.r.uniform(0.72, 1.16)
-            hue = (1.0, self.r.uniform(0.93, 1.02), self.r.uniform(0.84, 1.0))
+            hue = warm(self.r.random())
             off = self.rnd_off()
             for a, b in spans:
                 self.box(a - 0.01 if (a, b) == (0.0, M) else a, b + 0.01 if (a, b) == (0.0, M) else b, z0 + 0.004, z1 - 0.006, y, 0.3,
                          "wood_h", grey(tone, hue), off=off, ch=0.018)  # fmt: skip
-        self.box(-0.1, M + 0.1, 0, M, 0.05, 0.3, "flat", grey(0.05)) if not holes else None
+        self.wall(holes, "flat", grey(0.08), y0=0.03)
 
     def boards_v(self, w=0.2, holes=(), batten=True, z0=0.0, z1=M, x0=0.0, x1=M, y=0.0, weather=0.3):
         n = round((x1 - x0) / w)
@@ -364,7 +367,7 @@ class Module:
                 if hx0 < b - 0.01 and hx1 > a + 0.01:
                     spans = [s for p, q in spans for s in ((p, min(q, hz0)), (max(p, hz1), q)) if s[1] - s[0] > 0.01]
             tone = PAINT * self.r.uniform(1 - weather, 1 + weather * 0.45)
-            hue = (1.0, self.r.uniform(0.94, 1.03), self.r.uniform(0.86, 1.04))
+            hue = warm(self.r.random())
             off = self.rnd_off()
             for p, q in spans:
                 self.box(a + 0.004, b - 0.004, p, q, y + self.r.uniform(0, 0.006), y + 0.1, "wood_v", grey(tone, hue),
@@ -393,7 +396,7 @@ class Module:
                 xa, xb, za, zb = x + 0.01, x + w - 0.01, z + 0.01, z + h - 0.01
                 p = [(xa + j(), za + j()), (xb - j(), za + j()), (xb - j(), zb - j()), (xa + j(), zb - j())]
                 t = PAINT * r.uniform(*tone)
-                hue = (1.0, r.uniform(0.95, 1.0), r.uniform(0.84, 1.0))
+                hue = warm(self.r.random())
                 off = self.rnd_off()
                 d = y - r.uniform(0, 0.03)
                 c = 0.025
@@ -544,21 +547,20 @@ def riegel_frame(m: Module, holes, braces: str):
     m.box(-0.1, M + 0.1, 0.0, 0.19, col=c(), ch=0.01, **kw)
     m.box(-0.1, M + 0.1, 2.83, 3.0, col=c(), ch=0.01, **kw)
     m.box(-0.09, 0.09, 0.19, 2.83, col=c(), ch=0.01, **kv)
-    m.box(M - 0.09, M + 0.09, 0.19, 2.83, col=grey(0), ch=0.01, **kv) if False else None
     b = dict(kv, y0=-0.014)
     if braces == "plain":
         m.box(1.42, 1.58, 0.19, 2.83, col=c(), ch=0.01, **kv)
         m.beam(0.12, 0.2, 1.42, 2.8, 0.15, col=c(), **b)
-        m.beam(2.88, 0.2, 1.58, 2.8, 0.15, col=c(), **b)
+        m.beam(2.88, 0.2, 1.58, 2.8, 0.15, col=c(), **dict(b, y0=-0.0125))
         m.box(0.09, 1.42, 1.42, 1.56, col=c(), ch=0.01, **dict(kw, y0=-0.012))
         m.box(1.58, 2.91, 1.42, 1.56, col=c(), ch=0.01, **dict(kw, y0=-0.012))
     else:
         for a in (0.78, 2.22):
             m.box(a - 0.075, a + 0.075, 0.19, 2.83, col=c(), ch=0.01, **kv)
-        m.box(0.09, M - 0.09, 0.82, 0.96, col=c(), ch=0.01, **kw)
-        m.box(0.85, 2.15, 2.3, 2.44, col=c(), ch=0.01, **kw)
+        m.box(0.09, M - 0.09, 0.82, 0.96, col=c(), ch=0.01, **dict(kw, y0=-0.0205, y1=0.105))
+        m.box(0.85, 2.15, 2.3, 2.44, col=c(), ch=0.01, **dict(kw, y0=-0.0205, y1=0.105))
         m.beam(0.85, 0.2, 2.15, 0.82, 0.12, col=c(), **b)
-        m.beam(2.15, 0.2, 0.85, 0.82, 0.12, col=c(), **b)
+        m.beam(2.15, 0.2, 0.85, 0.82, 0.12, col=c(), **dict(b, y0=-0.011))
         m.beam(0.1, 1.0, 0.72, 2.8, 0.12, col=c(), **b)
         m.beam(2.9, 1.0, 2.28, 2.8, 0.12, col=c(), **b)
 
@@ -682,7 +684,7 @@ def barn_door(m: Module):
         a, b = sorted((cx + s * 0.03, cx + s * (r_ - 0.05)))
         for z in (0.35, 1.45):
             m.box(a, b, z, z + 0.14, 0.05, 0.1, "wood_h", grey(PAINT * 0.75), ch=0.01)
-        m.beam(a if s > 0 else b, 0.45 if True else 0, b if s > 0 else a, 1.48, 0.12, 0.055, 0.1, kind="wood_h",
+        m.beam(a if s > 0 else b, 0.45, b if s > 0 else a, 1.48, 0.12, 0.055, 0.1, kind="wood_h",
                col=grey(PAINT * 0.72))  # fmt: skip
         for z in (0.39, 1.49):
             m.box(*sorted((cx + s * (r_ - 0.6), cx + s * (r_ - 0.02))), z, z + 0.05, 0.03, 0.06, "flat", (0.04, 0.04, 0.04), KEEP)
@@ -700,7 +702,7 @@ def curtain_wall(m: Module):
     for i in range(14):
         z = 2.85 - i * 0.07
         m.box(1.03, 1.97, z, z + 0.045, 0.2, 0.22, "metal", (0.42, 0.42, 0.41), 0.2)
-    for x in (0.0, 1.0, 2.0, 3.0):
+    for x in (0.0, 1.0, 2.0):
         m.box(x - 0.03, x + 0.03, 0, M, -0.05, 0.12, ch=0.006, **fr)
     for z in (0.03, 0.62, 2.9):
         m.box(-0.1, M + 0.1, z - 0.03, z + 0.03, -0.02, 0.12, ch=0.006, **fr)
@@ -713,7 +715,7 @@ def corrugated(m: Module):
     for i in range(n * k + 1):
         x = M * i / (n * k)
         t = (i % k) / k
-        y = -0.03 * min(1, max(0, 2.2 * (0.5 - abs(2 * abs(t - 0.5) - 0.5)) if False else 1.6 * math.sin(2 * math.pi * t)))
+        y = -0.03 * min(1, max(0, 1.6 * math.sin(2 * math.pi * t)))
         v += [(x, y, 0.0), (x, y, M)]
     for i in range(n * k):
         f.append((2 * i, 2 * i + 2, 2 * i + 3, 2 * i + 1))
@@ -763,7 +765,7 @@ def roof_tiles(m: Module, nx: int, nz: int, rounded: bool, vary: float, kind="cl
             z = j * h
             g = 0.006
             t = PAINT * m.r.uniform(1 - vary, 1 + vary * 0.5)
-            hue = (1.0, m.r.uniform(0.9, 1.04), m.r.uniform(0.85, 1.05))
+            hue = warm(m.r.random())
             y0 = -lift + m.r.uniform(-0.006, 0.006)
             if rounded:
                 p = [(x + g, z + 0.3 * h), (x + 0.2 * w, z + 0.08 * h), (x + 0.5 * w, z), (x + 0.8 * w, z + 0.08 * h),
@@ -801,13 +803,13 @@ def gravel(m: Module):
     for _ in range(5200):
         t = r.uniform(0.22, 0.52)
         m.ball(r.uniform(0, M), r.uniform(-0.01, 0.0), r.uniform(0, M), r.uniform(0.016, 0.034), grey(t, (1, 0.97, 0.91)))
-    for _ in range(26):  # sedum patches
-        cx, cz, rad = r.uniform(0, M), r.uniform(0, M), r.uniform(0.08, 0.32)
+    for _ in range(12):  # sedum patches
+        cx, cz, rad = r.uniform(0, M), r.uniform(0, M), r.uniform(0.06, 0.2)
         for _ in range(int(260 * rad)):
             a, d = r.uniform(0, 6.28), rad * math.sqrt(r.random())
             g = r.uniform(0.6, 1.2)
             m.ball((cx + d * math.cos(a)) % M, -0.02, (cz + d * math.sin(a)) % M, r.uniform(0.02, 0.045),
-                   (0.15 * g, 0.17 * g, 0.07 * g))  # fmt: skip
+                   (0.2 * g, 0.2 * g, 0.12 * g))  # fmt: skip
 
 
 def trim(m: Module):
@@ -954,7 +956,7 @@ def main() -> None:
             save_image(os.path.join(preview, f"{i:02d}-{name}.png"), np.concatenate([np.concatenate([c, c], 1), np.concatenate([k, k], 1)], 0))
     if not only:
         # mask as grey + accent in separate halves: chroma subsampling would blur a coloured image
-        save_image(out("facades.webp"), np.concatenate(rgb), 88)
+        save_image(out("facades.webp"), np.concatenate(rgb), 93)
         ks = np.concatenate(mask)
         save_image(out("facades-mask.webp"), np.concatenate([ks[..., 0], ks[..., 1]], 1), 80)
     if os.path.exists(tmp):

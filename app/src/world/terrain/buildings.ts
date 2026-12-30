@@ -143,14 +143,14 @@ const PLASTER_OLD = pal(
   0xeedcb0,
   0xb7c4c9,
   0xe9e2d4,
-  0xd98f6c,
-  0xdfb562,
+  0xd3a083,
+  0xdfbf80,
   0xc9b59a,
 );
 const PLASTER_MODERN = pal(0xf2f0ea, 0xe7e4dc, 0xd6d2c8, 0xc9c1b2, 0xf5f4f0, 0xb5aea2, 0xdcd0bb);
-const TIMBER = pal(0x8a5a34, 0x6f452a, 0xa56f3d, 0x5a3824, 0x7c5233, 0xb27f4a);
-const TIMBER_GREY = pal(0x7a6f62, 0x6a5a4a, 0x8b7f70, 0x5f4a38, 0x7d6650);
-const ROOF_CLAY = pal(0x9a5138, 0x8a4631, 0xa65f41, 0x7b4030, 0x94573f, 0xb06a48);
+const TIMBER = pal(0x9c6b43, 0x7f543a, 0xb07e4e, 0x6b4833, 0x8d6242, 0xbc8c5a);
+const TIMBER_GREY = pal(0x8f8476, 0x7f6e5d, 0xa09484, 0x745d49, 0x927a62);
+const ROOF_CLAY = pal(0x86594a, 0x7a5042, 0x936753, 0x6d4a40, 0x82604f, 0x9b705a);
 const ROOF_DARK = pal(0x5c5753, 0x4e4a48, 0x6a5f57, 0x57504b);
 const ROOF_SHINGLE = pal(0x6e655c, 0x7b7167, 0x5e5650, 0x857a6e);
 const ROOF_METAL = pal(0x8d9396, 0x6f7679, 0x7e4a3a, 0xa3a7a6);
@@ -161,7 +161,7 @@ const STONE_GREY = lin(0xb3afa4);
 const CONCRETE = lin(0xb4b1a9);
 const GOLD = lin(0xd8b04a);
 const COPPER = lin(0x7fa392);
-const SPIRE = pal(0x7a3f30, 0x57504b, 0x6b4a3c);
+const SPIRE = pal(0x6f463b, 0x57504b, 0x65493e);
 const SOFFIT_WOOD = lin(0x9a7550);
 
 // ---------------------------------------------------------------- neighbourhood
@@ -182,10 +182,12 @@ function pointInPts(p: Float64Array, e: number, n: number): boolean {
 /** Spatial index over buildings: how densely built a place is, party walls, parts nested in other parts. */
 export class BuildingContext {
   private readonly cells = new Map<number, number[]>();
+  /** Number of centroids per cell. */
+  private readonly density = new Map<number, number>();
   private readonly index = new Map<Building, number>();
   /** Per building: centroid E, N, area. */
   private readonly geo: Float64Array;
-  /** Share of the ground within 50 m that is built on, number of buildings there (result of `surroundings`). */
+  /** Result of `surroundings`: share of the ground within 50 m that is built on, buildings on the 4 ha around. */
   coverage = 0;
   count = 0;
 
@@ -215,6 +217,11 @@ export class BuildingContext {
       this.geo[b * 3 + 1] = (sn * 2) / p.length;
       this.geo[b * 3 + 2] = Math.abs(a / 2);
       this.index.set(all[b]!, b);
+      const home = ctxKey(
+        Math.floor(this.geo[b * 3]! / CTX_CELL),
+        Math.floor(this.geo[b * 3 + 1]! / CTX_CELL),
+      );
+      this.density.set(home, (this.density.get(home) ?? 0) + 1);
       for (let i = Math.floor(e0 / CTX_CELL); i <= Math.floor(e1 / CTX_CELL); i++)
         for (let j = Math.floor(n0 / CTX_CELL); j <= Math.floor(n1 / CTX_CELL); j++) {
           const k = ctxKey(i, j);
@@ -229,7 +236,6 @@ export class BuildingContext {
   surroundings(e: number, n: number): void {
     const R = 50;
     let sum = 0;
-    let count = 0;
     for (let i = Math.floor((e - R) / CTX_CELL); i <= Math.floor((e + R) / CTX_CELL); i++)
       for (let j = Math.floor((n - R) / CTX_CELL); j <= Math.floor((n + R) / CTX_CELL); j++) {
         const list = this.cells.get(ctxKey(i, j));
@@ -241,11 +247,14 @@ export class BuildingContext {
           if (Math.floor(be / CTX_CELL) !== i || Math.floor(bn / CTX_CELL) !== j) continue;
           if (Math.abs(be - e) > R || Math.abs(bn - n) > R) continue;
           sum += this.geo[b * 3 + 2]!;
-          count++;
         }
       }
     this.coverage = sum / (4 * R * R);
-    this.count = count;
+    this.count = 0;
+    const ci = Math.floor(e / CTX_CELL);
+    const cj = Math.floor(n / CTX_CELL);
+    for (let i = ci - 2; i <= ci + 2; i++)
+      for (let j = cj - 2; j <= cj + 2; j++) this.count += this.density.get(ctxKey(i, j)) ?? 0;
   }
 
   /** Height of the tallest other building standing at a point, 0 if none. */
@@ -623,7 +632,7 @@ const wings = new Float64Array(4 * 5);
 const pick = <T>(a: readonly T[], r: number): T => a[Math.min(a.length - 1, Math.floor(r * a.length))]!;
 const clamp = (x: number, a: number, b: number) => (x < a ? a : x > b ? b : x);
 
-class Builder {
+/** test */ export class Builder {
   private n = 0;
   private R: () => number = Math.random;
   private lod: 0 | 1 = 0;
@@ -834,7 +843,7 @@ class Builder {
     this.ctx.surroundings(e, nn);
     const { coverage, count } = this.ctx;
     if (b.kind === BUILDING_KIND.highRise || h > 27) return area > 2500 ? 'office' : 'highRise';
-    const rural = count < 9;
+    const rural = count < 16 && coverage < 0.16;
     // slowly varying taste of the neighbourhood, mixed with the owner's
     const region = valueNoise(e / 170, nn / 170, this.seed + 5);
     const taste = region * 0.65 + R() * 0.35;
@@ -1216,9 +1225,11 @@ class Builder {
         out.use(L.garage === k.door ? plainG : winG === L.shop ? L.winShutter : winG, base, 1, k.accent);
         this.row(len, bays, margin, bottom, y0, off, -1, 0, plainG, base);
       }
-      out.use(k.plinth, k.plinth === L.stone ? STONE_GREY : plinthColor);
-      out.shade(0.7, 0.9);
-      this.panel(0, len, lowest, bottom, 0, len / MODULE_M, (lowest - bottom) / MODULE_M, 0);
+      if (lowest < bottom - 0.02) {
+        out.use(k.plinth, k.plinth === L.stone ? STONE_GREY : plinthColor);
+        out.shade(0.7, 0.9);
+        this.panel(0, len, lowest, bottom, 0, len / MODULE_M, (lowest - bottom) / MODULE_M, 0);
+      }
 
       if (flat) {
         this.hallWall(i, len, top);
@@ -1241,7 +1252,8 @@ class Builder {
 
       // ground floor: window bays with the door, shops, garage
       const gTop = y0 + fh;
-      const hasDoor = i === this.front && lod === 0 && drop < 1.6 && drop > -0.8;
+      const atFront = i === this.front || (k.style === 'farm' && i === this.front + 1);
+      const hasDoor = atFront && lod === 0 && drop < 1.6 && drop > -0.8;
       const shops = k.style === 'oldTown' && i === this.front && this.shop && drop < 0.9;
       const single = floors === 1;
       if (k.style === 'church') {
@@ -1595,7 +1607,7 @@ class Builder {
     const len = (Math.hypot(c[2]! - c[0]!, c[3]! - c[1]!) + Math.hypot(c[4]! - c[6]!, c[5]! - c[7]!)) / 2;
     const wid = (Math.hypot(c[6]! - c[0]!, c[7]! - c[1]!) + Math.hypot(c[4]! - c[2]!, c[5]! - c[3]!)) / 2;
     const th = lod ? 0.02 : k.thick;
-    const y = yE + th;
+    const y = yE + k.thick;
     const s0 = -e0 / len;
     const s1 = 1 + e1 / len;
     const t0 = -o0 / wid;
@@ -1984,6 +1996,79 @@ class Builder {
     return true;
   }
 
+  /** Adds corners where the walls cross the line u = at (dwelling | barn). */
+  private cutRing(at: number): void {
+    for (let i = 0; i < this.n; i++) {
+      const j = (i + 1) % this.n;
+      const a = pu[i]! - at;
+      const b = pu[j]! - at;
+      if (a * b >= 0 || Math.min(Math.abs(a), Math.abs(b)) < 1 || this.n >= MAX_PTS - 1) continue;
+      const t = a / (a - b);
+      for (let m = this.n; m > i + 1; m--) for (const x of [pu, pw, pg, party]) x[m] = x[m - 1]!;
+      const w = pw[i]! + (pw[j === 0 ? 0 : i + 2]! - pw[i]!) * t;
+      const g = pg[i]! + (pg[j === 0 ? 0 : i + 2]! - pg[i]!) * t;
+      pu[i + 1] = at;
+      pw[i + 1] = w;
+      pg[i + 1] = g;
+      party[i + 1] = party[i]!;
+      this.n++;
+      if (this.front > i) this.front++;
+      i++;
+    }
+  }
+
+  /** Irregular footprints: roof slopes rise from every wall to a flat top. */
+  private skirtRoof(top: number, total: number): boolean {
+    const { out, n, lod } = this;
+    const k = look;
+    // as deep as the footprint allows
+    let d = 3.6;
+    while (d > 0.7 && !this.inset(d)) d *= 0.72;
+    if (d <= 0.7) return false;
+    const rise = Math.min(k.pitch * d, total - 2.6);
+    if (rise < 0.4) return false;
+    const paint = k.roof === L.gravel ? CONCRETE : k.roofPaint;
+    k.roof = k.roof === L.gravel ? L.clay : k.roof;
+    const yE = top - rise;
+    this.wallTop = yE;
+    this.walls(yE, 0.76, k.base);
+    this.pitched = true;
+    this.inset(d);
+    tmpU.set(inU.subarray(0, n));
+    tmpW.set(inW.subarray(0, n));
+    const slope = rise / d;
+    let shared = false;
+    for (let i = 0; i < n; i++) if (party[i]! > 0) shared = true;
+    const o = shared ? 0.12 : k.eaves;
+    if (!this.inset(-o)) {
+      inU.set(pu.subarray(0, n));
+      inW.set(pw.subarray(0, n));
+    }
+    const ye = yE - slope * o + 0.12;
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      out.use(k.roof, paint);
+      q(0, inU[i]!, ye, inW[i]!);
+      q(1, inU[j]!, ye, inW[j]!);
+      q(2, tmpU[j]!, top, tmpW[j]!);
+      q(3, tmpU[i]!, top, tmpW[i]!);
+      out.facet(4, 0, 1, 0);
+      if (lod) continue;
+      out.use(L.timber, k.trim);
+      out.wall(inU[i]!, inW[i]!, inU[j]!, inW[j]!, ye - 0.16, ye, 0, 1, 0, 0.05);
+      out.use(L.timber, k.soffit, 0.6);
+      q(0, inU[i]!, ye - 0.16, inW[i]!);
+      q(1, inU[j]!, ye - 0.16, inW[j]!);
+      q(2, pu[j]!, yE, pw[j]!);
+      q(3, pu[i]!, yE, pw[i]!);
+      out.facet(4, 0, -1, 0);
+    }
+    out.use(k.roof, paint);
+    this.lid(tmpU, tmpW, top);
+    if (!lod) this.facade(yE, 'flat');
+    return true;
+  }
+
   /** Horizontal lid over a ring. */
   private lid(u: Float64Array, w: Float64Array, y: number): void {
     const n = this.n;
@@ -2087,10 +2172,12 @@ class Builder {
       } else count = this.split(area);
       if (!count) shape = 'flat';
       else if (wid > 24 && k.style !== 'industrial') shape = 'flat';
-      if (shape === 'flat') k.roof = k.roof === L.metal ? L.metal : L.gravel;
+      if (shape === 'flat' && count) k.roof = k.roof === L.metal ? L.metal : L.gravel;
     }
     const total = top - this.y0;
+    if (k.style === 'farm') this.cutRing(this.barnU + this.barnDir * this.barnSplit);
 
+    if (!count && k.roofShape !== 'flat' && wid <= 24 && this.skirtRoof(top, total)) return;
     if (shape === 'flat') {
       this.flatBody(area, top, total);
       return;
@@ -2125,9 +2212,9 @@ class Builder {
     let o1: number = k.eaves;
     let e0: number = k.verge;
     let e1: number = k.verge;
-    for (let i = 0; i < n; i++) {
+    for (let i = 0; i < this.n; i++) {
       if (party[i]! < b.h * 0.45) continue;
-      const j = (i + 1) % n;
+      const j = (i + 1) % this.n;
       const mu = (pu[i]! + pu[j]!) / 2;
       const mw = (pw[i]! + pw[j]!) / 2;
       // which side of the roof quad is this wall on?
@@ -2925,7 +3012,7 @@ const FRAGMENT_SURFACE = /* glsl */ `
       vec3 r = reflect(V, N);
       float fresnel = 0.09 + 0.6 * pow(1.0 - clamp(-dot(V, N), 0.0, 1.0), 4.0);
       vec3 sky = skyRadiance(normalize(vec3(r.x, abs(r.y) + 0.04, r.z)));
-      totalEmissiveRadiance += fGlass * sky * fresnel * (r.y < -0.05 ? 0.35 : 1.0);
+      totalEmissiveRadiance += fGlass * sky * fresnel * mix(0.35, 1.0, smoothstep(-0.25, 0.05, r.y));
       if (uDusk > 0.01) {
         float lit = step(fract(fCell * 13.7), 0.55) * smoothstep(fract(fCell * 5.1) * 0.7, 1.0, uDusk);
         totalEmissiveRadiance += fGlass * lit * mix(vec3(1.0, 0.52, 0.2), vec3(1.0, 0.72, 0.42), fract(fCell * 3.3))
@@ -3008,10 +3095,7 @@ export function loadFacades(): Promise<void> {
     t.minFilter = THREE.LinearMipmapLinearFilter;
     t.generateMipmaps = true;
     t.anisotropy = 4;
-    // the pixels are on the GPU after the first upload: free the copy in memory
-    t.onUpdate = () => {
-      (t.image as { data: Uint8Array | null }).data = null;
-    };
+    // the pixels stay in memory: every ride has its own renderer and uploads them again
     t.needsUpdate = true;
     createBuildingMaterial();
     facadeUniforms.uFacade.value!.dispose();

@@ -7,7 +7,7 @@
  */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { worldMaterial, worldUniforms } from './atmosphere';
+import { worldMaterial } from './atmosphere';
 import { BONES, RiderPose, type RiderMotion } from './rider/pose';
 
 export type { RiderMotion } from './rider/pose';
@@ -87,8 +87,6 @@ function riderMaterial(u: RiderUniforms): THREE.MeshStandardMaterial {
           varying vec2 vSurface;
           varying vec3 vRest;
           uniform vec3 uRiderColor;
-          uniform vec3 uHaze;
-          uniform vec3 uHazeSun;
           uniform float uTime;
           uniform float uFlutter;
           ${DITHER}`,
@@ -186,7 +184,7 @@ function blobShadow(): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> 
       for (let x = 0; x < 64; x++) {
         const u = (x - 31.5) / 32;
         const v = (y - 63.5) / 64;
-        const body = Math.exp(-((u / 0.42) ** 2) - (v / 0.5) ** 2);
+        const body = Math.exp(-((u / 0.32) ** 2) - (v / 0.5) ** 2);
         // darker streak where the tyres touch the road
         const line = Math.exp(-((u / 0.1) ** 2)) * Math.exp(-((v / 0.42) ** 4));
         const edge = Math.max(0, 1 - Math.max(Math.abs(u), Math.abs(v)) ** 6);
@@ -272,7 +270,7 @@ export class Avatar {
   }
 
   readonly root = new THREE.Group();
-  /** Soft contact shadow for quality levels without shadow maps; hidden by default. */
+  /** Soft contact shadow for quality levels without shadow maps. */
   readonly blob = blobShadow();
   readonly pose: RiderPose;
   opacity = 1;
@@ -289,7 +287,12 @@ export class Avatar {
   private far = false;
   private disposed = false;
 
-  constructor(color: string, name?: string) {
+  /** `shadows`: the world draws shadow maps; without them the rider gets the blob. */
+  constructor(
+    color: string,
+    name?: string,
+    private readonly shadows = true,
+  ) {
     this.color = new THREE.Color(/^#[0-9a-f]{3,8}$/i.test(color) ? color.slice(0, 7) : '#e63946');
     this.uniforms = {
       uRiderColor: { value: this.color },
@@ -301,7 +304,7 @@ export class Avatar {
     this.spokes = spokesMaterial(this.uniforms);
     this.pose = new RiderPose((count++ * 0.618) % 1);
     this.skeleton = new PoseSkeleton(this.pose.matrices);
-    this.blob.visible = false;
+    this.blob.visible = !shadows;
     this.pitch.add(this.tilt, this.blob);
     this.root.add(this.pitch);
     if (name) this.setName(name);
@@ -319,8 +322,7 @@ export class Avatar {
       mesh.bindMode = THREE.DetachedBindMode;
       mesh.bind(this.skeleton, new THREE.Matrix4());
       mesh.boundingSphere = boundingSphere();
-      mesh.castShadow = part !== 'spokes';
-      mesh.receiveShadow = part !== 'spokes';
+      mesh.castShadow = mesh.receiveShadow = this.shadows && part !== 'spokes';
       this.tilt.add(mesh);
       return mesh;
     };
@@ -383,9 +385,8 @@ export class Avatar {
     this.uniforms.uBlur.value = this.pose.spokeBlur;
     this.uniforms.uFlutter.value = this.pose.flutter;
     if (this.blob.visible) {
-      // away from the sun, further the more the rider leans
+      // under the centre of gravity, which leaves the contact line when the rider leans
       this.blob.position.x = -this.pose.lean * 0.35;
-      this.blob.rotation.y = 0;
     }
   }
 
@@ -399,5 +400,3 @@ export class Avatar {
     this.blob.material.dispose();
   }
 }
-
-void worldUniforms;

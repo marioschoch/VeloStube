@@ -1449,6 +1449,11 @@ table.list tr.clickable:hover td {
   width: 100%;
   height: 100%;
   display: block;
+  opacity: 0;
+  transition: opacity 0.9s ease;
+}
+.world-canvas.world-ready {
+  opacity: 1;
 }
 
 .leaflet-container {

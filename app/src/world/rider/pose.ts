@@ -19,8 +19,8 @@ export interface RiderMotion {
   curvature: number;
   powerW: number;
   /** 0..1 */
-  braking: number;
-  /** m/s of headwind, optional: strengthens the flutter of the jersey */
+  braking: number | boolean;
+  /** Headwind -1..1 (strength of the world's wind against the rider): the jersey flutters more. */
   wind?: number;
 }
 
@@ -320,7 +320,7 @@ export class RiderPose {
     this.pedalling.step(this.isPedalling ? 1 : 0, 6, dt);
     this.standing.step(this.isStanding ? 1 : 0, 5, dt);
     this.tucked.step(this.isTucked ? 1 : 0, 3.2, dt);
-    this.braking.step(clamp(m.braking || 0, 0, 1), 7, dt);
+    this.braking.step(clamp(Number(m.braking) || 0, 0, 1), 7, dt);
     const stop = this.stillFor > 0.35;
     this.stopped.step(stop ? 1 : 0, stop ? 5 : 7, dt);
     this.footDown.step(stop ? 1 : 0, stop ? 6 : 9, dt);
@@ -346,7 +346,7 @@ export class RiderPose {
     this.breathPhase += mix(1.7, 4.6, smooth(1, 6, wkg)) * dt;
     this.wheel = (this.wheel + (speed / WHEEL_RADIUS) * dt) % TAU;
     this.spokeBlur = smooth(2, 6.5, speed);
-    this.flutter = smooth(6, 20, speed + (m.wind ?? 0));
+    this.flutter = smooth(6, 20, speed + 12 * (m.wind ?? 0));
     this.turnCranks(dt, cadence);
     this.solve();
   }
@@ -375,7 +375,7 @@ export class RiderPose {
     this.isTucked =
       !this.isPedalling &&
       speed > (this.isTucked ? 11 : 12.5) &&
-      (m.braking || 0) < 0.15 &&
+      (Number(m.braking) || 0) < 0.15 &&
       Math.abs(this.leanS.x) < (this.isTucked ? 24 : 18) * DEG;
 
     this.stillFor = speed < 0.35 && !this.isPedalling ? this.stillFor + dt : 0;

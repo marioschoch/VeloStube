@@ -249,7 +249,7 @@ function makeTreeMaterial(map: THREE.Texture): THREE.MeshLambertMaterial {
         '#include <normal_fragment_begin>',
         'vec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;',
       );
-      s.fragmentShader = lightFoliage(f, 0.3);
+      s.fragmentShader = lightFoliage(f, 0.45);
     },
     floraUniforms,
   );
@@ -356,7 +356,7 @@ function makeImpostorMaterial(
         '#include <normal_fragment_begin>',
         'vec3 normal = normalize((viewMatrix * vec4(nw, 0.0)).xyz);\nvec3 nonPerturbedNormal = normal;',
       );
-      s.fragmentShader = lightFoliage(f, 0.3);
+      s.fragmentShader = lightFoliage(f, 0.45);
     },
     {
       ...floraUniforms,
@@ -532,7 +532,8 @@ export function createTreeLod0(
   m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3).fill(1), 3);
   m.customDepthMaterial = a.treeDepthMaterial;
   m.castShadow = shadows;
-  m.receiveShadow = shadows;
+  // no self-shadowing: the baked occlusion does that job, and near and far trees stay equally bright
+  m.receiveShadow = false;
   m.count = 0;
   m.name = `trees-${kind}`;
   return m;

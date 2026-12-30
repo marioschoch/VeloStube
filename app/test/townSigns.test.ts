@@ -3,7 +3,7 @@ import { decodeTile } from '@/routes/terrain/mvt';
 import { settlementOf, townSigns, type En, type Place } from '@/routes/terrain/features';
 import { RouteCourse } from '@/routes/course';
 import type { ProcessedRoute } from '@/routes/model';
-import { townSignD } from '@/world/chunks';
+import { townSignD } from '@/world/signs';
 import { encodeTile } from './mvtEncode';
 
 const E0 = 2_600_000;

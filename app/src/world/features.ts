@@ -15,7 +15,13 @@ import {
 } from './flora';
 import { fbm, rng } from './rng';
 import type { Build, JobQueue } from './stream';
-import { buildingsJob, createBuildingMaterial, type BuildingStats } from './terrain/buildings';
+import {
+  type BuildingContext,
+  buildingsJob,
+  type BuildingStats,
+  createBuildingContext,
+  createBuildingMaterial,
+} from './terrain/buildings';
 import { COVER, type Building, type TerrainData } from './terrain/data';
 import type { TerrainManager } from './terrain/manager';
 import { ROAD_HALF, type TerrainSampler } from './terrain/sampler';
@@ -77,6 +83,7 @@ export class FeatureManager {
   private nearAt: { e: number; n: number; cells: number } | null = null;
   private flora: FloraAssets | null = null;
   private readonly buildingMat = createBuildingMaterial();
+  private readonly context: BuildingContext;
   readonly stats: BuildingStats = { buildings: 0, gable: 0, triangles: 0 };
 
   constructor(
@@ -90,6 +97,7 @@ export class FeatureManager {
     private readonly jobs: JobQueue,
   ) {
     floraUniforms.uTreeLodDist.value = q.treeLod;
+    this.context = createBuildingContext(data.buildings);
     const push = <T>(map: Map<string, T[]>, k: string, x: T) => {
       const list = map.get(k);
       if (list) list.push(x);
@@ -204,7 +212,7 @@ export class FeatureManager {
       },
       this.seed,
       c.lod < 0 ? this.stats : undefined,
-      { lod },
+      { lod, context: this.context },
     );
     if (c.building) {
       c.building.removeFromParent();

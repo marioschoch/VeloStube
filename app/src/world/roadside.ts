@@ -65,7 +65,7 @@ class Scene {
   }
 
   /** A straight section from a to b, sheared so that it follows the slope while its posts stay upright. */
-  section(kind: PropKind, a: Spot, b: Spot, length: number): void {
+  section(kind: PropKind, a: Spot, b: Spot, length: number, tint = WHITE): void {
     const dx = b.x - a.x;
     const dz = b.z - a.z;
     const flat = Math.hypot(dx, dz) || 1;
@@ -76,7 +76,7 @@ class Scene {
       new THREE.Vector3((dx / flat) * f, (b.y - a.y) / length, (dz / flat) * f),
     );
     m.setPosition((a.x + b.x) / 2, (a.y + b.y) / 2 - 0.02, (a.z + b.z) / 2);
-    this.push(kind, m);
+    this.push(kind, m, tint);
   }
 
   animal(
@@ -131,6 +131,9 @@ class Scene {
     }
   }
 }
+
+/** Jura walls are pale limestone. */
+const LIMESTONE = new THREE.Color(1.75, 1.6, 1.35);
 
 /** People's clothes. */
 const CLOTHES = [0xffffff, 0xd8e4f0, 0xf0d8d0, 0xe0f0d8, 0xf4ecc8, 0xd6d0e8].map((c) => new THREE.Color(c));
@@ -199,7 +202,7 @@ function* furniture(s: Scene, d0: number, d1: number): Generator<void, void, voi
       if (place.roadDist(b.e, b.n) < ROAD_HALF + 2 || Math.abs(b.y - a.y) > 1.6) continue;
       if (place.obstacles.blocked(a.e, a.n, 1)) continue;
       const style = (f.id >>> 4) & 7;
-      if (q.y > 800 && q.y < 1700 && style < 3) s.section('stone_wall', a, b, 3);
+      if (q.y > 800 && q.y < 1700 && style < 3) s.section('stone_wall', a, b, 3, LIMESTONE);
       else if (style < 6) s.section('wooden_fence', a, b, 3);
       else if (d - last >= 5.9) {
         last = d;
@@ -339,7 +342,12 @@ function scene(s: Scene, d: number, side: number, lateral: number, roll: number)
       if (roll > 0.72) break;
       const kind: PropKind = tag < 128 ? 'hay_bale_round' : 'hay_bale_wrapped';
       const row = 0.42 + (tag & 1 ? Math.PI / 2 : 0);
-      s.herd(c, 5, 22, f.id, (x, z) => s.prop(kind, x, z, row + (R() - 0.5) * 0.3, 1, 0.04));
+      s.herd(c, 5, 22, f.id, (x, z) => {
+        // nobody leaves round bales on a slope
+        const y = place.ground(x, z);
+        const fall = Math.abs(place.ground(x + 3, z) - y) + Math.abs(place.ground(x, z + 3) - y);
+        if (fall < 0.5) s.prop(kind, x, z, row + (R() - 0.5) * 0.3, 1, 0.04 + fall * 0.2);
+      });
       if (tag % 5 === 0) {
         const w = near(9);
         if (s.claim(w.x, w.z, 0.6)) s.animal('farmer', 'stand', w.x, w.z, face);

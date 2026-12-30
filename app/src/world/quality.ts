@@ -8,6 +8,8 @@ export interface QualityConfig {
   antialias: boolean;
   /** Shadow map size, 0 = soft blob shadows only. */
   shadowMap: number;
+  /** Redraw the shadow map only every few metres: scenery only, riders get a soft blob. */
+  shadowStatic: boolean;
   /** Radius (m) of the fine ground tiles in front of the rider. */
   groundRadius: number;
   /** Radius (m) of trees and buildings in front of the rider. */
@@ -37,13 +39,14 @@ export const QUALITY: Record<QualityPreset, QualityConfig> = {
     pixelRatioMax: 1,
     minScale: 0.6,
     antialias: false,
-    shadowMap: 0,
+    shadowMap: 1024,
+    shadowStatic: true,
     groundRadius: 420,
     featureRadius: 1100,
     buildingDetail: 200,
     treeLod: 38,
     trees: 0.42,
-    plants: 70,
+    plants: 150,
     plantFade: [22, 38],
     farLod: [1300, 4000],
     skyWidth: 2048,
@@ -57,12 +60,13 @@ export const QUALITY: Record<QualityPreset, QualityConfig> = {
     minScale: 0.7,
     antialias: true,
     shadowMap: 1024,
+    shadowStatic: false,
     groundRadius: 600,
     featureRadius: 1700,
     buildingDetail: 300,
     treeLod: 65,
     trees: 0.55,
-    plants: 170,
+    plants: 320,
     plantFade: [35, 55],
     farLod: [2000, 6000],
     skyWidth: 4096,
@@ -76,12 +80,13 @@ export const QUALITY: Record<QualityPreset, QualityConfig> = {
     minScale: 0.75,
     antialias: true,
     shadowMap: 2048,
+    shadowStatic: false,
     groundRadius: 850,
     featureRadius: 2600,
     buildingDetail: 420,
     treeLod: 95,
     trees: 0.7,
-    plants: 340,
+    plants: 600,
     plantFade: [55, 85],
     farLod: [3000, 9000],
     skyWidth: 4096,
@@ -91,6 +96,26 @@ export const QUALITY: Record<QualityPreset, QualityConfig> = {
     precipitation: 5000,
   },
 };
+
+/**
+ * Emergency gear below "low" for graphics chips that cannot even hold that: same world, without shadows, with fewer
+ * plants and a shorter view of trees. Switched on by the governor and remembered on this computer.
+ */
+export function lite(q: QualityConfig): QualityConfig {
+  return {
+    ...q,
+    minScale: 0.5,
+    shadowMap: 0,
+    groundRadius: 340,
+    featureRadius: 750,
+    treeLod: 24,
+    trees: q.trees * 0.7,
+    plants: Math.round(q.plants * 0.4),
+    plantFade: [16, 28],
+    buildMs: 2,
+    precipitation: 500,
+  };
+}
 
 /** Behind the rider only this much (m) stays loaded: enough for the camera, everything else is freed at once. */
 export const KEEP_BEHIND_M = 90;

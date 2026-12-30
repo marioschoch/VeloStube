@@ -499,11 +499,13 @@ def person(o, tris=330) -> Mesh:
 # ---- vehicles ----
 
 
-def wheel(i, x, y, z, r, w, sides=14, rim=0xB4B8BC, rim_r=0.66, spokes=True, hub=0x3A3C3E):
+def wheel(i, x, y, z, r, w, sides=14, rim=0xB4B8BC, rim_r=0.66, spokes=True, hub=0x3A3C3E, closed=False):
     """Tyre and rim facing +x at the left side, mirrored for x < 0. _PART 10, _W = wheel index."""
     ty, rc = C(0x1B1B1D), C(rim)
     prof = [(0.0, 0.03), (rim_r * r * 0.28, 0.035), (rim_r * r, 0.012), (rim_r * r * 1.02, w * 0.5 - 0.004), (r * 0.93, w * 0.5), (r, w * 0.36), (r, -w * 0.36), (r * 0.9, -w * 0.5)]
     prof = [(a, b if k > 2 else b + w * 0.22) for k, (a, b) in enumerate(prof)]
+    if closed:
+        prof.append((0.0, -w * 0.25))
     ang = np.arange(sides) / sides * 2 * math.pi
     ms = []
     for k in range(len(prof) - 1):
@@ -514,7 +516,7 @@ def wheel(i, x, y, z, r, w, sides=14, rim=0xB4B8BC, rim_r=0.66, spokes=True, hub
             q = [(x0, r0 * math.cos(a), r0 * math.sin(a)), (x0, r0 * math.cos(b), r0 * math.sin(b)), (x1, r1 * math.cos(b), r1 * math.sin(b)), (x1, r1 * math.cos(a), r1 * math.sin(a))]
             o = len(P)
             P += q
-            F += [(o, o + 1, o + 2), (o, o + 2, o + 3)] if r0 > 0 else [(o, o + 2, o + 3)]
+            F += [(o, o + 2, o + 3)] if r0 == 0 else [(o, o + 1, o + 2)] if r1 == 0 else [(o, o + 1, o + 2), (o, o + 2, o + 3)]
             if k == 0:
                 c = C(hub)
             elif k == 1:
@@ -526,10 +528,7 @@ def wheel(i, x, y, z, r, w, sides=14, rim=0xB4B8BC, rim_r=0.66, spokes=True, hub
             Cc += [c] * 4
         ms.append(Mesh(P, F, C=np.array(Cc)))
     m = merge(*ms)
-    ctr = m.P[m.F].mean(1)
-    fn = face_normals(m.P, m.F)
-    out_ = np.column_stack([np.full(len(ctr), 0.4), ctr[:, 1], ctr[:, 2]])
-    if (fn * out_).sum() < 0:
+    if face_normals(m.P, m.F)[0][0] < 0:  # the hub faces outwards, the strip is wound consistently
         m.F = m.F[:, ::-1]
     m = crease(m, 40)
     m.xform(t=(abs(x), y, z))
@@ -576,26 +575,28 @@ def car(o):
     m = loft(sec, deg=38)
     side_out = lambda P: np.abs(P[:, 0]) - 0.45
     arch = o.get("arch", r + 0.055)
-    wells = [lambda P, z=z: np.minimum(arch - np.hypot(P[:, 1] - r, P[:, 2] - z), side_out(P)) for z in (zwF, zwR)]
+    wells = [(lambda P, z=z: arch - np.hypot(P[:, 1] - r, P[:, 2] - z), side_out) for z in (zwF, zwR)]
     # glass borders
     slope0 = (zC - r0) / (yc - H)
     a0 = lambda P: (r0 + 0.02 + (P[:, 1] - H) * slope0) - P[:, 2] - 0.09
     slope1 = (zT - r1) / (yb - H)
     a1 = lambda P: P[:, 2] - (r1 + (P[:, 1] - H) * slope1) - o.get("cpillar", 0.14)
-    gy = lambda P: np.minimum(P[:, 1] - yb - 0.045, H - 0.095 - P[:, 1])
-    side = lambda P: np.minimum(np.minimum(np.minimum(a0(P), a1(P)), gy(P)), np.minimum(np.abs(P[:, 2] - o["bpillar"]) - 0.035, side_out(P)))
-    def screen(z0, z1, y0, y1, m0, m1):
-        """Windscreen between base (z0, y0) and roof edge (z1, y1)."""
-        def f(P):
-            t = (P[:, 2] - z0) / (z1 - z0)
-            lim = (W * 0.86) * (1 - t) + (W * rw) * t - 0.085
-            return np.minimum(np.minimum((t - m0) * abs(z1 - z0), (1 - m1 - t) * abs(z1 - z0)), np.minimum(lim - np.abs(P[:, 0]), P[:, 1] - yb - 0.0))
-        return f
-    ws = screen(zC, r0 + 0.02, yc, H, 0.05, 0.05)
-    rs = screen(zT, r1, yb, H, 0.10, 0.10)
-    lights = lambda P: np.minimum(np.minimum(P[:, 2] - (zF - 0.34 + 0.0 * P[:, 0]), 0.062 - np.abs(P[:, 1] - nose - 0.035 - 0.12 * (zF - P[:, 2]))), np.abs(P[:, 0]) - W * 0.50)
-    grille = lambda P: np.minimum(P[:, 2] - (zF - 0.10), np.minimum(0.10 - np.abs(P[:, 1] - 0.42), W * 0.62 - np.abs(P[:, 0])))
-    tail = lambda P: np.minimum((zB + 0.22) - P[:, 2], np.minimum(0.075 - np.abs(P[:, 1] - yb + 0.13), np.abs(P[:, 0]) - W * 0.52))
+    bp = o["bpillar"]
+    lo, hi = lambda P: P[:, 1] - yb - 0.045, lambda P: H - 0.095 - P[:, 1]
+    side_f = (side_out, a0, lo, hi, lambda P: P[:, 2] - bp - 0.03)
+    side_r = (side_out, a1, lo, hi, lambda P: bp - 0.03 - P[:, 2])
+
+    def screen(z0, z1, m0, m1):
+        """Glass between its base (z0) and the roof edge (z1); m0, m1 = margins as fractions."""
+        t = lambda P: (P[:, 2] - z0) / (z1 - z0)
+        lim = lambda P: W * (0.83 * (1 - t(P)) + rw * 0.93 * t(P)) - 0.06 - np.abs(P[:, 0])
+        return (lambda P: t(P) - m0, lambda P: 1 - m1 - t(P), lim, lambda P: P[:, 1] - yb + 0.03)
+
+    ws = screen(zC, r0 + 0.02, 0.05, 0.07)
+    rs = screen(zT, r1, 0.12, 0.12)
+    lights = (lambda P: P[:, 2] - (zF - 0.30), lambda P: P[:, 1] - nose - 0.005 - 0.20 * (zF - P[:, 2]), lambda P: nose + 0.075 + 0.12 * (zF - P[:, 2]) - P[:, 1], lambda P: np.abs(P[:, 0]) - W * 0.56)
+    grille = (lambda P: P[:, 2] - (zF - 0.10), lambda P: P[:, 1] - 0.36, lambda P: 0.52 - P[:, 1], lambda P: W * 0.60 - np.abs(P[:, 0]))
+    tail = (lambda P: (zB + 0.24) - P[:, 2], lambda P: P[:, 1] - yb + 0.20, lambda P: yb - 0.05 - P[:, 1], lambda P: np.abs(P[:, 0]) - W * 0.55)
     trim = lambda P: 0.31 - P[:, 1]
     # wheel arches: cut out, then close with a dark well
     m, sd = split(m, wells)
@@ -606,12 +607,12 @@ def car(o):
         g = np.ones(len(P)) * 0.55
         c = np.ones_like(P) * body_c
         c = c * (0.80 + 0.20 * smoothstep(0.25, 0.7, P[:, 1]))[:, None]
-        for i, (cc, gg) in enumerate([(0x26282A, 0.1), (0x17191B, 0.3), (0x7A0E0E, 0.8), (0xE8EEF2, 0.9), (0x10161A, 0.97), (0x10161A, 0.97), (0x10161A, 0.97)]):
+        for i, (cc, gg) in enumerate([(0x26282A, 0.1), (0x17191B, 0.3), (0xB01210, 0.5), (0xE8EEF2, 0.9)] + [(0x10161A, 0.97)] * 4):
             c = np.where(s[:, i : i + 1], C(cc), c)
             g = np.where(s[:, i], gg, g)
         return np.column_stack([c, g])
 
-    m = paint(m, col, [trim, grille, tail, lights, side, ws, rs])
+    m = tidy(paint(m, col, [trim, grille, tail, lights, side_f, side_r, ws, rs]))
     parts = [m]
     n = 9
     for z in (zwF, zwR):
@@ -653,31 +654,33 @@ def postbus():
     r = 0.48
     axles = (zF - 2.65, zB + 3.2)
     sec = []
-    for z, wf, lo, dh in ((zF, 0.80, 0.45, -0.38), (zF - 0.10, 0.93, 0.34, -0.14), (zF - 0.35, 0.99, 0.30, -0.02), (zF - 0.9, 1, 0.30, 0), (0.0, 1, 0.30, 0), (zB + 0.6, 1, 0.30, 0), (zB + 0.12, 0.985, 0.34, -0.03), (zB, 0.90, 0.45, -0.18)):
+    around = [(z + d, 1, 0.30, 0) for z in axles for d in (0.56, 0.42, 0.22, 0.0, -0.22, -0.42, -0.56)]  # dense enough to cut arches
+    ends = [(zF, 0.80, 0.45, -0.38), (zF - 0.10, 0.93, 0.34, -0.14), (zF - 0.35, 0.99, 0.30, -0.02), (zF - 0.9, 1, 0.30, 0), (zB + 0.6, 1, 0.30, 0), (zB + 0.12, 0.985, 0.34, -0.03), (zB, 0.90, 0.45, -0.18)]
+    for z, wf, lo, dh in sorted(ends + around, reverse=True):
         w, h = W * wf, H + dh
         sec.append([(w * 0.95, lo, z), (w, lo + 0.18, z), (w, 1.25, z), (w * 0.985, h - 0.45, z), (w * 0.95, h - 0.16, z), (w * 0.84, h - 0.04, z), (w * 0.5, h, z), (0, h + 0.01, z)])
     m = loft(sec, deg=38)
     arch = r + 0.08
-    m, sd = split(m, [lambda P, z=z: np.minimum(arch - np.hypot(P[:, 1] - r, P[:, 2] - z), np.abs(P[:, 0]) - 0.7) for z in axles])
+    m, sd = split(m, [(lambda P, z=z: arch - np.hypot(P[:, 1] - r, P[:, 2] - z), lambda P: np.abs(P[:, 0]) - 0.7) for z in axles])
     m.F = m.F[~sd.any(1)]
     yel = C(0xF5B800)
-    band = lambda P: np.minimum(np.minimum(P[:, 1] - 1.30, 2.58 - P[:, 1]), np.minimum(P[:, 2] - zB - 0.55, np.abs(P[:, 0]) - W * 0.9))
-    front = lambda P: np.minimum(np.minimum(P[:, 1] - 1.12, 2.62 - P[:, 1]), P[:, 2] - zF + 0.42)
-    rear = lambda P: np.minimum(np.minimum(P[:, 1] - 1.75, 2.62 - P[:, 1]), np.minimum(zB + 0.10 - P[:, 2], W * 0.72 - np.abs(P[:, 0])))
+    band = (lambda P: P[:, 1] - 1.30, lambda P: 2.58 - P[:, 1], lambda P: P[:, 2] - zB - 0.55, lambda P: zF - 0.30 - P[:, 2], lambda P: np.abs(P[:, 0]) - W * 0.9)
+    front = (lambda P: P[:, 1] - 1.12, lambda P: 2.62 - P[:, 1], lambda P: P[:, 2] - zF + 0.30)
+    rear = (lambda P: P[:, 1] - 1.75, lambda P: 2.62 - P[:, 1], lambda P: zB + 0.10 - P[:, 2], lambda P: W * 0.72 - np.abs(P[:, 0]))
     skirt = lambda P: 0.44 - P[:, 1]
-    lights = lambda P: np.minimum(P[:, 2] - zF + 0.22, np.minimum(0.09 - np.abs(P[:, 1] - 0.80), np.abs(P[:, 0]) - W * 0.50))
-    tail = lambda P: np.minimum(zB + 0.08 - P[:, 2], np.minimum(0.16 - np.abs(P[:, 1] - 1.10), np.abs(P[:, 0]) - W * 0.68))
+    lights = (lambda P: P[:, 2] - zF + 0.22, lambda P: P[:, 1] - 0.74, lambda P: 0.87 - P[:, 1], lambda P: np.abs(P[:, 0]) - W * 0.50)
+    tail = (lambda P: zB + 0.08 - P[:, 2], lambda P: P[:, 1] - 0.92, lambda P: 1.28 - P[:, 1], lambda P: np.abs(P[:, 0]) - W * 0.68)
+    roof = lambda P: P[:, 1] - 2.90
 
     def col(P, N, s):
         c = np.ones_like(P) * yel
-        c = np.where(P[:, 1:2] > 2.9, C(0xE6E4DA), c)
         g = np.full(len(P), 0.5)
-        for i, (cc, gg) in enumerate([(0x2A2A2A, 0.1), (0x0F1519, 0.97), (0x0F1519, 0.97), (0x0F1519, 0.97), (0xEEF2F4, 0.9), (0x8A1010, 0.8)]):
+        for i, (cc, gg) in enumerate([(0x2A2A2A, 0.1), (0x0F1519, 0.97), (0x0F1519, 0.97), (0x0F1519, 0.97), (0xEEF2F4, 0.9), (0xB01210, 0.5), (0xE6E4DA, 0.2)]):
             c = np.where(s[:, i : i + 1], C(cc), c)
             g = np.where(s[:, i], gg, g)
         return np.column_stack([c, g])
 
-    m = paint(m, col, [skirt, band, front, rear, lights, tail])
+    m = tidy(paint(m, col, [skirt, band, front, rear, lights, tail, roof]))
     parts = [m]
     # window posts, red flash, destination board, roof pods, mirrors
     for z in np.linspace(zB + 1.9, zF - 1.5, 6):
@@ -720,8 +723,8 @@ def tractor():
     for z, w, y0, y1 in ((1.62, 0.22, 0.78, 1.22), (1.56, 0.29, 0.70, 1.33), (1.35, 0.33, 0.66, 1.40), (0.8, 0.345, 0.66, 1.45), (0.18, 0.36, 0.66, 1.47)):
         sec.append([(w * 0.86, y0, z), (w, y0 + 0.10, z), (w, y1 - 0.16, z), (w * 0.88, y1 - 0.04, z), (w * 0.45, y1, z), (0, y1 + 0.01, z)])
     hood = loft(sec, deg=40)
-    grille = lambda P: np.minimum(P[:, 2] - 1.50, np.minimum(P[:, 1] - 0.80, 1.20 - P[:, 1]))
-    vent = lambda P: np.minimum(np.minimum(0.32 - np.abs(P[:, 2] - 0.85), 0.13 - np.abs(P[:, 1] - 1.03)), np.abs(P[:, 0]) - 0.28)
+    grille = (lambda P: P[:, 2] - 1.50, lambda P: P[:, 1] - 0.80, lambda P: 1.20 - P[:, 1])
+    vent = (lambda P: P[:, 2] - 0.53, lambda P: 1.17 - P[:, 2], lambda P: P[:, 1] - 0.90, lambda P: 1.16 - P[:, 1], lambda P: np.abs(P[:, 0]) - 0.28)
     hood = paint(hood, lambda P, N, s: np.column_stack([np.where(s[:, 0:1] | s[:, 1:2], C(0x1A1C1C), gr), np.full(len(P), 0.35)]), [grille, vent])
     parts.append(hood)
     parts.append(both_sides(eyeblob((0, 0, 0), 1, C(0xF2F0DC)).xform(s=(0.06, 0.05, 0.035), t=(0.19, 1.27, 1.60)).set_gloss(np.full(1, 0.8))))
@@ -746,13 +749,13 @@ def tractor():
     parts.append(tube([(0.22, 1.40, 1.05), (0.22, 2.05, 1.05), (0.22, 2.14, 1.02)], 0.032, 6, True, C(0x3A3632)))
     wh_r = tube([(math.cos(t) * 0.18, 1.52 + math.sin(t) * 0.09, -0.02 - math.sin(t) * 0.155) for t in np.linspace(0, 2 * math.pi, 11)], 0.014, 4, False, C(0x141414))
     parts += [wh_r, tube([(0, 1.52, -0.02), (0, 1.35, 0.17)], 0.02, 5, False, C(0x141414))]
-    parts.append(person(dict(pelvis=(0, 1.27, -0.70), chest=(0, 1.66, -0.70), head=(0, 1.86, -0.67), elbow=(0.25, 1.48, -0.50), hand=(0.15, 1.55, -0.12), knee=(0.17, 1.30, -0.25), foot=(0.18, 0.95, -0.08), top=0x9C2F2A, pants=0x3F557E, hair=0x5A4632), 330))
+    parts.append(person(dict(pelvis=(0, 1.27, -0.70), chest=(0, 1.66, -0.70), head=(0, 1.86, -0.67), elbow=(0.25, 1.48, -0.50), hand=(0.15, 1.55, -0.12), knee=(0.17, 1.30, -0.25), foot=(0.18, 0.95, -0.08), top=0x9C2F2A, pants=0x3F557E, hair=0x5A4632), 250))
     wh = [[0.62, 0.53, 1.18, 0.53], [-0.62, 0.53, 1.18, 0.53], [0.70, 0.82, -0.85, 0.82], [-0.70, 0.82, -0.85, 0.82]]
     for i, (x, y, z, rr) in enumerate(wh):
         w = 0.28 if i < 2 else 0.44
-        parts.append(wheel(i, x, y, z, rr, w, 16, 0xE2B62A, 0.60, False))
+        parts.append(wheel(i, x, y, z, rr, w, 12, 0xE2B62A, 0.60, False, closed=True))
         # lugs
-        n = 12 if i < 2 else 14
+        n = 10 if i < 2 else 11
         P, F = [], []
         for k in range(n):
             t = k / n * 2 * math.pi
@@ -801,10 +804,10 @@ def motorbike():
     parts.append(fd.double())
     parts.append(eyeblob((0, 0, 0), 1, C(0xA01010)).xform(s=(0.07, 0.03, 0.025), t=(0, 0.90, -0.79)))
     parts.append(person(dict(pelvis=(0, 0.98, -0.20), chest=(0, 1.37, -0.02), head=(0, 1.58, 0.05), elbow=(0.31, 1.18, 0.10), hand=(0.31, 1.13, 0.31), knee=(0.21, 0.80, 0.20), foot=(0.19, 0.38, -0.08),
-                             top=0x26282C, pants=0x2E3238, glove=0x141414, helmet=0xE8E6E0, shoes=0x141414), 400))
+                             top=0x26282C, pants=0x2E3238, glove=0x141414, helmet=0xE8E6E0, shoes=0x141414), 300))
     wh = [[0.0, 0.32, 0.76, 0.32], [0.0, 0.32, -0.74, 0.32]]
     for i, (x, y, z, rr) in enumerate(wh):
-        w = wheel(i, 0.0, y, z, rr, 0.14 if i == 0 else 0.18, 16, 0x5A5C5E, 0.74)
+        w = wheel(i, 0.0, y, z, rr, 0.14 if i == 0 else 0.18, 12, 0x5A5C5E, 0.74)
         parts += [w, w.mirror().rig(10, float(i))]
     return merge(*parts), dict(wheels=wh)
 
@@ -877,7 +880,7 @@ def paraglider():
     top, bot = wing(False), wing(True)
     f1, f2 = (lambda P: 0.36 * span / 2 * 0.92 - np.abs(P[:, 0]) - 0.35 * P[:, 2]), (lambda P: 0.72 * span / 2 * 0.92 - np.abs(P[:, 0]) - 0.35 * P[:, 2])
     col = lambda P, N, s: np.where(s[:, :1], C(0xE86A1C), np.where(s[:, 1:2], C(0xF4F2EA), C(0x1E6EB4)))
-    wingm = merge(paint(top, col, [f1, f2]), paint(bot, lambda P, N, s: 0.8 * col(P, N, s), [f1, f2]))
+    wingm = merge(paint(top, col, [f1, f2]), paint(bot, lambda P, N, s: 1.15 * col(P, N, s), [f1, f2]))
     lines = []
     for x in (0.9, 2.2, 3.5):
         a = x / R
@@ -898,13 +901,16 @@ def gondola():
         y0, y1 = -4.1 + d, -2.05 - d
         sec.append([(0, y0, z), (w * 0.8, y0, z), (w, y0 + 0.22, z), (w * 1.03, y0 + 0.9, z), (w * 0.95, y1 - 0.2, z), (w * 0.72, y1, z), (0, y1 + 0.03, z)])
     m = loft(sec, deg=40)
-    win = lambda P: np.minimum(np.minimum(P[:, 1] + 3.32, -2.32 - P[:, 1]), np.maximum(np.minimum(np.abs(P[:, 0]) - 0.74, 0.60 - np.abs(P[:, 2])), np.minimum(np.abs(P[:, 2]) - 0.70, 0.56 - np.abs(P[:, 0]))))
-    door = lambda P: np.minimum(0.022 - np.abs(P[:, 2]), np.abs(P[:, 0]) - 0.6)
-    m = paint(m, lambda P, N, s: np.column_stack([np.where(s[:, :1], C(0x18242A), np.where(P[:, 1:2] < -3.86, C(0x34383C), C(0xC4281E))), np.where(s[:, 0], 0.97, 0.45)]), [win])
+    lo, hi = lambda P: P[:, 1] + 3.30, lambda P: -2.32 - P[:, 1]
+    s1 = (lo, hi, lambda P: np.abs(P[:, 0]) - 0.70, lambda P: P[:, 2] - 0.03, lambda P: 0.62 - P[:, 2])
+    s2 = (lo, hi, lambda P: np.abs(P[:, 0]) - 0.70, lambda P: -0.03 - P[:, 2], lambda P: P[:, 2] + 0.62)
+    s3 = (lo, hi, lambda P: np.abs(P[:, 2]) - 0.78, lambda P: 0.56 - np.abs(P[:, 0]))
+    base = lambda P: -3.82 - P[:, 1]
+    m = paint(m, lambda P, N, s: np.column_stack([np.where(s[:, 1:].any(1)[:, None], C(0x18242A), np.where(s[:, :1], C(0x34383C), C(0xC4281E))), np.where(s[:, 1:].any(1), 0.97, 0.45)]), [base, s1, s2, s3])
     arm = tube([(0, -2.05, 0), (0, -1.5, 0), (0.05, -0.75, 0), (0.12, -0.10, 0)], (0.05, 0.035), 6, True, C(0x8A9094))
     grip = bevel_box((0.06, -0.03, 0), (0.22, 0.16, 0.42), 0.05, C(0x4A4E52))
     fr = bevel_box((0, -2.0, 0), (0.7, 0.07, 1.1), 0.03, C(0x5A5E62))
-    return merge(m, arm, grip, fr), dict(hang=0.0)
+    return merge(tidy(m), arm, grip, fr), dict(hang=0.0)
 
 
 # ---- on the water (origin on the waterline) ----
@@ -942,7 +948,7 @@ def sailboat():
     h = paint(h, lambda P, N, s: np.column_stack([np.where(s[:, :1], C(0x8E2A22), np.where(s[:, 1:2], C(0x1F3F6A), C(0xF2F1EC))), np.full(len(P), 0.4)]), [lambda P: 0.05 - P[:, 1], lambda P: 0.045 - np.abs(P[:, 1] - 0.46)])
     d = deck(sec, -0.02, C(0xC9A878))
     cab = loft([[(w * 0.95, 0.55, z), (w, 0.62 + hh * 0.2, z), (w * 0.88, 0.62 + hh * 0.85, z), (w * 0.5, 0.62 + hh, z), (0, 0.64 + hh, z)] for z, w, hh in ((1.55, 0.35, 0.05), (1.2, 0.55, 0.28), (0.2, 0.72, 0.40), (-0.35, 0.72, 0.42))], deg=40)
-    cab = paint(cab, lambda P, N, s: np.where(s[:, :1], C(0x16222A), C(0xF0EFEA)), [lambda P: np.minimum(np.minimum(0.07 - np.abs(P[:, 1] - 0.82), 0.5 - np.abs(P[:, 2] - 0.35)), np.abs(P[:, 0]) - 0.45)])
+    cab = paint(cab, lambda P, N, s: np.where(s[:, :1], C(0x16222A), C(0xF0EFEA)), [(lambda P: P[:, 1] - 0.76, lambda P: 0.90 - P[:, 1], lambda P: 0.85 - P[:, 2], lambda P: P[:, 2] + 0.15, lambda P: np.abs(P[:, 0]) - 0.45)])
     cock = bevel_box((0, 0.66, -1.7), (1.25, 0.05, 1.8), 0.02, C(0x6A4A30))
     ms = [h, d, cab, cock]
     ms.append(tube([(0, 0.6, 0.55), (0, 9.2, 0.45)], [0.055, 0.035], 6, True, C(0xD8DADC)))
@@ -962,7 +968,7 @@ def sailboat():
     seam = lambda P, N: 0.94 + 0.06 * np.sin(P[:, 1] * 5)
     ms.append(grid(main, 5, 8, sail).shade(seam).double())
     ms.append(grid(jib, 4, 7, sail).shade(seam).double())
-    ms.append(person(dict(pelvis=(0.55, 0.92, -2.0), chest=(0.62, 1.30, -2.0), head=(0.62, 1.50, -1.98), elbow=(0.28, 1.1, -2.0), hand=(0.22, 1.05, -2.2), knee=(0.12, 0.95, -1.62), foot=(0.14, 0.72, -1.6), top=0xC8301E, pants=0x2E3A4E), 200).xform(t=(-0.45, 0, 0)))
+    ms.append(person(dict(pelvis=(0, 0.92, -2.0), chest=(0, 1.30, -2.0), head=(0, 1.50, -1.98), elbow=(0.27, 1.1, -1.95), hand=(0.22, 1.02, -1.75), knee=(0.13, 0.95, -1.58), foot=(0.14, 0.72, -1.55), top=0xC8301E, pants=0x2E3A4E), 220).xform(t=(-0.35, 0, 0)))
     return merge(*ms), {}
 
 
@@ -997,7 +1003,6 @@ def steamer():
     sec = hull(L, B, 0.8, 1.7, 0.32, 14, 0.75, 0.55, 0.05)
     h = loft(sec, deg=45)
     gold = lambda P: 0.09 - np.abs(P[:, 1] - 1.42 - 0.7 * ((P[:, 2] / 23.0) ** 2) * np.where(P[:, 2] > 0, 1.4, 0.6))
-    port = lambda P: 0.17 - np.hypot(np.mod(P[:, 2] + 0.9, 1.8) - 0.9, P[:, 1] - 0.85) if False else np.full(len(P), -1.0)
     h = paint(h, lambda P, N, s: np.column_stack([np.where(s[:, :1], C(0x7A1E1A), np.where(s[:, 1:2], C(0xC89A3A), wh)), np.full(len(P), 0.3)]), [lambda P: 0.22 - P[:, 1], gold])
     ms = [h, deck(sec, -0.05, tk, 0.05)]
 
@@ -1007,11 +1012,7 @@ def steamer():
         hgt = y1 - y0
         pitch = (z1 - z0 - 2.4) / n
         mid = (z0 + z1) / 2
-        def win(P):
-            q = np.abs(np.mod(P[:, 2] - mid + pitch * (0.5 if n % 2 else 0), pitch) - pitch / 2)
-            row = np.minimum(P[:, 1] - y0 - hgt * glass[0], y0 + hgt * glass[1] - P[:, 1])
-            return row, q
-        m = paint(m, lambda P, N, s: np.column_stack([np.where(s[:, :1], C(0x1A262C), wh), np.where(s[:, 0], 0.95, 0.1)]), [lambda P: win(P)[0]])
+        m = paint(m, lambda P, N, s: np.column_stack([np.where(s[:, :1], C(0x1A262C), wh), np.where(s[:, 0], 0.95, 0.1)]), [(lambda P: P[:, 1] - y0 - hgt * glass[0], lambda P: y0 + hgt * glass[1] - P[:, 1])])
         posts = []
         for i in range(n):
             z = mid + (i - (n - 1) / 2) * pitch

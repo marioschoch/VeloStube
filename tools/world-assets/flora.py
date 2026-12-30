@@ -433,7 +433,7 @@ def birch_spray(rng, L=1.7):
 
 # ------------------------------------------------------------------------------------------------ conifers
 
-SPRUCE = dict(a=srgb(0x55703F), b=srgb(0x2F4631), twig=srgb(0x54432F))
+SPRUCE = dict(a=srgb(0x708A54), b=srgb(0x405B3A), twig=srgb(0x54432F))
 LARCH = dict(a=srgb(0x90A650), b=srgb(0x65833C), twig=srgb(0x6A5238))
 
 
@@ -477,8 +477,8 @@ def spruce_bough(rng, L=3.0, dens=300):
         prof = (0.30 + 0.70 * smooth(0.02, 0.35, t)) * (1 - smooth(0.4, 1.12, t)) ** 0.85
         l = L * 0.36 * prof * rng.uniform(0.62, 1.22) + 0.06
         a = 1.05 - 0.45 * t + rng.normal(0, 0.07)
-        d = np.array([side * math.sin(a), math.cos(a), rng.normal(-0.1, 0.08)])
-        c = curve(rng, p, d, l, 7, 0.035, 0.55)
+        d = np.array([side * math.sin(a), math.cos(a), rng.normal(-0.15, 0.13)])
+        c = curve(rng, p, d, l, 7, 0.035, 1.15)
         g.tube(c, np.linspace(0.007, 0.002, 7), SPRUCE["twig"], 3)
         needles(g, rng, c, dens, 0.046, 0.013, SPRUCE, 0.15 * t)
         m = int(l / 0.058)
@@ -488,7 +488,7 @@ def spruce_bough(rng, L=3.0, dens=300):
             s2 = 1 if j % 2 else -1
             d2 = rot_axis(norm(c[-1] - c[0])[None], np.array([[0, 0, 1.0]]), np.array([s2 * 0.8]))[0]
             l2 = l * 0.4 * (1 - u) ** 0.6 * rng.uniform(0.6, 1.25) + 0.04
-            c2 = curve(rng, q, d2 + [0, 0, -0.15], l2, 4, 0.04, 0.6)
+            c2 = curve(rng, q, d2 + [0, 0, -0.45], l2, 4, 0.04, 0.9)
             needles(g, rng, c2, dens, 0.04, 0.012, SPRUCE, 0.2 * t + 0.08)
     return g
 
@@ -661,8 +661,13 @@ def stage_atlas():
     reset()
     for i in range(2):
         mat = albedo_material("n", 0.25, 0.3, 1.2)
-        add_obj(make_mesh("b", spruce_bough(np.random.default_rng(10 + i)), mat))
-        shoot(f"spruce{i}", 0, 1.53, 1.68)
+        g = spruce_bough(np.random.default_rng(10 + i))
+        if i:  # the second card is the side view: up is +X
+            v, f, c = g.arrays()
+            g = Geo()
+            g.add(np.stack([v[:, 2], v[:, 1], -v[:, 0]], 1), f, c)
+        add_obj(make_mesh("b", g, mat))
+        shoot(f"spruce{i}", -0.35 if i else 0, 1.53, 1.68)
     reset()
     add_obj(make_mesh("b", larch_bough(np.random.default_rng(20)), albedo_material("n", 0.2, 0.45, 1.0)))
     shoot("larch", 0, 1.45, 1.6)
@@ -717,7 +722,7 @@ def cone_r(t, z):
     u = np.clip((np.asarray(z, float) - t["z0"]) / (t["H"] - t["z0"]), 0, 1)
     if t["conifer"] == "larch":
         return t["R"] * ((1 - u) ** 0.8 * (0.62 + 0.38 * smooth(0, 0.22, u)) + 0.02)
-    return t["R"] * ((1 - u) ** 0.92 * (0.72 + 0.28 * smooth(0, 0.14, u)) + 0.02)
+    return t["R"] * ((1 - u) ** 0.84 * (0.72 + 0.28 * smooth(0, 0.14, u)) + 0.02)
 
 
 def crown_normal(kind, p, lobe=None):
@@ -735,32 +740,30 @@ def crown_normal(kind, p, lobe=None):
     return norm(a * 0.75 + b * 0.55 + [0, 0, 0.22])
 
 
-def conifer_boughs(kind, rng, whorls, per, jitter=1.0):
-    """(pos, dir, up, length) of the boughs; the outline irregularity depends on the type only, not on the density."""
+def conifer_boughs(kind, rng, n, dense=0.38):
+    """(pos, dir, up, length) of n boughs on a spiral; the uneven outline depends on the type only, not on n."""
     t = TREES[kind]
     sh = np.random.default_rng(77 + KINDS.index(kind))
     grid = sh.normal(0, 1, (18, 9))
     H, z0 = t["H"], t["z0"]
     P, D, U, L = [], [], [], []
-    u = np.linspace(0, 1, whorls) ** 0.93 * 0.965
-    for i, ui in enumerate(u):
-        n = max(3, int(round(per * (1.12 - 0.45 * ui) + (rng.random() - 0.5) * jitter)))
-        a0 = i * 2.4 + rng.random()
-        for j in range(n):
-            a = a0 + j / n * TAU + rng.normal(0, 0.16)
-            z = z0 + (H - z0) * ui + rng.normal(0, 0.12) * (1 - ui)
-            g = grid[int(ui * 17.99), int((a % TAU) / TAU * 8.99)]
-            r = float(cone_r(t, z)) * (1 + (0.10 if t["conifer"] == "spruce" else 0.17) * g) * rng.uniform(0.86, 1.08)
-            if t["conifer"] == "spruce":
-                pitch = np.interp(ui, [0, 0.35, 0.75, 0.93, 1], [-0.52, -0.33, 0.0, 0.5, 0.9])
-            else:
-                pitch = np.interp(ui, [0, 0.4, 0.8, 1], [-0.12, 0.05, 0.4, 0.9])
-            pitch += rng.normal(0, 0.07)
-            d = np.array([math.cos(a) * math.cos(pitch), math.sin(a) * math.cos(pitch), math.sin(pitch)])
-            P.append((0, 0, z))
-            D.append(d)
-            U.append((0, 0, 1))
-            L.append(max(r / max(math.cos(pitch), 0.55), 0.35))
+    q = (np.arange(n) + 0.5) / n
+    for i, ui in enumerate(((1 - dense) * q + dense * q**2) * 0.955):  # denser at the bottom, where the crown is wide
+        a = i * 2.39996 + rng.normal(0, 0.22)
+        ui = float(np.clip(ui + rng.normal(0, 0.012), 0, 0.96))
+        z = z0 + (H - z0) * ui
+        g = grid[int(ui * 17.99), int((a % TAU) / TAU * 8.99)]
+        r = float(cone_r(t, z)) * (1 + (0.10 if t["conifer"] == "spruce" else 0.17) * g) * rng.uniform(0.86, 1.08)
+        if t["conifer"] == "spruce":
+            pitch = np.interp(ui, [0, 0.35, 0.65, 0.85, 1], [-0.45, -0.25, 0.08, 0.55, 1.05])
+        else:
+            pitch = np.interp(ui, [0, 0.4, 0.75, 1], [-0.18, 0.02, 0.4, 1.0])
+        pitch += rng.normal(0, 0.07)
+        d = np.array([math.cos(a) * math.cos(pitch), math.sin(a) * math.cos(pitch), math.sin(pitch)])
+        P.append((0, 0, z))
+        D.append(d)
+        U.append((0, 0, 1))
+        L.append(max(r / max(math.cos(pitch), 0.6), 0.032 * H))
     return np.array(P), np.array(D), np.array(U, float), np.array(L)
 
 
@@ -863,8 +866,8 @@ def tree_data(kind):
         z = np.linspace(-0.02 * t["H"], t["H"] * 0.985, 14)
         r = t["trunk"] * (1 - np.clip(z / t["H"], 0, 1)) ** 0.9 * (1 + 0.5 * smooth(0.05 * t["H"], 0, z)) + 0.012
         w = np.stack([0.03 * np.sin(z * 0.35), 0.03 * np.cos(z * 0.3) - 0.03, z], 1)
-        dens = dict(spruce_a=(46, 8.2), spruce_b=(34, 8.6), larch=(44, 6.4))[kind]
-        return dict(trunk=(w, r), boughs=conifer_boughs(kind, rng, *dens))
+        dens = dict(spruce_a=400, spruce_b=300, larch=250)[kind]
+        return dict(trunk=(w, r), boughs=conifer_boughs(kind, rng, dens))
     C, S, pts, own = crown(kind)
     sub = pts[rng.permutation(len(pts))[:420]]
     P, par, r = grow(kind, sub, rng)
@@ -887,7 +890,7 @@ def tree_material(name, kind, normals):
         ao = N.n("ShaderNodeAmbientOcclusion", samples=8)
         ao.inputs["Distance"].default_value = 0.09 * H if "conifer" not in t else 0.05 * H
         k = N.m("POWER", ao.outputs["AO"], 1.1)
-        k = N.m("MULTIPLY_ADD", k, 0.86, 0.14)
+        k = N.m("MULTIPLY_ADD", k, 0.76, 0.24)
         z = N.n("ShaderNodeSeparateXYZ")
         N.link(N.n("ShaderNodeNewGeometry").outputs["Position"], z.inputs[0])
         g = N.m("MULTIPLY_ADD", N.m("MINIMUM", N.m("MAXIMUM", N.m("DIVIDE", z.outputs[2], H), 0.0), 1.0), 0.3, 0.76)
@@ -960,12 +963,12 @@ def build_high(kind, data, ang, mat):
         fr = frames(turn(D, ang), U)
         # roll a little about the bough axis, thinner boughs near the top
         for i in range(len(P)):
-            rl = rng.normal(0, 0.18)
+            rl = rng.normal(0, 0.3)
             f = fr[i] @ np.array([[math.cos(rl), 0, math.sin(rl)], [0, 1, 0], [-math.sin(rl), 0, math.cos(rl)]])
             wd = min(1.25, max(1.0, 1.25 - 0.1 * L[i]))
             add_obj(meshes[i % 2], f @ np.diag([wd, 1, 1]), P[i], L[i] / unit)
         # leader
-        add_obj(meshes[0], frames([[0.02, 0, 1]], [0, -1, 0])[0], (0, 0, t["H"] - 1.15), 1.15 / unit)
+        add_obj(meshes[0], frames([[0.02, 0, 1]], [0, -1, 0])[0], (0, 0, t["H"] - 1.5), 1.5 / unit)
     else:
         P, par, r = data["wood"]
         P = turn(P, ang)
@@ -1155,33 +1158,34 @@ def lod0(kind, data, cards, views):
     if "conifer" in t:
         w, r = data["trunk"]
         k = [0, 2, 8, 13]
-        L.tube(w[k], r[k], 5, bark, [0.75, 0.7, 0.55, 0.6], [0, 0, 0, 0])
-        conf = dict(spruce_a=(17, 5.9), spruce_b=(15, 6.6), larch=(17, 5.6))[kind]
-        P, D, U, Ln = conifer_boughs(kind, rng, *conf, jitter=0.6)
+        L.tube(w[k], r[k], 5, bark, [0.75, 0.4, 0.3, 0.3], [0, 0, 0, 0])
+        conf = dict(spruce_a=103, spruce_b=96, larch=96)[kind]
+        P, D, U, Ln = conifer_boughs(kind, rng, conf, 0.12)
         fr = frames(D, U)
         for i in range(len(P)):
-            key = f"spruce{i % 2}" if t["conifer"] == "spruce" else "larch"
-            c = cards[key]
-            x0, x1, y0, y1 = c["box"]
-            s = Ln[i] * 1.04 / (y1 - y0)
-            wd = (x1 - x0) / 2 * s * (1.32 if t["conifer"] == "spruce" else 1.3)
-            wd = max(wd, 0.45)
-            uv = c["uv"]
-            um = (uv[0] + uv[2]) / 2
-            if rng.random() < 0.5:
-                uv = [uv[2], uv[1], uv[0], uv[3]]
-            f = fr[i]
-            ln = Ln[i] * 1.04
-            drop = 0.62 if t["conifer"] == "spruce" else 0.35  # roof pitch of the hanging side twigs
-            loc = np.array([[-wd * math.cos(drop), 0.02 * ln, -wd * math.sin(drop)], [0, 0, 0], [wd * math.cos(drop), 0.02 * ln, -wd * math.sin(drop)],
-                            [-wd * math.cos(drop), ln, -wd * math.sin(drop) - 0.07 * ln], [0, ln, -0.07 * ln], [wd * math.cos(drop), ln, -wd * math.sin(drop) - 0.07 * ln]])
-            p = loc @ f.T + P[i]
-            tuv = [(uv[0], uv[3]), (um, uv[3]), (uv[2], uv[3]), (uv[0], uv[1]), (um, uv[1]), (uv[2], uv[1])]
+            spruce = t["conifer"] == "spruce"
             u = np.clip((P[i][2] - t["z0"]) / (H - t["z0"]), 0, 1)
             inner = 0.42 + 0.2 * u
-            ao = [inner * 0.9, inner, inner * 0.9, 0.95, 1.05, 0.95]
-            fx = [0.1, 0.0, 0.1, 0.9, 0.7, 0.9]
-            L.add(p, tuv, crown_normal(kind, p), ao, fx, [(0, 1, 3), (1, 4, 3), (1, 2, 4), (2, 5, 4)], True)
+            # side view on a plane through the trunk axis, top view tilted down like a roof tile
+            for side in (True, False):
+                c = cards[("spruce1" if side else "spruce0") if spruce else "larch"]
+                x0, x1, y0, y1 = c["box"]
+                k = Ln[i] * 1.04 / (y1 - y0)
+                uv = c["uv"]
+                f = fr[i]
+                if side:
+                    ax, sc = f[:, 2], 1.75 if spruce else 1.15
+                    dr = f[:, 1]
+                else:
+                    ax, sc = f[:, 0], 1.55 if spruce else 1.4
+                    tilt = 0.42 if u < 0.75 else 0.15
+                    dr = f[:, 1] * math.cos(tilt) - f[:, 2] * math.sin(tilt)
+                    if rng.random() < 0.5:
+                        uv = [uv[2], uv[1], uv[0], uv[3]]
+                sc = max(sc * k, 0.05 * H / (x1 - x0) * (1 - 0.3 * u))
+                p = np.array([P[i] + ax * x * sc + dr * y * k for y in (max(y0, 0), y1) for x in (x0, x1)])
+                L.add(p, [(uv[0], uv[3]), (uv[2], uv[3]), (uv[0], uv[1]), (uv[2], uv[1])], crown_normal(kind, p),
+                      [inner, inner, 1.0, 1.0], [0.1, 0.1, 0.9, 0.9], [(0, 1, 2), (1, 3, 2)], True)
         c = cards["spruce0" if t["conifer"] == "spruce" else "larch"]
         x0, x1, y0, y1 = c["box"]
         ln = 1.6
@@ -1303,9 +1307,10 @@ def calibrate(kind, m, view):
         return np.array(res), np.array(cov), a
 
     want, cw, aw = bands(view)
+    bark_gain = 1.0
     for it in range(3):
         g = np.stack([np.interp(z, zs, gain[:, k]) for k in range(3)], 1)
-        cur = tint * np.where(m["leafy"][:, None], g, 1.0)
+        cur = tint * np.where(m["leafy"][:, None], g, bark_gain)
         me = lod_mesh(m, cur)
         add_obj(me)
         img = render(os.path.join(TMP, f"lod_{kind}.png"), ww, hh, ("front", 0, zb, iw), 16)
@@ -1313,7 +1318,9 @@ def calibrate(kind, m, view):
         got, cg, ag = bands(img)
         if it < 2:
             k = np.where(np.isfinite(want) & np.isfinite(got), want / np.maximum(got, 1e-5), 1)
-            gain = np.clip(gain * k, 0.35, 2.4)
+            gain = np.clip(gain * k, 0.3, 2.4)
+            if TREES[kind]["z0"] > 1:
+                bark_gain = float(np.clip(bark_gain * k[0].mean(), 0.5, 1.3))
     err = np.nanmean(got / want, axis=1)
     print(f"  {kind}: {len(m['i'])} tris, {len(m['p'])} verts; coverage lod/high {ag.sum() / aw.sum():.2f}, overlap "
           f"{(ag & aw).sum() / (ag | aw).sum():.2f}; brightness by height {np.round(err, 2)} gain {np.round(gain.mean(axis=1), 2)}")
@@ -1555,8 +1562,8 @@ def p_grass_seed(g, rng):
     blades(g, rng, 200, 0.66, 0.4, 0.26, 0.0092, FRESH, 0.36, 0.3)
     blades(g, rng, 60, 0.6, 0.2, 0.3, 0.011, GREEN, 0.6, 0.4)
     s = stems(g, rng, spread(rng, 40, 0.6), 0.58, 0.0036, ((0, 0x65813A), (0.6, 0x8FA057), (1, 0xA9A268)), 0.16, sd=0.14)
-    panicles(g, rng, s[::2], 0.12, 0xA8976A)
-    panicles(g, rng, s[1::2], 0.09, 0x94785F, 34, 0.008)
+    panicles(g, rng, s[::2], 0.12, 0xA5A070)
+    panicles(g, rng, s[1::2], 0.09, 0x948A66, 34, 0.008)
 
 
 def p_grass_dry(g, rng):
@@ -1647,11 +1654,11 @@ def p_sage(g, rng):
         t = 0.42 + 0.58 * j / 16
         k = min(int(t * 6), 5)
         p = s[:, k] + (s[:, k + 1] - s[:, k]) * (t * 6 - k)
-        for q in range(7):
-            a = q / 7 * TAU + j + rng.normal(0, 0.2, len(p))
+        for q in range(6):
+            a = q / 6 * TAU + j + rng.normal(0, 0.2, len(p))
             d = norm(np.stack([np.cos(a), np.sin(a), rng.uniform(0.1, 0.9, len(p))], 1))
-            g.instances(PETAL, p, frames(d, look(rng, len(p), 0.2, 1, 0.5)), np.stack([np.full(len(p), 0.036), np.full(len(p), 0.033 * (1.2 - 0.6 * t)), np.full(len(p), 0.02)], 1),
-                        np.array([srgb(0x6450B4)]) * rng.normal(1, 0.16, (len(p), 1)))
+            g.instances(PETAL, p, frames(d, look(rng, len(p), 0.2, 1, 0.5)), np.stack([np.full(len(p), 0.022), np.full(len(p), 0.025 * (1.25 - 0.8 * t)), np.full(len(p), 0.02)], 1),
+                        np.array([srgb(0x5A4AA0)]) * rng.normal(1, 0.16, (len(p), 1)))
 
 
 def p_gentian(g, rng):

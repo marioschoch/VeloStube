@@ -5,6 +5,7 @@
 import { db } from '@/db/db';
 import { hub } from '@/devices/hub';
 import { airDensity } from '@/physics/constants';
+import { BRAKE_MAX, CornerSpeed } from '@/physics/corners';
 import { stepSpeed } from '@/physics/rider';
 import type { Course, CourseSample } from '@/routes/course';
 import { getSettings } from '@/store/settings';
@@ -147,6 +148,14 @@ export class RideSession {
   readonly ergProtection = new ErgProtection();
   ergFactor = 1;
   draft = 0;
+  /** How hard the rider brakes for a bend right now, 0..1. */
+  braking = 0;
+  /**
+   * Weather as the ride feels it, set by the 3D world: wind vector (m/s, x east, z south, direction it blows to)
+   * and wetness of the road (0..1). Calm and dry without a world, and in group rides.
+   */
+  air = { x: 0, z: 0, wet: 0 };
+  private readonly corners: CornerSpeed | null;
   private readonly draftSource: (() => number) | null;
   private lastVs: VsOutput | null = null;
   private workoutDirective: WorkoutDirective | null = null;
@@ -188,6 +197,7 @@ export class RideSession {
       this.recorder = new Recorder(this.startedAt);
     }
     this.sample = this.course.sample(this.courseD);
+    this.corners = this.course.route ? new CornerSpeed(this.course.route) : null;
   }
 
   start(nowMs = performance.now()): void {
@@ -341,8 +351,16 @@ export class RideSession {
       gradePct: this.sample.gradePct * this.direction,
       altitudeM: this.sample.y,
       draft: this.draft,
+      headwindMps:
+        -(this.air.x * Math.cos(this.sample.heading) + this.air.z * Math.sin(this.sample.heading)) *
+        this.direction,
     };
     this.v = stepSpeed(this.v, powerW, dt, { massKg: totalMassKg(s), cda: BIKE.cda }, env);
+    const limit = this.corners?.limit(this.courseD, this.direction, this.air.wet) ?? Infinity;
+    const cut = Math.min(Math.max(0, this.v - limit), BRAKE_MAX * dt);
+    this.v -= cut;
+    const force = dt > 0 ? cut / (BRAKE_MAX * dt) : 0;
+    this.braking += (force - this.braking) * (1 - Math.exp(-dt * 6));
     if (this.routeFinished) this.v = 0;
     const ds = this.v * dt;
     this.distanceM += ds;
