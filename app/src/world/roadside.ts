@@ -110,7 +110,13 @@ class Scene {
   }
 
   /** Scatter a herd around a centre, all inside the same parcel. */
-  herd(c: Spot, n: number, spread: number, id: number | null, one: (x: number, z: number, i: number) => void): void {
+  herd(
+    c: Spot,
+    n: number,
+    spread: number,
+    id: number | null,
+    one: (x: number, z: number, i: number) => void,
+  ): void {
     const { R, place } = this;
     let made = 0;
     for (let k = 0; k < n * 3 && made < n; k++) {
@@ -182,7 +188,12 @@ function* furniture(s: Scene, d0: number, d1: number): Generator<void, void, voi
       const far = place.at(d + 2, side * (ROAD_HALF + 20));
       const bend = place.path.curvature(d + 2, 12) * side;
       const steep = road.y - out.y > (bend < -0.008 ? 1.8 : 3) && road.y - far.y > 3.5;
-      if (!steep || sampler.cover(far.e, far.n) === COVER.water || place.roadDist(out.e, out.n) < ROAD_HALF + 6) continue;
+      if (
+        !steep ||
+        sampler.cover(far.e, far.n) === COVER.water ||
+        place.roadDist(out.e, out.n) < ROAD_HALF + 6
+      )
+        continue;
       if (town(d + 2) > 0.5) continue;
       s.section('guardrail', place.at(d, rail), place.at(d + 4, rail), 4);
     }
@@ -229,7 +240,12 @@ function* furniture(s: Scene, d0: number, d1: number): Generator<void, void, voi
       if (R() < 0.4) {
         const p = place.at(d + 9, side * (ROAD_HALF + 3.6));
         if (place.town(p.x, p.z) > 0.6 && s.claim(p.x, p.z, 2.2))
-          s.prop(R() < 0.55 ? 'car_parked_a' : 'car_parked_b', p.x, p.z, Math.atan2(p.tx, p.tz) + (R() < 0.5 ? Math.PI : 0));
+          s.prop(
+            R() < 0.55 ? 'car_parked_a' : 'car_parked_b',
+            p.x,
+            p.z,
+            Math.atan2(p.tx, p.tz) + (R() < 0.5 ? Math.PI : 0),
+          );
       }
     }
     yield;
@@ -262,7 +278,14 @@ function scene(s: Scene, d: number, side: number, lateral: number, roll: number)
       if (s.claim(q.x, q.z, 1.8)) {
         s.prop('bus_stop', q.x, q.z, toRoad);
         for (let i = 0; i < 2; i++)
-          s.animal(R() < 0.5 ? 'spectator_a' : 'hiker_a', 'stand', q.x + c.tx * (1.6 + i), q.z + c.tz * (1.6 + i), toRoad, { tint: CLOTHES[(R() * 6) | 0]! });
+          s.animal(
+            R() < 0.5 ? 'spectator_a' : 'hiker_a',
+            'stand',
+            q.x + c.tx * (1.6 + i),
+            q.z + c.tz * (1.6 + i),
+            toRoad,
+            { tint: CLOTHES[(R() * 6) | 0]! },
+          );
       }
     } else if (roll < 0.5) {
       // somebody out for a walk on the pavement, some with a dog
@@ -276,12 +299,19 @@ function scene(s: Scene, d: number, side: number, lateral: number, roll: number)
       s.animal(R() < 0.5 ? 'hiker_b' : 'spectator_b', straight ? 'walk' : 'stand', q.x, q.z, along, o);
       if (roll < 0.33) {
         const w = place.at(d + 1.3, side * (ROAD_HALF + 1.5));
-        s.animal('dog', straight ? 'walk' : 'stand', w.x, w.z, along, { range: straight ? range : 0, slope, y: w.y + 0.12, speed: 1.2 });
+        s.animal('dog', straight ? 'walk' : 'stand', w.x, w.z, along, {
+          range: straight ? range : 0,
+          slope,
+          y: w.y + 0.12,
+          speed: 1.2,
+        });
       }
     } else if (roll < 0.58) {
       if (s.claim(p.x, p.z, 0.5)) s.animal('cat', 'stand', p.x, p.z, face);
     } else if (roll < 0.66)
-      s.herd(c, 5, 5, null, (x, z) => s.animal('chicken', R() < 0.5 ? 'graze' : 'walk', x, z, R() * 6.3, { range: 3 }));
+      s.herd(c, 5, 5, null, (x, z) =>
+        s.animal('chicken', R() < 0.5 ? 'graze' : 'walk', x, z, R() * 6.3, { range: 3 }),
+      );
     return;
   }
 
@@ -290,7 +320,8 @@ function scene(s: Scene, d: number, side: number, lateral: number, roll: number)
     if (roll < 0.16) {
       if (s.claim(q.x, q.z, 1.6)) s.prop('wood_pile', q.x, q.z, Math.atan2(q.tx, q.tz));
     } else if (roll < 0.3) {
-      if (s.claim(q.x, q.z, 1)) s.prop(R() < 0.5 ? 'rock_a' : 'rock_b', q.x, q.z, face, 0.6 + R() * 0.7, 0.15);
+      if (s.claim(q.x, q.z, 1))
+        s.prop(R() < 0.5 ? 'rock_a' : 'rock_b', q.x, q.z, face, 0.6 + R() * 0.7, 0.15);
     } else if (roll < 0.36) {
       const w = near(9);
       if (s.claim(w.x, w.z, 1)) s.animal('deer', 'stand', w.x, w.z, face);
@@ -307,9 +338,11 @@ function scene(s: Scene, d: number, side: number, lateral: number, roll: number)
         const x = c.x + (R() - 0.5) * 22;
         const z = c.z + (R() - 0.5) * 22;
         const k = 0.5 + R() * 1.5;
-        if (s.claim(x, z, k)) s.prop((['rock_a', 'rock_b', 'rock_c'] as const)[(R() * 3) | 0]!, x, z, R() * 6.3, k, 0.2);
+        if (s.claim(x, z, k))
+          s.prop((['rock_a', 'rock_b', 'rock_c'] as const)[(R() * 3) | 0]!, x, z, R() * 6.3, k, 0.2);
       }
-    else if (roll < 0.8) s.herd(c, 5, 9, null, (x, z) => s.animal('goat', R() < 0.7 ? 'graze' : 'stand', x, z, R() * 6.3));
+    else if (roll < 0.8)
+      s.herd(c, 5, 9, null, (x, z) => s.animal('goat', R() < 0.7 ? 'graze' : 'stand', x, z, R() * 6.3));
     else s.herd(near(8), 3, 5, null, (x, z) => s.animal('marmot', 'stand', x, z, R() * 6.3));
     return;
   }
@@ -323,16 +356,22 @@ function scene(s: Scene, d: number, side: number, lateral: number, roll: number)
     // everybody in a parcel belongs to the same herd and faces roughly the same way (into the wind)
     const drift = (tag / 255) * Math.PI * 2;
     if (alt < 1000 && tag < 50)
-      s.herd(c, 9, 15, f.id, (x, z) => s.animal('sheep', R() < 0.75 ? 'graze' : 'stand', x, z, drift + (R() - 0.5) * 3));
+      s.herd(c, 9, 15, f.id, (x, z) =>
+        s.animal('sheep', R() < 0.75 ? 'graze' : 'stand', x, z, drift + (R() - 0.5) * 3),
+      );
     else if (alt < 1000 && tag < 85)
-      s.herd(c, 3, 16, f.id, (x, z) => s.animal('horse', R() < 0.7 ? 'graze' : 'stand', x, z, drift + (R() - 0.5) * 3));
+      s.herd(c, 3, 16, f.id, (x, z) =>
+        s.animal('horse', R() < 0.7 ? 'graze' : 'stand', x, z, drift + (R() - 0.5) * 3),
+      );
     else {
       const breed: AnimalKind = tag < 165 ? 'cow_brown' : 'cow_spotted';
       s.herd(c, 7, 17, f.id, (x, z, i) => {
         const calf = i === 5 && tag % 3 === 0;
         const g = R();
         const heading = drift + (R() - 0.5) * 2.6;
-        s.animal(calf ? 'calf' : breed, g < 0.68 ? 'graze' : g < 0.93 ? 'stand' : 'walk', x, z, heading, { range: 9 });
+        s.animal(calf ? 'calf' : breed, g < 0.68 ? 'graze' : g < 0.93 ? 'stand' : 'walk', x, z, heading, {
+          range: 9,
+        });
       });
     }
     return;
@@ -356,13 +395,18 @@ function scene(s: Scene, d: number, side: number, lateral: number, roll: number)
     }
     case CROP.soil:
       if (roll < 0.5)
-        s.herd(c, 6, 9, f.id, (x, z) => s.animal('crow', R() < 0.6 ? 'graze' : 'walk', x, z, R() * 6.3, { range: 2 }));
+        s.herd(c, 6, 9, f.id, (x, z) =>
+          s.animal('crow', R() < 0.6 ? 'graze' : 'walk', x, z, R() * 6.3, { range: 2 }),
+        );
       break;
     default: {
       if (f.crop > CROP.pasture) break;
       if (roll < 0.12 && forestBehind)
-        s.herd(c, 3, 8, f.id, (x, z) => s.animal('deer', R() < 0.6 ? 'graze' : 'stand', x, z, face + (R() - 0.5)));
-      else if (roll < 0.17 && alt < 700) s.herd(c, 2, 6, f.id, (x, z) => s.animal('stork', 'walk', x, z, R() * 6.3, { range: 5 }));
+        s.herd(c, 3, 8, f.id, (x, z) =>
+          s.animal('deer', R() < 0.6 ? 'graze' : 'stand', x, z, face + (R() - 0.5)),
+        );
+      else if (roll < 0.17 && alt < 700)
+        s.herd(c, 2, 6, f.id, (x, z) => s.animal('stork', 'walk', x, z, R() * 6.3, { range: 5 }));
       else if (roll < 0.24) {
         const q = near(3.4);
         // a bench looks into the valley
@@ -378,7 +422,11 @@ function scene(s: Scene, d: number, side: number, lateral: number, roll: number)
       if (roll > 0.45 && f.crop === CROP.flowers)
         for (let i = 0; i < 6; i++) {
           const q = place.at(d + (R() - 0.5) * 14, side * (ROAD_HALF + 1.5 + R() * 6));
-          s.animal('butterfly', 'fly', q.x, q.z, R() * 6.3, { y: q.y + 0.6 + R() * 0.5, radius: 0.7 + R() * 1.4, scale: 1.25 });
+          s.animal('butterfly', 'fly', q.x, q.z, R() * 6.3, {
+            y: q.y + 0.6 + R() * 0.5,
+            radius: 0.7 + R() * 1.4,
+            scale: 1.25,
+          });
         }
     }
   }
@@ -398,7 +446,12 @@ function roadsidePeople(s: Scene, route: ProcessedRoute, d0: number, d1: number)
       const slope = ((place.at(hd + 6, 0).y - place.at(hd - 6, 0).y) / 12) * back;
       for (let i = 0; i < 2; i++) {
         const q = place.at(hd + i * 1.5, side * (ROAD_HALF + 1.15 + i * 0.35));
-        s.animal(i ? 'hiker_b' : 'hiker_a', 'walk', q.x, q.z, heading, { range: 22, slope, y: q.y, tint: CLOTHES[(R() * 6) | 0]! });
+        s.animal(i ? 'hiker_b' : 'hiker_a', 'walk', q.x, q.z, heading, {
+          range: 22,
+          slope,
+          y: q.y,
+          tint: CLOTHES[(R() * 6) | 0]!,
+        });
       }
     }
   }
@@ -414,13 +467,22 @@ function roadsidePeople(s: Scene, route: ProcessedRoute, d0: number, d1: number)
       const p = place.at(d, side * (ROAD_HALF + 0.95 + R() * 1.1));
       if (place.obstacles.blocked(p.e, p.n, 0.3) || place.roadDist(p.e, p.n) < ROAD_HALF + 0.6) continue;
       const lift = place.town(p.x, p.z) > 0.6 ? 0.12 : 0;
-      s.animal(R() < 0.5 ? 'spectator_a' : 'spectator_b', R() < 0.8 ? 'cheer' : 'stand', p.x, p.z, Math.atan2(-p.rx * side, -p.rz * side) + (R() - 0.5) * 0.8, {
-        y: p.y + lift,
-        tint: CLOTHES[(R() * 6) | 0]!,
-      });
+      s.animal(
+        R() < 0.5 ? 'spectator_a' : 'spectator_b',
+        R() < 0.8 ? 'cheer' : 'stand',
+        p.x,
+        p.z,
+        Math.atan2(-p.rx * side, -p.rz * side) + (R() - 0.5) * 0.8,
+        {
+          y: p.y + lift,
+          tint: CLOTHES[(R() * 6) | 0]!,
+        },
+      );
     }
   };
   crowd(6, 60, 14);
-  if (route.meta.distanceM > 1500 && !route.meta.loop) crowd(route.meta.distanceM - 60, route.meta.distanceM, 12);
-  for (const c of route.climbs) if (c.gainM > 60) crowd(c.endD - 90, c.endD + 10, Math.min(26, 8 + c.gainM / 25));
+  if (route.meta.distanceM > 1500 && !route.meta.loop)
+    crowd(route.meta.distanceM - 60, route.meta.distanceM, 12);
+  for (const c of route.climbs)
+    if (c.gainM > 60) crowd(c.endD - 90, c.endD + 10, Math.min(26, 8 + c.gainM / 25));
 }

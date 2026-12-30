@@ -203,7 +203,11 @@ export class Weather {
     const keep = worldUniforms.uSkyA.value;
     for (const [k, p] of skyCache)
       void p.then((t) => {
-        if (t !== keep && t !== worldUniforms.uSkyA.value && k !== `${DEFS[this.target].sky}@${this.skyWidth}`) {
+        if (
+          t !== keep &&
+          t !== worldUniforms.uSkyA.value &&
+          k !== `${DEFS[this.target].sky}@${this.skyWidth}`
+        ) {
           t.dispose();
           skyCache.delete(k);
         }

@@ -285,7 +285,8 @@ export class FeatureManager {
           } else if (tag > 240 && p.crop <= CROP.pasture && p.edge > 8 && s.height(e, n) < 850) {
             if (roll > 0.7) continue;
             kind = 'fruit';
-          } else if (!mapped && roll < 0.004) kind = R() < 0.5 ? 'oak' : speciesAt(e, n, s.height(e, n), this.seed, R);
+          } else if (!mapped && roll < 0.004)
+            kind = R() < 0.5 ? 'oak' : speciesAt(e, n, s.height(e, n), this.seed, R);
         } else if (roll < (mapped ? 0.02 : 0.05)) kind = R() < 0.5 ? 'bush' : R() < 0.5 ? 'fruit' : 'birch';
         if (!kind || s.road(e, n).dist < ROAD_HALF + clear) continue;
         add(kind, e, n, f);

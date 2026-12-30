@@ -150,11 +150,12 @@ float cutoutAlpha(float a, vec2 texel, float gain) {
   vec2 dx = dFdx(texel), dy = dFdy(texel);
   float lod = max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy))));
   a *= 1.0 + lod * gain;
-  return (a - 0.45) / max(fwidth(a), 0.02) + 0.5;
+  float edge = max(fwidth(a), 0.02);
+  return a < 0.2 ? 0.0 : (a - 0.45) / edge + 0.5; // steep edges would leave specks where a is 0
 }
 vec3 weatherFoliage(vec3 c, float up, float grain) {
   c *= 1.0 - 0.28 * uWet;
-  return mix(c, vec3(0.80, 0.85, 0.92), uSnow * smoothstep(0.15, 0.8, up + (grain - 0.35) * 0.6) * 0.92);
+  return mix(c, vec3(0.80, 0.85, 0.92), uSnow * smoothstep(0.2, 0.85, up + (grain - 0.35) * 0.9) * 0.92);
 }
 `;
 

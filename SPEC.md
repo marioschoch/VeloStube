@@ -216,7 +216,7 @@ Use Wahoo's proprietary trainer characteristic (`a026e005-0a7d-4ab3-97fa-f1500f9
 Integrate at 20 Hz:
 
 ```
-m_total · dv/dt = η·P/v − [ m_total·g·(sinθ + Crr·cosθ) + ½·ρ·CdA_eff·v² ]
+(m_total + m_w) · dv/dt = η·P/v − [ m_total·g·(sinθ + Crr·cosθ) + ½·ρ·CdA_eff·(v + w)·|v + w| ]
 ```
 
 - `m_total` = rider weight (setting) + **7.2 kg** standard road bike (fixed)
@@ -227,6 +227,13 @@ m_total · dv/dt = η·P/v − [ m_total·g·(sinθ + Crr·cosθ) + ½·ρ·CdA_
 - `ρ` = 1.225·exp(−h/8500)
 - Use the low-speed form `v = max(v, 0.5)` to avoid division blow-up. Allow coasting and stopping.
 - `CdA_eff = CdA · (1 − draft)` (§9.4)
+- `m_w` = 1.4 kg, the extra inertia of two spinning wheels
+- `w` = headwind (m/s, tailwind negative) from the weather of the 3D world (§9.5), at most 3.5 m/s at rider height.
+  Always 0 in group rides, so that everybody has the same conditions.
+- **Bends** (`physics/corners.ts`): the rider brakes by themselves in time for the next bend. Highest speed =
+  √(4.6 m/s² / curvature), 3.2 m/s² on a wet road, never below 5 m/s (3.5 m/s in a U-turn); planned braking 2.4 m/s²,
+  at most 4 m/s². Straights and climbs are never affected. `session.braking` (0..1) drives the animation.
+- Wind and bends only change game speed. **What the trainer gets (SIM, VS, ERG) does not change.**
 - θ comes from the route grade at the rider's position.
 - Game speed and position always come from **measured power**, never from trainer-reported speed.
 
@@ -429,40 +436,45 @@ Map Warmup, Cooldown, SteadyState, IntervalsT, Ramp and FreeRide. In .zwo, power
 ### 9.1 Scene basics
 
 - Coordinates: x = E − originE, z = −(N − originN), y = height. The origin is the route start.
-- Chunks of 500 m along the route. Keep about ±2 km loaded around the rider, and dispose of everything else.
+- **One renderer for every route.** It needs a `TerrainData`: the real swisstopo landscape (built-in, public and
+  imported Swiss routes, §8.5) or, abroad, one generated from the track (`world/synth.ts`): hills that meet the road
+  exactly, woods, fields, villages with a church, lakes. An uploaded route therefore looks as good as a built-in one
+  without anybody touching it.
+- Everything is placed by rules from a seed (hash of the route id), so all riders see the same world.
+- Only what lies ahead exists. Road, roadside, ground tiles, houses, trees and plants are built in small time slices
+  (`JobQueue`, 3–5 ms per frame) and **freed 90 m behind the rider**. The canvas fades in once the surroundings are
+  complete.
 - **Repeated road** (the way back of an out-and-back, the stem of a lollipop): stretches that run within 5 m of, and
-  parallel to, earlier route for ≥ 50 m are the same road. Its road, terrain strip and props are built once, by the
-  chunk of the first pass; riding the repeat loads those chunks. Its signs (km markers) stand on that road and face
-  their own riders. Hairpin legs are never merged (minimum run length).
+  parallel to, earlier route for ≥ 50 m are the same road. It is built once, by the 100 m piece of the first pass.
+  Its signs (km markers) stand on that road and face their own riders. Hairpin legs are never merged.
 - Re-center the origin if the rider gets more than 20 km from it.
 
-### 9.2 Geometry
+### 9.2 Landscape
 
-- **Road**: a ribbon mesh about 5 m wide following the smoothed centerline (Catmull-Rom), with a center line and edge markings.
-- **Terrain**: a strip about 300 m wide per chunk.
-  - Height = road height + low-frequency noise that grows with lateral distance, so the terrain reads as gentle valley slopes.
-  - Vertex-colored meadow, plus fog.
-  - A static **low-poly Alps silhouette ring** in the far distance.
+- **Ground**: tiles around the rider plus a coarser mesh to 7 km; one shader paints meadows, mown stripes, crops,
+  fallow, forest floor, gardens, rock, snow and wetness. Fields are parcels computed identically in the shader and in
+  TypeScript (`fields.ts`), so wheat stands on the wheat field.
+- **Horizon**: the real relief of Switzerland (swisstopo DHM25 / 200 m), noise hills abroad.
+- **Road**: asphalt of different age, repairs, lane markings, cycle lanes and pavements in towns, puddles, snow tracks.
+- **Trees** (8 kinds) as models near the rider and two-triangle pictures further away; grass, flowers, crops and
+  reeds by the road, chosen by land use and altitude; everything moves in the wind.
+- **Buildings**: 18 Swiss styles chosen from footprint, height, density and altitude (chalet, Riegelhaus, old town,
+  farm, apartments, church …), with real façade textures, shutters, balconies, and lit windows in the evening.
 
-### 9.3 Landmarks
+### 9.3 Life and landmarks
 
-Procedural, seeded by the route hash, built **only from Three.js primitives** (no external models, no copyrighted assets). Keep it to "a few"; don't clutter.
+- Cows, sheep, horses, goats, deer, storks, birds of prey, butterflies, hikers, farmers and spectators; fences, walls,
+  bales, benches, wayside crosses, post-bus stops; oncoming traffic (solo rides only), boats, balloons, paragliders.
+- At each climb: a start banner (length, average grade) and a summit sign with a Swiss flag. Km markers, town signs,
+  a start/finish arch, named GPX waypoints as wooden signposts.
+- **Assets are our own**, modelled by the Blender scripts in `tools/world-assets/` (`node scripts/build-world-assets.mjs`),
+  plus CC0 photo textures and skies from Poly Haven. No other external models.
 
-- Fir forests (InstancedMesh)
-- Chalet / farmhouse with a wooden balcony
-- Chapel with a pointed tower
-- Cow groups on flat sections
-- A lake plane at long flat low sections (optional)
-- At each climb:
-  - a start banner (length, average grade)
-  - a summit sign with a Swiss flag
-- Km markers
-- A start/finish arch
-- Named GPX waypoints → wooden signposts with the name
+### 9.4 Avatars, camera, weather
 
-### 9.4 Avatars, camera, lighting
-
-- **Avatars**: low-poly cyclist from primitives. Pedal animation driven by cadence, rider color, a name tag.
+- **Avatars**: a skinned cyclist and bike. Feet follow the pedals at the real cadence; leaning into bends, standing on
+  climbs, sprinting, tucking, coasting, braking and a foot down when stopped follow from power, speed and grade.
+  Rider color, name tag.
 - **Draft model** (applied in §6.1). For riders ahead on the same route with gap `g` (route distance):
   - Full effect at g ≤ 1.5 m: reduction = 0.30
   - Linear falloff to 0 at 8 m
@@ -470,14 +482,22 @@ Procedural, seeded by the route hash, built **only from Three.js primitives** (n
   - All constants configurable
   - Show "Windschatten 27 %" in the HUD
 - **Camera**: smoothed chase cam (default), high cam, first-person. Toggle with `C`.
-- **Lighting**: hemisphere + directional light, a fixed pleasant afternoon, soft fog.
+- **Weather** (setting `weather`): automatic, fair, clear, evening, cloudy, rain, fog, snow. Photographed skies light the
+  scene; sun, haze, wetness, snow cover, wind and precipitation follow and blend over 25 s. Automatic weather comes from
+  route + date and changes about every quarter of an hour; mostly fine, never rain at the start, never snow.
 
 ### 9.5 Performance
 
-- InstancedMesh everywhere possible. Merge geometry per chunk.
-- Quality presets low / medium / high: draw distance, shadows off/on, instance density.
-- FPS meter. Auto-downgrade if < 45 fps for 5 s.
+- Instancing everywhere, shared materials, merged geometry per piece. "low" stays around 150 draw calls and 200–350 k
+  triangles.
+- Presets low / medium / high: view distances, plant density, shadow map (low: 1024², redrawn only every 5 m of
+  riding), multisampling.
+- **Governor** (`world/fps.ts`): below 53 fps the render resolution drops step by step to the preset's minimum and comes
+  back when there is room. Only when that is not enough (< 45 fps for 5 s) is the preset lowered; below "low" there is an
+  emergency gear without shadows, remembered per computer. Never more than 60 pictures a second.
+- Nothing may accumulate: geometry, textures and memory stay constant however long the ride is.
 - Target 60 fps on Intel integrated graphics at "low".
+- `app/lab/*.html` (dev server only) shows the world, a rider, animals, plants or buildings alone, for checking pictures.
 
 ---
 

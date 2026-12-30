@@ -129,7 +129,13 @@ export class CourseStrip {
         this.jobs.setPriority(`side:${k}`, 40 + order * CHUNK_M);
         return;
       }
-      const piece: Piece = { group: new THREE.Group(), signs: [], instanced: [], road: null, roadBuilt: false };
+      const piece: Piece = {
+        group: new THREE.Group(),
+        signs: [],
+        instanced: [],
+        road: null,
+        roadBuilt: false,
+      };
       this.pieces.set(k, piece);
       this.root.add(piece.group);
       // the road under the rider never waits

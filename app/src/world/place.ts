@@ -73,7 +73,13 @@ export class Place {
     const n = this.originN - z;
     let hits = 0;
     for (const r of [12, 26])
-      for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) // prettier-ignore
+      for (const [i, j] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ] as const)
+        // prettier-ignore
         if (this.sampler.cover(e + i * r, n + j * r) === COVER.settlement) hits++;
     return Math.max(0, Math.min(1, (hits - 2) / 4));
   }

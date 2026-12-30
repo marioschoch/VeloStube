@@ -325,6 +325,15 @@ Status legend: ✅ done & tested · 🟡 done, **unverified on real hardware** �
   town signs); E2E `public-routes.spec.ts` checks houses in the admin review, the replaced own copy without delete,
   and withdraws leftover test routes so it can run again.
 
+### P13 — New 3D world, weather, riding physics ✅ 🟡
+
+- One renderer for all routes, swisstopo or generated; own Blender models (cyclist, animals, vehicles, props, trees,
+  plants, façades), CC0 textures and skies, real horizon.
+- 7 kinds of weather plus automatic; wind, wet roads, snow; setting in the ride menu and in the settings.
+- Automatic braking for bends, wind, wheel inertia; riding animation driven by power, cadence, speed and grade.
+- Streaming in time slices, everything freed behind the rider, adaptive resolution, emergency gear.
+- 🟡 Frame rates measured with a software renderer only.
+
 ## Decisions
 
 | #   | Decision                                                                                                            | Why                                                                                                                                                                     |
@@ -383,6 +392,11 @@ Status legend: ✅ done & tested · 🟡 done, **unverified on real hardware** �
 | D52 | The build script runs the browser's terrain builder instead of its own copy                                         | One implementation: built-in and imported routes get the same detail and town signs; the copy had already drifted (distance field, limits).                             |
 | D53 | Detail _high_ for every route, adaptive where a route is too large                                                  | Houses and single trees make places recognisable; the near mask and spacing ladder keep requests, memory and file size bounded (≈ 2 MB for 36 km with towns).           |
 | D54 | Town signs derived from land use + place names, not surveyed positions                                              | No open dataset has the real sign positions; the edge of the built-up area is where they usually stand. Names are the official locality names of the base map.          |
+| D55 | The 3D world is one renderer over `TerrainData`; routes without survey data get a generated `TerrainData`           | The old strip world for imports looked much worse than the detailed one. One code path means every uploaded GPX gets the full landscape automatically.                  |
+| D56 | Own Blender models + CC0 photo textures instead of three.js primitives only (changes SPEC §9.3)                     | Mario asked for a world that is a pleasure to look at. Everything is scripted and reproducible; nothing is licensed from third parties except CC0.                      |
+| D57 | Automatic braking for bends, wind and wheel inertia change game speed only; trainer control is untouched            | The ride should feel physical, but resistance at the pedals was tuned on hardware (D47, D48). Off in groups (wind) so that everybody is equal.                          |
+| D58 | Render resolution adapts before the quality preset; emergency gear below “low”                                      | Weak laptops keep the full world and a smooth picture; resolution is what costs integrated graphics most.                                                               |
+| D59 | Everything is freed 90 m behind the rider                                                                           | Memory and graphics load stay constant on long rides.                                                                                                                   |
 
 ## Open issues
 
@@ -393,7 +407,8 @@ Status legend: ✅ done & tested · 🟡 done, **unverified on real hardware** �
   HARDWARE_TESTS §11.
 - Everything touching real BLE devices is unverified (KICKR, Tacx, Click, HR) → HARDWARE_TESTS §1–8, §11.
 - English UI is partial (D6); missing keys fall back to German.
-- The ride-screen chunk is 612 kB (157 kB gzip) because of three.js; acceptable since it loads once per session.
+- The new 3D world was checked with a software renderer only: frame rates on real graphics chips are unmeasured (run
+  `pnpm e2e bench` on the target computer).
 - Chasseral transmitter position is the swisstopo summit point moved off the road (OSM was unreachable at build
   time); move it in `scripts/build-routes.mjs` if it looks off.
 - Imported routes get _standard_ terrain (no buildings/single trees); the near grid spans the route's bounding box,

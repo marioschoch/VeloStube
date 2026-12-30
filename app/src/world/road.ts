@@ -236,7 +236,8 @@ export function buildRoad(ctx: RoadContext, d0: number, d1: number): THREE.Buffe
       let run: Row[] = [];
       const put = () => {
         if (run.length > 3)
-          for (const p of [WALK_L, WALK_R]) sink.strip(run, p, new Array(run.length).fill(1), ROAD_HALF + 0.05);
+          for (const p of [WALK_L, WALK_R])
+            sink.strip(run, p, new Array(run.length).fill(1), ROAD_HALF + 0.05);
         run = [];
       };
       rows.forEach((r, i) => {
@@ -324,6 +325,7 @@ function turningCircle(sink: Sink, path: CoursePath, r: number): void {
   for (let k = 0; k < SEG; k++) {
     const a = base + 1 + k * P;
     sink.idx.push(base, a, a + P);
-    for (let j = 0; j < P - 1; j++) sink.idx.push(a + j, a + j + 1, a + P + j, a + j + 1, a + P + j + 1, a + P + j);
+    for (let j = 0; j < P - 1; j++)
+      sink.idx.push(a + j, a + j + 1, a + P + j, a + j + 1, a + P + j + 1, a + P + j);
   }
 }

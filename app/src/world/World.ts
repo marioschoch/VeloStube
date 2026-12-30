@@ -26,7 +26,7 @@ import { CHUNK_M, lite, QUALITY, RECENTER_M, type QualityConfig } from './qualit
 import { Horizon, loadSwissRelief, NoiseRelief } from './relief';
 import { analyseCourse, reversalBetween, uTurnPose, type CourseLayout } from './retrace';
 import { hashSeed } from './rng';
-import { antennaTower, disposeSign } from './signs';
+import { antennaTower, disposeSign, placeLandmarks } from './signs';
 import { Sky } from './sky';
 import { JobQueue } from './stream';
 import { CourseStrip, type StripAssets, type StripQuality } from './strip';
@@ -150,13 +150,15 @@ export class World {
     canvas: HTMLCanvasElement,
     readonly course: Course,
     preset: QualityPreset,
-    data: TerrainData,
+    source: TerrainData,
     opts: WorldOptions = {},
   ) {
     const route = (this.route = course.route as ProcessedRoute);
     this.preset = preset;
     this.isLite = !!opts.lite && preset === 'low';
     this.q = this.isLite ? lite(QUALITY[preset]) : QUALITY[preset];
+    const landmarks = placeLandmarks(source);
+    const data = landmarks.data;
     this.realTerrain = !opts.synthetic;
     this.seed = hashSeed(route.id);
     this.ready = new Promise((r) => (this.markReady = r));
@@ -225,7 +227,7 @@ export class World {
       ((this.seed >>> 7) % 628) / 100,
     );
 
-    for (const l of data.landmarks) {
+    for (const l of landmarks.at) {
       const tower = antennaTower();
       const x = l.e - originE;
       const z = originN - l.n;
@@ -276,7 +278,15 @@ export class World {
       if (!this.disposed) this.strip.assetsReady();
     });
     const rider = Avatar.preload().then(() => void (this.avatarReady = true));
-    void Promise.allSettled([horizon, flora, life, rider, loadFacades(), this.weather.ready(), loadTextures(this.q.anisotropy)])
+    void Promise.allSettled([
+      horizon,
+      flora,
+      life,
+      rider,
+      loadFacades(),
+      this.weather.ready(),
+      loadTextures(this.q.anisotropy),
+    ])
       .then((r) => {
         for (const x of r) if (x.status === 'rejected') console.warn('world: asset failed', x.reason);
         return this.disposed ? undefined : this.warmUp();
@@ -296,8 +306,16 @@ export class World {
     const free: (() => void)[] = [];
     if (flora) {
       const lod0 = createTreeLod0(flora, 'beech', 1, shadows);
-      const far = createTreeImpostors(flora, [{ kind: 'beech', x: 0, y: 0, z: 0, h: 9, w: 1, tint: 1, rot: 0 }], o);
-      const plants = createPlants(flora, [{ kind: 'grass_mid', x: 0, y: 0, z: 0, scale: 1, rot: 0, tint: new THREE.Color(1, 1, 1) }], o);
+      const far = createTreeImpostors(
+        flora,
+        [{ kind: 'beech', x: 0, y: 0, z: 0, h: 9, w: 1, tint: 1, rot: 0 }],
+        o,
+      );
+      const plants = createPlants(
+        flora,
+        [{ kind: 'grass_mid', x: 0, y: 0, z: 0, scale: 1, rot: 0, tint: new THREE.Color(1, 1, 1) }],
+        o,
+      );
       g.add(lod0, far, plants);
       free.push(
         () => lod0.dispose(),
@@ -308,7 +326,12 @@ export class World {
     if (fauna) {
       const [kind] = fauna.kinds.keys() as Iterable<AnimalKind>;
       for (const tint of [undefined, new THREE.Color(1, 1, 1)]) {
-        const a = createAnimals(fauna, kind!, [{ matrix: m, gait: 'stand', phase: 0, ...(tint ? { tint } : {}) }], shadows);
+        const a = createAnimals(
+          fauna,
+          kind!,
+          [{ matrix: m, gait: 'stand', phase: 0, ...(tint ? { tint } : {}) }],
+          shadows,
+        );
         g.add(a);
         free.push(() => a.dispose());
       }
@@ -434,7 +457,11 @@ export class World {
   // ---- per frame ----
 
   /** Position on the road (scene coordinates) at course distance d with a lateral offset, and the way ahead. */
-  positionAt(d: number, lateral: number, dir: 1 | -1): { p: THREE.Vector3; fwd: THREE.Vector3; slope: number } {
+  positionAt(
+    d: number,
+    lateral: number,
+    dir: 1 | -1,
+  ): { p: THREE.Vector3; fwd: THREE.Vector3; slope: number } {
     const s = this.path.pose(d, this.pose);
     const w = 3 * Math.max(1, Math.abs(lateral));
     // Through a U-turn the rider rides a half ellipse to the other lane instead of flipping on the spot.
@@ -480,7 +507,9 @@ export class World {
     this.frames++;
     worldUniforms.uTime.value = this.time;
     const dir = self.direction;
-    const jumped = !(Math.abs(self.d - this.lastD) < 60) && !(this.course.loop && Math.abs(self.d - this.lastD) > this.course.length - 60);
+    const jumped =
+      !(Math.abs(self.d - this.lastD) < 60) &&
+      !(this.course.loop && Math.abs(self.d - this.lastD) > this.course.length - 60);
     this.lastD = self.d;
     if (jumped) this.rig.reset();
     const me = this.positionAt(self.d, self.lane, dir);
@@ -527,7 +556,12 @@ export class World {
     this.jobs.run(Math.max(now + 0.5, Math.min(now + budget, start + budget + 6)));
 
     this.renderer.render(this.scene, this.camera);
-    if (!this.isReady && this.assetsLoaded && this.frames > 2 && (this.settled || start - this.born > LOADING_MAX_MS)) {
+    if (
+      !this.isReady &&
+      this.assetsLoaded &&
+      this.frames > 2 &&
+      (this.settled || start - this.born > LOADING_MAX_MS)
+    ) {
       this.isReady = true;
       this.markReady();
     }
@@ -538,7 +572,12 @@ export class World {
     return this.assetsLoaded && this.jobs.size === 0 && this.horizon.mesh.visible;
   }
 
-  private stream(dt: number, self: RiderRender, me: { p: THREE.Vector3; fwd: THREE.Vector3 }, jumped: boolean): void {
+  private stream(
+    dt: number,
+    self: RiderRender,
+    me: { p: THREE.Vector3; fwd: THREE.Vector3 },
+    jumped: boolean,
+  ): void {
     const dir = self.direction;
     const v: View = {
       e: this.route.meta.originE + this.offset.x + me.p.x,
@@ -612,7 +651,11 @@ export class World {
     const a = this.weather.ambientColor;
     this.hemi.color.copy(a);
     // light bounced off sunlit meadows from below
-    this.hemi.groundColor.setRGB(a.r * 0.34 + strength * 0.012, a.g * 0.36 + strength * 0.014, a.b * 0.24 + strength * 0.005);
+    this.hemi.groundColor.setRGB(
+      a.r * 0.34 + strength * 0.012,
+      a.g * 0.36 + strength * 0.014,
+      a.b * 0.24 + strength * 0.005,
+    );
     this.hemi.intensity = Math.PI;
     this.sun.color.copy(this.weather.sunColor);
     this.sun.intensity = strength;
@@ -622,7 +665,11 @@ export class World {
       const texel = (2 * SHADOW_M) / this.q.shadowMap;
       const f = this.rig.camera.getWorldDirection(new THREE.Vector3());
       const c = new THREE.Vector3(p.x + f.x * SHADOW_M * 0.6, p.y, p.z + f.z * SHADOW_M * 0.6);
-      c.set(Math.round(c.x / texel / 8) * texel * 8, Math.round(c.y), Math.round(c.z / texel / 8) * texel * 8);
+      c.set(
+        Math.round(c.x / texel / 8) * texel * 8,
+        Math.round(c.y),
+        Math.round(c.z / texel / 8) * texel * 8,
+      );
       const map = this.renderer.shadowMap;
       map.autoUpdate = !this.q.shadowStatic;
       if (this.q.shadowStatic) {
@@ -643,7 +690,14 @@ export class World {
     }
   }
 
-  info(): { calls: number; triangles: number; geometries: number; textures: number; programs: number; jobs: number } {
+  info(): {
+    calls: number;
+    triangles: number;
+    geometries: number;
+    textures: number;
+    programs: number;
+    jobs: number;
+  } {
     const i = this.renderer.info;
     return {
       calls: i.render.calls,

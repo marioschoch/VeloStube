@@ -9,3 +9,4 @@ SPEC.md
 app/test/fixtures
 worker/.wrangler
 app/src/routes/builtin/*.json
+app/src/world/assets/*.json

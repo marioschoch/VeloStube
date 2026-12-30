@@ -171,9 +171,7 @@ export function World3D() {
       );
       // Solo rides feel the weather; in a group everybody has the same conditions.
       s.air = others.length ? { x: 0, z: 0, wet: 0 } : world.air;
-      const advice = ready
-        ? meter.tick(dt, performance.now() - t0, world.renderScale, world.minScale)
-        : null;
+      const advice = ready ? meter.tick(dt, performance.now() - t0, world.renderScale, world.minScale) : null;
       if (advice?.scale !== undefined) world.setRenderScale(advice.scale);
       if (advice?.downgrade) {
         const next = downgrade(world.quality);

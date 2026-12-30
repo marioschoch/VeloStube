@@ -6,7 +6,14 @@ import * as THREE from 'three';
 import { createAnimals, type AnimalKind, type FaunaAssets } from './fauna';
 import type { PathPose } from './path';
 import type { Place } from './place';
-import { createProps, createVehicle, type PropAssets, type PropKind, type Vehicle, type VehicleKind } from './propkit';
+import {
+  createProps,
+  createVehicle,
+  type PropAssets,
+  type PropKind,
+  type Vehicle,
+  type VehicleKind,
+} from './propkit';
 import { rng } from './rng';
 import { COVER, type TerrainData } from './terrain/data';
 import type { View } from './view';
@@ -99,7 +106,14 @@ export class Ambient {
 
   // ---- traffic ----
 
-  private updateCars(dt: number, d: number, dir: 1 | -1, speed: number, on: boolean, props: PropAssets | null): void {
+  private updateCars(
+    dt: number,
+    d: number,
+    dir: 1 | -1,
+    speed: number,
+    on: boolean,
+    props: PropAssets | null,
+  ): void {
     this.nextCar -= dt * (speed > 1 ? 1 : 0.4);
     if (on && props && this.nextCar < 0) {
       this.nextCar = 14 + this.R() * 38;
@@ -110,7 +124,12 @@ export class Ambient {
         if (props.kinds.has(kind)) {
           const v = createVehicle(props, kind, this.shadows);
           this.root.add(v.object);
-          this.cars.push({ v, d: at, speed: kind === 'tractor' ? 7 : 11 + this.R() * 6, travelled: this.R() * 100 });
+          this.cars.push({
+            v,
+            d: at,
+            speed: kind === 'tractor' ? 7 : 11 + this.R() * 6,
+            travelled: this.R() * 100,
+          });
         }
       }
     }
@@ -121,7 +140,8 @@ export class Ambient {
       c.d -= dir * v * dt;
       c.travelled += v * dt;
       let ahead = (c.d - d) * dir;
-      if (this.loop) ahead = ((((ahead + this.length / 2) % this.length) + this.length) % this.length) - this.length / 2;
+      if (this.loop)
+        ahead = ((((ahead + this.length / 2) % this.length) + this.length) % this.length) - this.length / 2;
       const outside = !this.loop && (c.d < 5 || c.d > this.length - 5);
       if (ahead < -60 || ahead > SPAWN_M + 120 || outside || !on) {
         c.v.object.removeFromParent();
@@ -140,7 +160,15 @@ export class Ambient {
 
   // ---- sky and water ----
 
-  private add(mesh: THREE.InstancedMesh, e: number, n: number, y: number, reach: number, vx = 0, vz = 0): void {
+  private add(
+    mesh: THREE.InstancedMesh,
+    e: number,
+    n: number,
+    y: number,
+    reach: number,
+    vx = 0,
+    vz = 0,
+  ): void {
     mesh.position.set(e - this.place.originE, y, this.place.originN - n);
     this.root.add(mesh);
     this.floaters.push({ mesh, e, n, vx, vz, reach });
@@ -161,7 +189,12 @@ export class Ambient {
     const count = (tag: string) => this.floaters.filter((f) => f.mesh.userData.tag === tag).length;
     const R = this.R;
     const one = (kind: PropKind, scale = 1) => {
-      const m = createProps(a.props!, kind, [new THREE.Matrix4().makeRotationY(R() * 6.3).scale(new THREE.Vector3(scale, scale, scale))], false);
+      const m = createProps(
+        a.props!,
+        kind,
+        [new THREE.Matrix4().makeRotationY(R() * 6.3).scale(new THREE.Vector3(scale, scale, scale))],
+        false,
+      );
       m.userData.tag = kind;
       return m;
     };
@@ -183,7 +216,8 @@ export class Ambient {
         // they need a slope to start from
         const h = s.height(e, n);
         const range = Math.abs(s.height(e + 700, n) - h) + Math.abs(s.height(e, n + 700) - h);
-        if (range > 160) this.add(one('paraglider'), e, n, h + 110 + R() * 160, 1700, (R() - 0.5) * 9, (R() - 0.5) * 9);
+        if (range > 160)
+          this.add(one('paraglider'), e, n, h + 110 + R() * 160, 1700, (R() - 0.5) * 9, (R() - 0.5) * 9);
       }
       if (count('boat') < 9)
         for (const [e, n] of this.boats) {
@@ -203,11 +237,20 @@ export class Ambient {
         }
     }
     if (a.fauna && w.rainfall < 0.5) {
-      const flock = (kind: AnimalKind, tag: string, n: number, r: number, h: number, gait: 'soar' | 'fly') => {
+      const flock = (
+        kind: AnimalKind,
+        tag: string,
+        n: number,
+        r: number,
+        h: number,
+        gait: 'soar' | 'fly',
+      ) => {
         if (!a.fauna!.kinds.has(kind)) return;
         const [e, north] = ahead(r, 0.5);
         const items = Array.from({ length: n }, () => ({
-          matrix: new THREE.Matrix4().makeRotationY(R() * 6.3).setPosition((R() - 0.5) * 14, (R() - 0.5) * 8, (R() - 0.5) * 14),
+          matrix: new THREE.Matrix4()
+            .makeRotationY(R() * 6.3)
+            .setPosition((R() - 0.5) * 14, (R() - 0.5) * 8, (R() - 0.5) * 14),
           gait,
           phase: R(),
           radius: gait === 'soar' ? 24 + R() * 16 : 12 + R() * 16,

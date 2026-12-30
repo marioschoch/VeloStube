@@ -68,10 +68,7 @@ export function coarseIndex(g: THREE.BufferGeometry, cell: number): THREE.Buffer
     done.add(key);
     out.push(a, b, c);
   }
-  return new THREE.BufferAttribute(
-    pos.count > 65535 ? new Uint32Array(out) : new Uint16Array(out),
-    1,
-  );
+  return new THREE.BufferAttribute(pos.count > 65535 ? new Uint32Array(out) : new Uint16Array(out), 1);
 }
 
 /** Pick the detail of an instanced rigged mesh by the distance (m) of its nearest part. */
@@ -121,7 +118,10 @@ export async function loadRigged(
     geometry.computeBoundingBox();
     geometry.computeBoundingSphere();
     const size = geometry.boundingBox!.getSize(new THREE.Vector3());
-    const coarse = coarseIndex(geometry, THREE.MathUtils.clamp(size.length() / (node.name === 'stone_wall' ? 7 : 14), 0.05, 0.9));
+    const coarse = coarseIndex(
+      geometry,
+      THREE.MathUtils.clamp(size.length() / (node.name === 'stone_wall' ? 7 : 14), 0.05, 0.9),
+    );
     out.set(node.name, { geometry, coarse, size, extras });
   }
   return out;

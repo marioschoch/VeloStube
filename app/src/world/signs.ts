@@ -10,7 +10,7 @@ import { fmtNumber } from '@/ui/i18n';
 import { worldMaterial } from './atmosphere';
 import { CHUNK_M } from './quality';
 import { canonicalD, type CourseLayout } from './retrace';
-import type { TownSign } from './terrain/data';
+import type { Building, TerrainData, TownSign } from './terrain/data';
 import { ROAD_HALF } from './terrain/sampler';
 
 /** A sign on the course: own course distance `d`, placed on the road at `at` (the first pass of that road). */
@@ -61,7 +61,11 @@ function signMesh(parts: THREE.BufferGeometry[], face: THREE.BufferGeometry, can
   return mesh;
 }
 
-function board(w: number, h: number, bg: string): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } {
+function board(
+  w: number,
+  h: number,
+  bg: string,
+): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } {
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
@@ -113,7 +117,13 @@ export function signBoard(text: string, o: BoardOptions): THREE.Mesh {
   const top = o.postHeight + o.height;
   const xs = o.posts === 1 ? [0] : [-o.width / 2 + 0.12, o.width / 2 - 0.12];
   const parts = xs.map((x) => post(o.width > 4 ? 0.075 : 0.035, top - 0.03, x, 0, -0.06, o.post ?? 0x7d8287));
-  parts.push(coloured(new THREE.BoxGeometry(o.width + 0.04, o.height + 0.04, 0.03), o.frame ?? 0x8d9296).translate(0, y, -0.017));
+  parts.push(
+    coloured(new THREE.BoxGeometry(o.width + 0.04, o.height + 0.04, 0.03), o.frame ?? 0x8d9296).translate(
+      0,
+      y,
+      -0.017,
+    ),
+  );
   return signMesh(parts, facePlane(o.width, o.height, y, 0.003), canvas);
 }
 
@@ -140,7 +150,9 @@ export function townSign(name: string, leave: boolean): THREE.Mesh {
     ctx.stroke();
   }
   const y = 1.6 + height / 2;
-  const parts = [-width / 2 + 0.15, width / 2 - 0.15].map((x) => post(0.035, 1.6 + height, x, 0, -0.06, 0x8c9196));
+  const parts = [-width / 2 + 0.15, width / 2 - 0.15].map((x) =>
+    post(0.035, 1.6 + height, x, 0, -0.06, 0x8c9196),
+  );
   parts.push(coloured(new THREE.BoxGeometry(width, height, 0.03), 0x9aa0a6).translate(0, y, -0.017));
   return signMesh(parts, facePlane(width, height, y, 0.003), canvas);
 }
@@ -194,7 +206,10 @@ export function antennaTower(): THREE.Mesh {
   const parts = [shaft];
   for (let k = 0; k < 7; k++)
     parts.push(
-      coloured(new THREE.CylinderGeometry(0.85 - k * 0.09, 0.94 - k * 0.09, 5.4, 12), k % 2 ? 0xdedede : 0xb51d13).translate(0, 86.7 + k * 5.4, 0),
+      coloured(
+        new THREE.CylinderGeometry(0.85 - k * 0.09, 0.94 - k * 0.09, 5.4, 12),
+        k % 2 ? 0xdedede : 0xb51d13,
+      ).translate(0, 86.7 + k * 5.4, 0),
     );
   parts.push(coloured(new THREE.BoxGeometry(24, 7, 14), 0xa8a296).translate(10, 3, 5));
   parts.push(coloured(new THREE.BoxGeometry(25, 0.6, 15), 0x55524c).translate(10, 6.8, 5));
@@ -203,6 +218,40 @@ export function antennaTower(): THREE.Mesh {
   const mesh = new THREE.Mesh(g, paintMaterial());
   mesh.userData.dispose = () => g.dispose();
   return mesh;
+}
+
+/**
+ * The map data holds a transmitter as a bundle of plain tall prisms. Where they exist, the model takes their exact
+ * place and they are left out.
+ */
+export function placeLandmarks(data: TerrainData): { data: TerrainData; at: { e: number; n: number }[] } {
+  const centre = (b: Building) => {
+    let e = 0;
+    let n = 0;
+    for (let k = 0; k < b.pts.length; k += 2) {
+      e += (b.pts[k]! * 2) / b.pts.length;
+      n += (b.pts[k + 1]! * 2) / b.pts.length;
+    }
+    return { e, n };
+  };
+  const drop = new Set<Building>();
+  const at = data.landmarks.map((l) => {
+    let spot = { e: l.e, n: l.n };
+    let top = 55;
+    const close = data.buildings
+      .map((b) => ({ b, c: centre(b) }))
+      .filter(({ c }) => Math.hypot(c.e - l.e, c.n - l.n) < 300);
+    for (const { b, c } of close)
+      if (b.h > top) {
+        top = b.h;
+        spot = c;
+      }
+    if (top > 55) for (const { b, c } of close) if (Math.hypot(c.e - spot.e, c.n - spot.n) < 32) drop.add(b);
+    return spot;
+  });
+  return drop.size
+    ? { data: { ...data, buildings: data.buildings.filter((b) => !drop.has(b)) }, at }
+    : { data, at };
 }
 
 export function disposeSign(m: THREE.Object3D): void {

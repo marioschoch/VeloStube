@@ -3,7 +3,7 @@
 A personal, Zwift-like indoor cycling web app for desktop Chrome — for Mario and up to ~10 friends.
 Smart trainers over Web Bluetooth (FTMS, Tacx FE-C, Wahoo legacy), virtual shifting with the Zwift Cog
 (+ experimental Zwift Click), structured workouts and a planner, Swiss GPX routes with swisstopo elevation in a
-simple 3D world, FIT export, Strava upload and group rides with drafting.
+living 3D landscape with weather, FIT export, Strava upload and group rides with drafting.
 
 `SPEC.md` is the source of truth; `docs/PROGRESS.md` has the status, decisions and open issues.
 
@@ -73,6 +73,17 @@ buildings, single trees and town signs. It writes `app/src/routes/builtin/` (rou
 generated `index.ts`); commit those files. Responses are cached in `node_modules/.cache/build-routes`. To add a
 route, put the GPX into `GPX/` and add an entry (slug, id, name, waypoints, optional landmarks) to `ROUTES`. The
 first entry is the default route. Data © swisstopo.
+
+The 3D models, plants, façades and skies in `app/src/world/assets/` are built by the Blender scripts in
+`tools/world-assets/`. They are committed; you only need this to change them (needs Blender's Python module `bpy`):
+
+```bash
+node scripts/build-world-assets.mjs            # everything
+node scripts/build-world-assets.mjs fauna      # only one script
+```
+
+Models and façades are our own work. Ground, asphalt and bark photos and the skies are from
+[Poly Haven](https://polyhaven.com) (CC0); the horizon is made from swisstopo's DHM25 / 200 m height model.
 
 ## 3. Tests
 

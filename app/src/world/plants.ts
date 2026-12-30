@@ -19,10 +19,27 @@ const BLOOM: Mix[] = [
   [['grass_mid', 36], ['daisy', 42], ['clover', 8], ['grass_seed', 14]],
   [['grass_mid', 38], ['sage', 34], ['daisy', 12], ['poppy', 4], ['grass_seed', 12]],
 ]; // prettier-ignore
-const PASTURE: Mix = [['grass_short', 66], ['clover', 14], ['dandelion', 9], ['grass_mid', 11]];
-const MOWN: Mix = [['grass_short', 92], ['clover', 8]];
-const LAWN: Mix = [['grass_short', 74], ['daisy', 14], ['clover', 12]];
-const FOREST: Mix = [['fern', 44], ['grass_short', 30], ['grass_mid', 14], ['clover', 12]];
+const PASTURE: Mix = [
+  ['grass_short', 66],
+  ['clover', 14],
+  ['dandelion', 9],
+  ['grass_mid', 11],
+];
+const MOWN: Mix = [
+  ['grass_short', 92],
+  ['clover', 8],
+];
+const LAWN: Mix = [
+  ['grass_short', 74],
+  ['daisy', 14],
+  ['clover', 12],
+];
+const FOREST: Mix = [
+  ['fern', 44],
+  ['grass_short', 30],
+  ['grass_mid', 14],
+  ['clover', 12],
+];
 const ALPINE: Mix = [['grass_short', 40], ['grass_dry', 22], ['gentian', 11], ['alpenrose', 9], ['buttercup', 9], ['edelweiss', 4], ['daisy', 5]]; // prettier-ignore
 const JURA: Mix = [['grass_short', 44], ['grass_dry', 14], ['grass_mid', 16], ['gentian', 6], ['buttercup', 10], ['daisy', 6], ['clover', 4]]; // prettier-ignore
 
@@ -85,7 +102,12 @@ export function* plantsJob(
     let kind: PlantKind;
     let scale = 0.8 + r2 * 0.5;
     let warm = 0;
-    if (s.cover(p.e + 7, p.n) === COVER.water || s.cover(p.e, p.n + 7) === COVER.water || s.cover(p.e - 7, p.n) === COVER.water || s.cover(p.e, p.n - 7) === COVER.water) {
+    if (
+      s.cover(p.e + 7, p.n) === COVER.water ||
+      s.cover(p.e, p.n + 7) === COVER.water ||
+      s.cover(p.e - 7, p.n) === COVER.water ||
+      s.cover(p.e, p.n - 7) === COVER.water
+    ) {
       if (r1 > 0.75) continue;
       kind = beyond > 2.5 && patch > 0.42 ? 'reed' : 'grass_mid';
     } else if (cover === COVER.forest || cover === COVER.openForest) {

@@ -112,7 +112,11 @@ export class CameraRig {
       this.lift += (need - this.lift) * (1 - Math.exp(-dt * (need > this.lift ? 12 : 2)));
       pos.y += Math.max(this.lift, need * 0.8);
     }
-    this.target.set(p.x + this.look.x * m.lead, this.y + this.look.y * m.lead + m.look, p.z + this.look.z * m.lead);
+    this.target.set(
+      p.x + this.look.x * m.lead,
+      this.y + this.look.y * m.lead + m.look,
+      p.z + this.look.z * m.lead,
+    );
     this.camera.lookAt(this.target);
     this.camera.rotateZ(this.roll);
     if (Math.abs(this.camera.fov - this.fov) > 0.02) {
