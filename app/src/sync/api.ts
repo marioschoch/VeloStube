@@ -90,6 +90,8 @@ export interface StravaUploadStatus {
   status: string;
   error: string | null;
   activity_id: number | null;
+  /** Pictures Strava takes for this activity; 0 unless Strava has enabled photos for the app. */
+  photo_slots?: number;
 }
 
 export interface RoomLobby {
@@ -137,6 +139,13 @@ export const api = {
       `/api/strava/upload?rideId=${encodeURIComponent(rideId)}&name=${encodeURIComponent(name)}&description=${encodeURIComponent(description)}`,
       { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: new Uint8Array(fit) },
     ),
+  stravaPhotos: (uploadId: number, jpegs: Uint8Array[]) => {
+    const fd = new FormData();
+    jpegs.forEach((j, i) =>
+      fd.append('photo', new Blob([new Uint8Array(j)], { type: 'image/jpeg' }), `${i + 1}.jpg`),
+    );
+    return call<{ uploaded: number }>(`/api/strava/upload/${uploadId}/photos`, { method: 'POST', body: fd });
+  },
   devLogin: (name: string) =>
     call<{ id: string; name: string }>('/api/auth/dev-login', {
       method: 'POST',

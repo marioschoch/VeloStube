@@ -312,6 +312,7 @@ export const de = {
   'shots.addToStrava': 'Bilder zu Strava hinzufügen',
   'shots.hint':
     'Strava nimmt Bilder nicht automatisch an: Der Knopf speichert sie und öffnet deine Aktivität zum Bearbeiten. Zieh sie dort hinein.',
+  'shots.onStrava': 'Die Bilder sind bei deiner Aktivität auf Strava.',
   'shots.alt': 'Bild {n} aus der 3D-Welt',
   'rides.stravaAsk':
     'Diese Fahrt zu Strava hochladen? (Achtung: Duplikate, falls dein Garmin auch hochlädt.)',

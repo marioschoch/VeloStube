@@ -5,11 +5,12 @@
 import { tr } from '@/ui/i18n';
 import { db } from '@/db/db';
 import type { RideRecord, StravaStatus } from '@/ride/model';
-import { api } from './api';
+import { loadShots } from '@/ride/screenshots';
+import { api, type StravaUploadStatus } from './api';
 
 export const STRAVA_ACTIVITY_URL = (id: number) => `https://www.strava.com/activities/${id}`;
 
-/** Where the rider adds photos (Strava's API takes none). */
+/** Where the rider adds the pictures while Strava does not take them from this app. */
 export const STRAVA_EDIT_URL = (id: number) => `${STRAVA_ACTIVITY_URL(id)}/edit`;
 
 async function setStatus(rideId: string, strava: StravaStatus): Promise<void> {
@@ -53,6 +54,24 @@ export function uploadRideToStrava(ride: RideRecord, opts: UploadOpts = {}): Pro
   return p;
 }
 
+/** The activity exists: add the ride's pictures if Strava takes them from this app, as it does from Zwift. */
+async function finished(rideId: string, up: StravaUploadStatus, activityId: number): Promise<StravaStatus> {
+  const done: StravaStatus = { state: 'done', activityId };
+  if (!up.photo_slots) return done;
+  try {
+    const shots = await loadShots(rideId);
+    if (!shots.length) return done;
+    const { uploaded } = await api.stravaPhotos(
+      up.id,
+      shots.map((s) => s.jpeg),
+    );
+    return uploaded ? { ...done, photos: uploaded } : done;
+  } catch (err) {
+    console.warn('pictures not added to Strava', err); // the ride itself is there
+    return done;
+  }
+}
+
 async function upload(ride: RideRecord, opts: UploadOpts): Promise<StravaStatus> {
   // The caller's record can be stale (the page loaded it before a background upload finished).
   const current = (await db.rides.get(ride.id))?.strava;
@@ -71,12 +90,12 @@ async function upload(ride: RideRecord, opts: UploadOpts): Promise<StravaStatus>
   try {
     const up = await api.stravaUpload(ride.id, data.fit, stravaTitle(ride), rideDescription(ride));
     await report({ state: 'uploading', uploadId: up.id });
-    if (up.activity_id) return report({ state: 'done', activityId: up.activity_id });
+    if (up.activity_id) return report(await finished(ride.id, up, up.activity_id));
     for (let i = 0; i < (opts.maxPolls ?? 30); i++) {
       await new Promise((r) => setTimeout(r, opts.pollMs ?? 2000));
       const st = await api.stravaUploadStatus(up.id, ride.id);
       if (st.error) return report(stravaErrorStatus(st.error));
-      if (st.activity_id) return report({ state: 'done', activityId: st.activity_id });
+      if (st.activity_id) return report(await finished(ride.id, st, st.activity_id));
     }
     return report({ state: 'error', message: tr('rides.error.timeout') });
   } catch (err) {

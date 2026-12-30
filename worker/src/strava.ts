@@ -30,6 +30,18 @@ export interface UploadStatus {
   error: string | null;
   status: string;
   activity_id: number | null;
+  /**
+   * Undocumented, only sent to apps Strava has enabled for photos (Zwift, Rouvy …): pre-signed addresses, one per
+   * picture (PROTOCOLS.md §8).
+   */
+  photo_metadata?: (PhotoSlot | null)[] | null;
+}
+
+export interface PhotoSlot {
+  uri: string;
+  method: string;
+  header?: Record<string, string>;
+  max_size?: number;
 }
 
 export function authorizeUrl(env: Env, redirectUri: string, state: string): string {
@@ -143,6 +155,42 @@ export async function getUpload(
   });
   if (!res.ok) throw new Error(`Strava upload status HTTP ${res.status}`);
   return (await res.json()) as UploadStatus;
+}
+
+/** The addresses that take a JPEG; empty when Strava has not enabled photos for this app. */
+export function photoSlots(st: UploadStatus): PhotoSlot[] {
+  return (Array.isArray(st.photo_metadata) ? st.photo_metadata : []).filter(
+    (p): p is PhotoSlot =>
+      !!p &&
+      p.method === 'PUT' &&
+      p.header?.['Content-Type'] === 'image/jpeg' &&
+      String(p.uri).startsWith('https://'),
+  );
+}
+
+/** What the app gets to see: the number of photo slots instead of the pre-signed addresses. */
+export function publicStatus(st: UploadStatus) {
+  const { id, status, error, activity_id } = st;
+  return { id, status, error, activity_id, photo_slots: photoSlots(st).length };
+}
+
+/** Put each picture into its slot; returns how many Strava took. */
+export async function putPhotos(f: Fetcher, slots: PhotoSlot[], photos: Uint8Array[]): Promise<number> {
+  const sent = await Promise.all(
+    photos.slice(0, slots.length).map(async (jpeg, i) => {
+      const slot = slots[i]!;
+      if (slot.max_size && jpeg.length > slot.max_size) return false;
+      try {
+        // Pre-signed: no Authorization header, and exactly the headers Strava asks for.
+        const res = await f(slot.uri, { method: 'PUT', headers: slot.header ?? {}, body: jpeg });
+        if (!res.ok) console.warn(`Strava photo HTTP ${res.status}`);
+        return res.ok;
+      } catch {
+        return false;
+      }
+    }),
+  );
+  return sent.filter(Boolean).length;
 }
 
 export async function deauthorize(env: Env, f: Fetcher, token: string): Promise<void> {

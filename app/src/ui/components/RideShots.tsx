@@ -7,8 +7,8 @@ import { useT } from '@/ui/i18n';
 import { downloadBlob, useAsync } from '@/ui/useAsync';
 
 /**
- * The pictures taken during the ride. Strava's API takes no photos, so the rider adds them: one click saves the
- * files and opens the activity's edit page.
+ * The pictures taken during the ride. They go to Strava with the upload if Strava has enabled photos for this app
+ * (sync/strava.ts); otherwise one click saves the files and opens the activity's edit page.
  */
 export function RideShots({ ride }: { ride: RideRecord }) {
   const t = useT();
@@ -24,6 +24,8 @@ export function RideShots({ ride }: { ride: RideRecord }) {
   }, [shots]);
 
   if (!shots?.length) return null;
+  const strava = ride.strava;
+  const byHand = strava.state === 'done' && !strava.photos;
 
   function download() {
     const base = fitFileName(ride).replace(/\.fit$/, '');
@@ -38,10 +40,10 @@ export function RideShots({ ride }: { ride: RideRecord }) {
           <button onClick={download} data-testid="shots-download">
             {t('shots.download')}
           </button>
-          {ride.strava.state === 'done' && (
+          {byHand && (
             <a
               className="btn primary"
-              href={STRAVA_EDIT_URL(ride.strava.activityId)}
+              href={STRAVA_EDIT_URL(strava.activityId)}
               target="_blank"
               rel="noreferrer"
               onClick={download}
@@ -62,7 +64,11 @@ export function RideShots({ ride }: { ride: RideRecord }) {
           />
         ))}
       </div>
-      {ride.strava.state === 'done' && <p className="dim small">{t('shots.hint')}</p>}
+      {strava.state === 'done' && (
+        <p className="dim small" data-testid="shots-note">
+          {t(byHand ? 'shots.hint' : 'shots.onStrava')}
+        </p>
+      )}
     </div>
   );
 }

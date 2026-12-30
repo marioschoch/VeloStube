@@ -20,6 +20,9 @@ import {
   storeTokens,
   uploadFit,
   type Fetcher,
+  photoSlots,
+  publicStatus,
+  putPhotos,
 } from './strava';
 import { handleSync, type SyncRequest } from './sync';
 import { roomRoutes } from './rooms';
@@ -49,6 +52,9 @@ export async function sessionUser(c: Context<AppEnv>): Promise<string | null> {
   const p = await verifyValue<SessionPayload>(readCookie(c.req.header('Cookie'), SESSION_COOKIE), secret);
   return p?.uid ?? null;
 }
+
+/** Two pictures of a ride are well below 2 MB. */
+const MAX_PHOTOS_BYTES = 12 * 1024 * 1024;
 
 export function createApp(deps: Deps): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
@@ -246,7 +252,7 @@ export function createApp(deps: Deps): Hono<AppEnv> {
         description: c.req.query('description') ?? 'Indoor ride with VeloStube',
         externalId: rideId,
       });
-      return c.json(st);
+      return c.json(publicStatus(st));
     } catch (err) {
       return c.json({ error: err instanceof Error ? err.message : String(err) }, 502);
     }
@@ -263,7 +269,26 @@ export function createApp(deps: Deps): Hono<AppEnv> {
         .bind(st.activity_id, uid, rideId)
         .run();
     }
-    return c.json(st);
+    return c.json(publicStatus(st));
+  });
+
+  // Pictures of the ride. The addresses come from Strava here, never from the caller.
+  app.post('/api/strava/upload/:uploadId/photos', auth, async (c) => {
+    if (Number(c.req.header('Content-Length') ?? 0) > MAX_PHOTOS_BYTES)
+      return c.json({ error: 'too large' }, 413);
+    const token = await getAccessToken(c.env, f, c.get('userId'));
+    if (!token) return c.json({ error: 'strava_not_connected' }, 409);
+    const files = (await c.req.formData()).getAll('photo') as unknown as (File | string)[];
+    const photos = await Promise.all(
+      files
+        .filter((p): p is File => typeof p !== 'string')
+        .slice(0, 5)
+        .map(async (p) => new Uint8Array(await p.arrayBuffer())),
+    );
+    if (!photos.length || photos.some((p) => p[0] !== 0xff || p[1] !== 0xd8))
+      return c.json({ error: 'not a JPEG' }, 400);
+    const st = await getUpload(c.env, f, token, Number(c.req.param('uploadId')));
+    return c.json({ uploaded: await putPhotos(f, photoSlots(st), photos) });
   });
 
   // ---- Strava webhook (SPEC §11.3) ----

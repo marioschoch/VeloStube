@@ -62,6 +62,25 @@ function mockUpstream() {
           : { id: 123, error: null, status: 'Your activity is ready.', activity_id: 987654 },
       );
     }
+    if (u.pathname === '/api/v3/uploads/124') {
+      const slot = (n: number, type = 'image/jpeg') => ({
+        uri: `https://photos.example/${n}?sig=x`,
+        method: 'PUT',
+        header: { 'Content-Type': type },
+        max_size: 1000,
+      });
+      return Response.json({
+        id: 124,
+        error: null,
+        status: 'Your activity is ready.',
+        activity_id: 5,
+        photo_metadata: [slot(1), slot(9, 'video/mp4'), slot(2)],
+      });
+    }
+    if (u.hostname === 'photos.example') {
+      calls.push({ url, method, auth, body: [...(init.body as Uint8Array)] });
+      return new Response(null, { status: 200 });
+    }
     if (u.pathname === '/oauth/deauthorize') {
       calls.push({ url, method });
       return Response.json({ access_token: 'x' });
@@ -235,6 +254,48 @@ describe('Strava upload', () => {
       .bind('ride-1')
       .first<{ strava_activity_id: number }>();
     expect(ride!.strava_activity_id).toBe(987654);
+  });
+
+  const sendPhotos = (cookie: string, uploadId: number, photos: number[][]) => {
+    const body = new FormData();
+    photos.forEach((p, i) => body.append('photo', new Blob([new Uint8Array(p)]), `${i}.jpg`));
+    return req(`/api/strava/upload/${uploadId}/photos`, {
+      method: 'POST',
+      headers: { Cookie: cookie },
+      body,
+    });
+  };
+
+  it('puts the pictures into the photo slots Strava offers, without exposing their addresses', async () => {
+    const cookie = await login();
+    const st = await (await req('/api/strava/upload/124', { headers: { Cookie: cookie } })).json();
+    expect(st).toEqual({
+      id: 124,
+      status: 'Your activity is ready.',
+      error: null,
+      activity_id: 5,
+      photo_slots: 2,
+    });
+    const res = await sendPhotos(cookie, 124, [
+      [0xff, 0xd8, 1],
+      [0xff, 0xd8, 2],
+      [0xff, 0xd8, 3],
+    ]);
+    expect(await res.json()).toEqual({ uploaded: 2 });
+    const puts = up.calls.filter((c) => c.url.startsWith('https://photos.example/'));
+    expect(puts.map((c) => c.url).sort()).toEqual([
+      'https://photos.example/1?sig=x',
+      'https://photos.example/2?sig=x',
+    ]);
+    expect(puts.every((c) => c.method === 'PUT' && !c.auth)).toBe(true);
+    expect(puts.find((c) => c.url.includes('/2?'))!.body).toEqual([0xff, 0xd8, 2]);
+  });
+
+  it('sends no pictures when Strava offers no slots, and only takes JPEGs', async () => {
+    const cookie = await login();
+    expect(await (await sendPhotos(cookie, 123, [[0xff, 0xd8, 1]])).json()).toEqual({ uploaded: 0 });
+    expect((await sendPhotos(cookie, 124, [[1, 2, 3]])).status).toBe(400);
+    expect((await sendPhotos('', 124, [[0xff, 0xd8, 1]])).status).toBe(401);
   });
 
   it('refreshes an expired access token first', async () => {

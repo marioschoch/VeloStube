@@ -72,7 +72,8 @@ export interface FtpProposal {
 export type StravaStatus =
   | { state: 'none' }
   | { state: 'uploading'; uploadId?: number }
-  | { state: 'done'; activityId: number }
+  /** `photos`: pictures of the ride that Strava took along with the upload. */
+  | { state: 'done'; activityId: number; photos?: number }
   | { state: 'error'; message: string };
 
 export interface RideRecord {

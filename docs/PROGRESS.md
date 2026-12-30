@@ -414,7 +414,7 @@ Status legend: ✅ done & tested · 🟡 done, **unverified on real hardware** �
 | D60 | Light pages, dark ride screen                                                                                                                                                                                  | The pages are read by day and sell the world with pictures; the ride screen is read from 2–3 m next to a bright scene.                                                  |
 | D61 | English is complete and typed as a full dictionary (replaces D6): a missing text fails the build. Built-in workouts are translated when they are read (`workouts/localize.ts`); texts outside React use `tr()` | The site offers an English switch on its landing page, so no page may fall back to German. Own workouts and routes keep the words their rider typed.                    |
 | D62 | Default mode SIM; VS only selectable with a connected Click (setting renamed to `freeRideMode`, a stored 'vs' is reset)                                                                                        | Mario's call. The old default 'vs' was saved for everyone, so it can't be told from a choice.                                                                           |
-| D63 | Ride pictures are added to Strava by the rider (saved + edit page opened), not uploaded                                                                                                                        | Strava's public API has no photo upload (checked in the API reference, 2026-12).                                                                                        |
+| D63 | Ride pictures use Strava's partner photo slots when offered; otherwise the rider adds them (saved + edit page opened)                                                                                          | Strava's public API has no photo upload (checked 2026-12). Zwift's way is a partner feature that Strava enables per app; the code works without a change once it does.  |
 
 ## Open issues
 
@@ -437,6 +437,8 @@ Status legend: ✅ done & tested · 🟡 done, **unverified on real hardware** �
 
 ## Needs Mario
 
+- **Strava photos**: ask developers@strava.com to enable photo upload (`photo_metadata`) for the app's client id. Until
+  then riders add the pictures by hand.
 - **Deploy**: `wrangler` is already logged in on the dev Mac. Create the Strava API app (README §4.2), then
   `STRAVA_CLIENT_ID=… STRAVA_CLIENT_SECRET=… pnpm cf:setup`, set the callback domain it prints, request athlete
   capacity 10, commit the updated `worker/wrangler.jsonc`.

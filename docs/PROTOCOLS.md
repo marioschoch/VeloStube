@@ -277,6 +277,11 @@ Test fixtures come from swisstopo REFRAME (`geodesy.geo.admin.ch/reframe/wgs84to
   token: `POST https://www.strava.com/oauth/token` (`grant_type=authorization_code|refresh_token`).
 - Upload: `POST /api/v3/uploads` multipart (`file`, `data_type=fit`, `name`, `description`, `trainer=1`,
   `external_id`). Poll `GET /api/v3/uploads/{id}` until `activity_id` or `error`.
+- Photos 🟡 (undocumented; source: stravalib `ActivityUploader.upload_photo`): for apps that Strava has enabled (Zwift,
+  Peloton, Rouvy …) the upload status also has `photo_metadata`, a list of
+  `{uri, method: "PUT", header: {"Content-Type": "image/jpeg"}, max_size}`. Once the activity is processed, each
+  picture is PUT to one `uri` (pre-signed, no token). Other apps do not get the field; there is no public way to enable
+  it, ask developers@strava.com.
 - Webhook validation: `GET callback?hub.mode=subscribe&hub.challenge=…&hub.verify_token=…` →
   `200 {"hub.challenge": "…"}` **within 2 s**. Events: `POST` with `object_type, object_id, aspect_type, updates,
 owner_id, subscription_id, event_time`; deauthorization has `updates.authorized = "false"`; must be ACKed

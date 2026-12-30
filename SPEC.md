@@ -548,8 +548,9 @@ Requirements:
 - `POST /api/v3/uploads` with the FIT file, `data_type=fit`, name, description, `trainer=1`, `external_id=<rideId>`.
 - Poll `GET /uploads/{id}` until there is an activity id or an error. Show a link to the activity.
 - Title: `<route name> - velostube.cc` (without a route: the workout's name).
-- Pictures: the 3D world is captured at 30 s, 1, 2, 4 … min; the last two stay with the ride (on this device). Strava's
-  API has no photo upload, so the summary page saves them and opens the activity's edit page for the rider to add them.
+- Pictures: the 3D world is captured at 30 s, 1, 2, 4 … min; the last two stay with the ride (on this device). They
+  are added to the activity when Strava offers photo slots to this app (partner feature, PROTOCOLS.md §8); otherwise the
+  summary page saves them and opens the activity's edit page for the rider to add them.
 
 ### 11.3 Policy and compliance
 

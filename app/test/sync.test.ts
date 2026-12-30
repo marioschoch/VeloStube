@@ -46,11 +46,13 @@ let calls: { url: string; method: string; body: unknown }[] = [];
 let syncResponse: unknown;
 let uploadPolls = 0;
 let pollError: string | null = null;
+let photoSlots = 0;
 
 beforeEach(async () => {
   calls = [];
   uploadPolls = 0;
   pollError = null;
+  photoSlots = 0;
   await Promise.all([
     db.workouts.clear(),
     db.plans.clear(),
@@ -58,6 +60,7 @@ beforeEach(async () => {
     db.rideData.clear(),
     db.routes.clear(),
     db.kv.clear(),
+    db.rideShots.clear(),
   ]);
   useAccount.setState({
     status: 'loggedIn',
@@ -78,6 +81,8 @@ beforeEach(async () => {
     }
     if (url.startsWith('/api/strava/upload?'))
       return Response.json({ id: 77, status: 'processing', error: null, activity_id: null });
+    if (url === '/api/strava/upload/77/photos')
+      return Response.json({ uploaded: (body as FormData).getAll('photo').length });
     if (url.startsWith('/api/strava/upload/77')) {
       uploadPolls++;
       if (pollError) return Response.json({ id: 77, status: 'error', error: pollError, activity_id: null });
@@ -86,6 +91,7 @@ beforeEach(async () => {
         status: 'ready',
         error: null,
         activity_id: uploadPolls >= 2 ? 555 : null,
+        photo_slots: photoSlots,
       });
     }
     return new Response('nope', { status: 404 });
@@ -187,6 +193,28 @@ describe('Strava upload flow', () => {
     const up = calls.find((c) => c.url.startsWith('/api/strava/upload?'))!;
     expect(up.url).toContain('rideId=ride-s');
     expect((await db.rides.get('ride-s'))!.strava).toEqual({ state: 'done', activityId: 555 });
+  });
+
+  it('adds the pictures of the ride only when Strava takes them from this app', async () => {
+    const send = async (id: string) => {
+      const { r, samples } = ride(id, 1);
+      await db.rides.put(r);
+      await db.rideData.put({ rideId: r.id, samples, fit: encodeRideFit(r, samples) });
+      const jpeg = new Uint8Array([0xff, 0xd8]);
+      await db.rideShots.put({
+        rideId: r.id,
+        shots: [
+          { el: 30, jpeg },
+          { el: 60, jpeg },
+        ],
+      });
+      uploadPolls = 0;
+      return uploadRideToStrava(r, { pollMs: 1 });
+    };
+    expect(await send('no-slots')).toEqual({ state: 'done', activityId: 555 });
+    expect(calls.some((c) => c.url.endsWith('/photos'))).toBe(false);
+    photoSlots = 5;
+    expect(await send('slots')).toEqual({ state: 'done', activityId: 555, photos: 2 });
   });
 
   it('treats a duplicate as uploaded and links the existing activity', async () => {

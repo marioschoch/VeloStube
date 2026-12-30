@@ -373,6 +373,7 @@ export const en: Record<MessageKey, string> = {
   'shots.addToStrava': 'Add pictures to Strava',
   'shots.hint':
     'Strava does not accept pictures automatically: the button saves them and opens your activity for editing. Drag them in there.',
+  'shots.onStrava': 'The pictures are on your Strava activity.',
   'shots.alt': 'Picture {n} from the 3D world',
   'rides.stravaAsk':
     'Upload this ride to Strava? (Careful: you get a duplicate if your Garmin uploads it too.)',
