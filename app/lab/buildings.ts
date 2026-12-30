@@ -175,6 +175,9 @@ async function place(id: string) {
   sun.position.set(-150, y0 + 180, 120);
 }
 
+worldUniforms.uSkyA.value = await new THREE.TextureLoader().loadAsync(
+  new URL('../src/world/assets/sky-fair.webp', import.meta.url).href,
+);
 if (!p.has('flat')) await loadFacades();
 if (p.has('route')) await place(p.get('route')!);
 else lineup(p.get('style'));

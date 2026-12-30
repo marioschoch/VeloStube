@@ -78,13 +78,16 @@ export const GROUND_GLSL = /* glsl */ `
     // dark gaps between blades are cool, sunlit tips warm
     c *= 1.0 + g * vec3(1.05, 1.0, 0.8);
 
-    vec3 floorC = mix(vec3(0.060, 0.046, 0.026), vec3(0.050, 0.068, 0.022), smoothstep(0.35, 0.7, nB.g));
-    floorC *= 1.0 + (dA.g - 0.5) * 2.0;
-    vec3 canopy = mix(vec3(0.016, 0.036, 0.013), vec3(0.040, 0.072, 0.020), smoothstep(0.3, 0.8, nB.r));
-    canopy *= 1.0 + (dB.g - 0.5) * 2.2 + (nB.g - 0.5) * 0.8;
+    // leaf litter with moss, wood sorrel and young grass between
+    vec3 floorC = mix(vec3(0.118, 0.088, 0.052), vec3(0.072, 0.108, 0.030), smoothstep(0.32, 0.56, nB.g + (dB.r - 0.5) * 0.5));
+    floorC *= 1.0 + (dA.g - 0.5) * 1.3;
+    // tree tops from afar: crowns, stands of different age, and lighter broadleaf patches
+    vec4 nC = texture2D(tNoise, p * 0.0071);
+    vec3 canopy = mix(vec3(0.019, 0.041, 0.017), vec3(0.058, 0.096, 0.026), smoothstep(0.35, 0.7, nA.g * 0.55 + nC.r * 0.45));
+    canopy *= 1.0 + (dB.g - 0.5) * 2.2 + (nB.g - 0.5) * 1.5 + (nC.g - 0.5) * 0.9;
     c = mix(c, mix(floorC, canopy, aux.z), smoothstep(0.25, 0.65, forest + (nB.g - 0.5) * 0.3));
 
-    vec3 lawn = mix(vec3(0.085, 0.150, 0.032), vec3(0.120, 0.180, 0.045), nB.r) * (1.0 + g);
+    vec3 lawn = mix(vec3(0.092, 0.145, 0.036), vec3(0.132, 0.178, 0.052), nB.r) * (1.0 + g);
     vec3 paved = vec3(0.235, 0.225, 0.205) * (1.0 + (dA.a - 0.5) * 0.9);
     // built-up land is cut into plots with straight borders: lawns, vegetable beds, gravel yards
     vec2 q = vec2(p.x * 0.91 + p.y * 0.415, -p.x * 0.415 + p.y * 0.91) / vec2(17.0, 23.0);

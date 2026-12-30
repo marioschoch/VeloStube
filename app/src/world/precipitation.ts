@@ -30,6 +30,7 @@ export class Precipitation {
       uniforms: this.uniforms,
       transparent: true,
       depthWrite: false,
+      side: THREE.DoubleSide,
       vertexShader: /* glsl */ `
         attribute vec4 seed;
         uniform float uRain;
@@ -63,7 +64,7 @@ export class Precipitation {
         varying vec2 vQ;
         varying float vA;
         void main() {
-          float a = uFlakes > 0.001 ? smoothstep(1.0, 0.2, length(vQ)) * 0.9 : (1.0 - vQ.x * vQ.x) * (1.0 - vQ.y * vQ.y) * 0.34;
+          float a = uFlakes > 0.001 ? smoothstep(1.0, 0.2, length(vQ)) * 0.9 : (1.0 - vQ.x * vQ.x) * (1.0 - vQ.y * vQ.y) * 0.42;
           gl_FragColor = vec4(uHaze * (uFlakes > 0.001 ? 1.7 : 1.35) + 0.06, a * vA);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>

@@ -15,6 +15,8 @@ type Vec3 = readonly [number, number, number];
 export interface RiggedAsset {
   /** Shared vertex data. Never dispose while instances live; `instanceRigged` only borrows its attributes. */
   geometry: THREE.BufferGeometry;
+  /** Far fewer triangles over the same vertices, for the distance. */
+  coarse: THREE.BufferAttribute;
   size: THREE.Vector3;
   /** Pivots and constants written by the Blender script (glTF node extras). */
   extras: Record<string, unknown>;
@@ -30,6 +32,54 @@ function floatAttribute(
     out[i * 3 + 2] = src.getZ(i);
   }
   return new THREE.BufferAttribute(out, 3);
+}
+
+/**
+ * Second index buffer over the same vertices: corners in the same grid cell, with the same rig part and roughly the
+ * same colour, fall together and the collapsed triangles are dropped.
+ */
+export function coarseIndex(g: THREE.BufferGeometry, cell: number): THREE.BufferAttribute {
+  const pos = g.getAttribute('position');
+  const col = g.getAttribute('color');
+  const rig = g.getAttribute('aRigA');
+  const index = g.index!;
+  const first = new Map<string, number>();
+  const to = new Uint32Array(pos.count);
+  for (let i = 0; i < pos.count; i++) {
+    const light = col ? Math.round(Math.cbrt(col.getX(i) + col.getY(i) + col.getZ(i)) * 2) : 0;
+    const q = (v: number) => Math.round(v / cell);
+    const key = `${q(pos.getX(i))},${q(pos.getY(i))},${q(pos.getZ(i))},${rig ? Math.floor(rig.getW(i)) : 0},${light}`;
+    const seen = first.get(key);
+    if (seen === undefined) first.set(key, i);
+    to[i] = seen ?? i;
+  }
+  const out: number[] = [];
+  const done = new Set<string>();
+  const at = (i: number) => `${pos.getX(i).toFixed(3)},${pos.getY(i).toFixed(3)},${pos.getZ(i).toFixed(3)}`;
+  for (let t = 0; t + 2 < index.count; t += 3) {
+    const a = to[index.getX(t)]!;
+    const b = to[index.getX(t + 1)]!;
+    const c = to[index.getX(t + 2)]!;
+    if (a === b || b === c || a === c) continue;
+    const [pa, pb, pc] = [at(a), at(b), at(c)];
+    if (pa === pb || pb === pc || pa === pc) continue;
+    const key = [pa, pb, pc].sort().join('|');
+    if (done.has(key)) continue;
+    done.add(key);
+    out.push(a, b, c);
+  }
+  return new THREE.BufferAttribute(
+    pos.count > 65535 ? new Uint32Array(out) : new Uint16Array(out),
+    1,
+  );
+}
+
+/** Pick the detail of an instanced rigged mesh by the distance (m) of its nearest part. */
+export function setRiggedDetail(mesh: THREE.InstancedMesh, near: boolean): void {
+  const lods = mesh.userData.lods as [THREE.BufferAttribute, THREE.BufferAttribute] | undefined;
+  if (!lods) return;
+  const want = lods[near ? 0 : 1];
+  if (mesh.geometry.index !== want) mesh.geometry.setIndex(want);
 }
 
 /**
@@ -71,7 +121,8 @@ export async function loadRigged(
     geometry.computeBoundingBox();
     geometry.computeBoundingSphere();
     const size = geometry.boundingBox!.getSize(new THREE.Vector3());
-    out.set(node.name, { geometry, size, extras });
+    const coarse = coarseIndex(geometry, THREE.MathUtils.clamp(size.length() / (node.name === 'stone_wall' ? 7 : 14), 0.05, 0.9));
+    out.set(node.name, { geometry, coarse, size, extras });
   }
   return out;
 }
@@ -99,6 +150,7 @@ export function instanceRigged(
   g.boundingSphere = shared.boundingSphere;
   const mesh = new THREE.InstancedMesh(g, material, count);
   mesh.name = shared.name;
+  mesh.userData.lods = [shared.index, asset.coarse];
   mesh.castShadow = shadows;
   mesh.receiveShadow = shadows;
   mesh.customDepthMaterial = depthMaterial;

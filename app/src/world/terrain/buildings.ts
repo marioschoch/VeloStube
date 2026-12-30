@@ -632,7 +632,7 @@ const wings = new Float64Array(4 * 5);
 const pick = <T>(a: readonly T[], r: number): T => a[Math.min(a.length - 1, Math.floor(r * a.length))]!;
 const clamp = (x: number, a: number, b: number) => (x < a ? a : x > b ? b : x);
 
-/** test */ export class Builder {
+class Builder {
   private n = 0;
   private R: () => number = Math.random;
   private lod: 0 | 1 = 0;
@@ -864,7 +864,7 @@ const clamp = (x: number, a: number, b: number) => (x < a ? a : x > b ? b : x);
       if (area > 190 && h > 7) return taste > 0.75 && alt > 750 ? 'chalet' : 'farm';
       if (h < 7.5 || R() < 0.3) return 'barn';
     }
-    if (alt > 640 && h < 14 && area < 360 && taste + (alt - 640) / 900 > 0.5) return 'chalet';
+    if (alt > 640 && h < 14 && area < 360 && taste + (alt - 640) / 1500 > 0.62) return 'chalet';
     if (h > 11.5 && area > 210 && len > 13) return taste > 0.28 || h > 14 ? 'apartments' : 'house';
     if (h < 10.5 && area > 85 && (n > 5 ? taste > 0.5 : taste > 0.66)) return 'villa';
     if (taste < 0.3 && R() < 0.4 && h > 7) return 'riegel';
@@ -1219,7 +1219,8 @@ const clamp = (x: number, a: number, b: number) => (x < a ? a : x > b ? b : x);
       const bays = Math.max(1, Math.round(len / k.bay));
       let margin = 0;
       if (bays === 1 && len > 3.4) margin = (len - 3) / 2;
-      const winG = isBarn ? L.boards : k.ground;
+      const mixed = k.style === 'villa' && this.R() < 0.4;
+      const winG = isBarn ? L.boards : mixed ? L.winModern : k.ground;
       if (!blind && drop > 2.3 && !flat && winG !== L.stone && lod === 0) {
         bottom = y0 - fh;
         out.use(L.garage === k.door ? plainG : winG === L.shop ? L.winShutter : winG, base, 1, k.accent);
@@ -1269,6 +1270,7 @@ const clamp = (x: number, a: number, b: number) => (x < a ? a : x > b ? b : x);
         continue;
       }
       out.shade(0.82, single ? eavesShade : 1);
+      let doorBay = -1;
       if (hasDoor) {
         const at = bays === 1 ? 0 : shops ? (this.R() < 0.5 ? 0 : bays - 1) : Math.floor(this.R() * bays);
         const bw = (len - 2 * margin) / bays;
@@ -1278,6 +1280,7 @@ const clamp = (x: number, a: number, b: number) => (x < a ? a : x > b ? b : x);
           out.shade(0.82, single ? eavesShade : 1);
           this.panel(margin + a * bw, margin + z * bw, y0, gTop, off + a, off + z, 0, 1);
         };
+        doorBay = at;
         const door = isBarn || k.style === 'barn' ? L.barnDoor : k.door;
         // doors on stone or timber ground floors: masonry around the frame is plaster
         rowAt(0, at, g);
@@ -1298,9 +1301,16 @@ const clamp = (x: number, a: number, b: number) => (x < a ? a : x > b ? b : x);
         out.shade(0.82, single ? eavesShade : 1);
         this.row(len, bays, margin, y0, gTop, off, 0, 1, plainG, base);
       }
+      if (g === L.stone && lod === 0) {
+        // small windows set into the masonry
+        const bw = (len - 2 * margin) / bays;
+        out.use(L.winStone + FIXED, STONE);
+        for (let b = 0; b < bays; b++)
+          if (b !== doorBay && this.R() < 0.75) this.boxWindow(margin + (b + 0.5) * bw, y0 + 0.85, 0.5, 1.25);
+      }
       if (shops && lod === 0) this.awnings(len, bays, margin, gTop);
       if (single) continue;
-      this.rowMaterial(isBarn ? L.boards : k.upper, wall);
+      this.rowMaterial(isBarn ? L.boards : mixed ? L.winModern : k.upper, wall);
       out.shade(1, eavesShade);
       this.row(len, bays, margin, gTop, top, off, 1, floors, plainU, wall);
     }
@@ -2792,10 +2802,10 @@ const clamp = (x: number, a: number, b: number) => (x < a ? a : x > b ? b : x);
       this.fw(s + w, d),
       y,
       y + h,
-      0.24,
-      0.76,
-      0.24,
-      0.93,
+      0.262,
+      0.738,
+      0.235,
+      0.86,
     );
   }
 
@@ -2978,6 +2988,7 @@ const FRAGMENT_COLOR = /* glsl */ `
     if (!fixedLook) {
       if (code == ${L.winShutter}.0) code = fCell < 0.34 ? ${L.winFlowers}.0 : fCell > 0.93 ? ${L.plaster}.0 : code;
       else if (code == ${L.winRiegel}.0) code = fCell < 0.3 ? ${L.riegel}.0 : code;
+      else if (code == ${L.glazing}.0) code = fCell < 0.28 ? ${L.winModern}.0 : code;
       else if (code == ${L.winTimber}.0) code = fCell > 0.88 ? ${L.timber}.0 : code;
     }
     vec3 paint = vColor.rgb;
@@ -2991,7 +3002,7 @@ const FRAGMENT_COLOR = /* glsl */ `
       fGlass = clamp(1.0 - 2.0 * t.a, 0.0, 1.0);
       paint = base * mix(vec3(1.0), paint * ${(1 / PAINT_ALBEDO).toFixed(3)}, tint)
         + key * ACCENTS[accent] * ${(1 / PAINT_ALBEDO).toFixed(3)};
-      paint *= 0.95 + 0.1 * fract(fCell * 7.3) * step(code, 18.5);
+      paint *= mix(1.0, 0.75 + 0.5 * fract(fCell * 7.3), fGlass);
     }
     diffuseColor.rgb = paint * shade;
   }
@@ -3015,8 +3026,8 @@ const FRAGMENT_SURFACE = /* glsl */ `
       totalEmissiveRadiance += fGlass * sky * fresnel * mix(0.35, 1.0, smoothstep(-0.25, 0.05, r.y));
       if (uDusk > 0.01) {
         float lit = step(fract(fCell * 13.7), 0.55) * smoothstep(fract(fCell * 5.1) * 0.7, 1.0, uDusk);
-        totalEmissiveRadiance += fGlass * lit * mix(vec3(1.0, 0.52, 0.2), vec3(1.0, 0.72, 0.42), fract(fCell * 3.3))
-          * (0.45 + 5.0 * diffuseColor.r);
+        totalEmissiveRadiance += fGlass * lit * mix(vec3(1.0, 0.42, 0.11), vec3(1.0, 0.6, 0.26), fract(fCell * 3.3))
+          * (0.2 + 1.6 * min(diffuseColor.r, 0.6));
       }
     }
   }

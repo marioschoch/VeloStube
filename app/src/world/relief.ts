@@ -166,6 +166,7 @@ export class Horizon {
             float alt = vP.y + dot(vFogRay.xz, vFogRay.xz) * ${DROP.toExponential(4)};
             float a = alt + (nz.r - 0.5) * 500.0 + (ny.r - 0.5) * 350.0;
             vec3 c = mix(vec3(0.075, 0.115, 0.040), vec3(0.022, 0.042, 0.018), smoothstep(0.4, 0.6, nz.g));
+            c *= 0.72 + 0.56 * ny.b + 0.35 * (ny.r - 0.5);
             c = mix(c, vec3(0.130, 0.140, 0.062), smoothstep(1500.0, 1900.0, a));
             c = mix(c, vec3(0.215, 0.205, 0.190), max(smoothstep(2050.0, 2400.0, a), smoothstep(0.80, 0.62, vUp + 0.16 * (1.0 - smoothstep(1200.0, 1900.0, alt)))));
             float snow = smoothstep(2450.0, 2950.0, a) * smoothstep(0.42, 0.72, vUp + (ny.g - 0.5) * 0.25);

@@ -41,15 +41,15 @@ interface WeatherDef {
 const DEFS: Record<WeatherId, WeatherDef> = {
   sunny: { sky: 'fair', haze: 0.00004, mist: 0, veil: 0, wind: 0.3, wet: 0, snow: 0, rainfall: 0, snowfall: 0, dusk: 0, ambient: 1 }, // prettier-ignore
   clear: { sky: 'clear', haze: 0.000035, mist: 0, veil: 0, wind: 0.2, wet: 0, snow: 0, rainfall: 0, snowfall: 0, dusk: 0, ambient: 1 }, // prettier-ignore
-  evening: { sky: 'golden', haze: 0.00009, mist: 0, veil: 0, wind: 0.15, wet: 0, snow: 0, rainfall: 0, snowfall: 0, dusk: 0.75, ambient: 1.05 }, // prettier-ignore
+  evening: { sky: 'golden', haze: 0.00009, mist: 0, veil: 0, wind: 0.15, wet: 0, snow: 0, rainfall: 0, snowfall: 0, dusk: 0.75, ambient: 1.4 }, // prettier-ignore
   cloudy: { sky: 'overcast', haze: 0.00012, mist: 0, veil: 0, wind: 0.5, wet: 0, snow: 0, rainfall: 0, snowfall: 0, dusk: 0, ambient: 1.05 }, // prettier-ignore
-  rain: { sky: 'rain', haze: 0.0004, mist: 0, veil: 0.35, wind: 0.7, wet: 1, snow: 0, rainfall: 1, snowfall: 0, dusk: 0.35, ambient: 1.15 }, // prettier-ignore
+  rain: { sky: 'rain', haze: 0.0003, mist: 0, veil: 0.35, wind: 0.7, wet: 1, snow: 0, rainfall: 1, snowfall: 0, dusk: 0.25, ambient: 1.75 }, // prettier-ignore
   fog: { sky: 'mist', haze: 0.0004, mist: 0.0035, veil: 0.9, wind: 0.08, wet: 0.35, snow: 0, rainfall: 0, snowfall: 0, dusk: 0.1, ambient: 1 }, // prettier-ignore
   snow: { sky: 'overcast', haze: 0.0011, mist: 0, veil: 0.75, wind: 0.3, wet: 0.1, snow: 1, rainfall: 0, snowfall: 1, dusk: 0.15, ambient: 1.1 }, // prettier-ignore
 };
 
 /** Below this the light would graze the ground; photographs with a lower sun are lit from here. */
-const MIN_LIGHT_ELEVATION = 13;
+const MIN_LIGHT_ELEVATION = 19;
 /** Weathers blend over this many seconds. */
 export const BLEND_SEC = 25;
 

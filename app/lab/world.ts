@@ -102,3 +102,26 @@ lab.__snap = () => {
   world.renderer.render(world.scene, world.camera);
   return canvas.toDataURL('image/png');
 };
+/** Where the triangles go: instances included, per object name or type. */
+lab.__census = () => {
+  const out: Record<string, [number, number]> = {};
+  world.scene.traverseVisible((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    const g = m.geometry as THREE.InstancedBufferGeometry;
+    const n = (g.index?.count ?? g.attributes.position?.count ?? 0) / 3;
+    const k = (m as THREE.InstancedMesh).isInstancedMesh
+      ? (m as THREE.InstancedMesh).count
+      : (g as { isInstancedBufferGeometry?: boolean }).isInstancedBufferGeometry
+        ? g.instanceCount
+        : 1;
+    let name = m.name || o.parent?.name || String((m.material as THREE.Material).customProgramCacheKey?.()).slice(0, 24) || m.type;
+    if (name.length > 30) name = name.slice(0, 30);
+    const e = (out[name] ??= [0, 0]);
+    e[0]++;
+    e[1] += Math.min(n, 1e7) * Math.min(k, 1e6);
+  });
+  return Object.entries(out)
+    .sort((a, b) => b[1][1] - a[1][1])
+    .map(([k, v]) => `${k}: ${v[0]}x ${Math.round(v[1] / 100) / 10}k`);
+};

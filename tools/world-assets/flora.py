@@ -697,10 +697,10 @@ TREES = {
     "spruce_b": dict(H=17.0, R=3.7, z0=0.35, conifer="spruce", bark="bark_spruce", trunk=0.24),
     "larch": dict(H=24.0, R=3.9, z0=3.4, conifer="larch", bark="bark_spruce", trunk=0.27),
     "beech": dict(H=21.0, R=7.2, z0=3.2, bark="bark_beech", trunk=0.36, lobes=34, lobe_r=(1.7, 2.5), n=1500, cards=150, card=1.45),
-    "oak": dict(H=18.0, R=8.2, z0=3.0, bark="bark_beech", trunk=0.48, lobes=30, lobe_r=(1.8, 2.7), n=1500, cards=150, card=1.5),
+    "oak": dict(H=18.0, R=7.7, z0=3.0, bark="bark_beech", trunk=0.48, lobes=30, lobe_r=(1.8, 2.7), n=1500, cards=150, card=1.5),
     "fruit": dict(H=6.5, R=3.0, z0=1.6, bark="bark_beech", trunk=0.15, lobes=16, lobe_r=(0.75, 1.15), n=420, cards=120, card=0.9),
-    "birch": dict(H=17.0, R=3.3, z0=2.6, bark="bark_birch", trunk=0.17, lobes=26, lobe_r=(0.9, 1.4), n=620, cards=140, card=1.0),
-    "bush": dict(H=3.6, R=2.3, z0=0.15, bark="bark_beech", trunk=0.05, lobes=13, lobe_r=(0.6, 0.9), n=300, cards=60, card=0.95),
+    "birch": dict(H=17.0, R=3.3, z0=2.6, bark="bark_birch", trunk=0.17, lobes=26, lobe_r=(0.9, 1.4), n=620, cards=140, card=1.2),
+    "bush": dict(H=3.6, R=2.12, z0=0.15, bark="bark_beech", trunk=0.05, lobes=13, lobe_r=(0.6, 0.9), n=300, cards=45, card=1.0),
 }
 KINDS = list(TREES)
 
@@ -737,7 +737,7 @@ def crown_normal(kind, p, lobe=None):
     c = np.array([0, 0, t["z0"] + 0.42 * (t["H"] - t["z0"])])
     a = (p - c) / np.array([t["R"], t["R"], 0.58 * (t["H"] - t["z0"])])
     b = (p - lobe) / t["lobe_r"][1]
-    return norm(a * 0.75 + b * 0.55 + [0, 0, 0.22])
+    return norm(a * 0.75 + b * 0.4 + [0, 0, 0.22])
 
 
 def conifer_boughs(kind, rng, n, dense=0.38):
@@ -880,7 +880,7 @@ def turn(a, ang):
     return np.asarray(a) @ np.array([[c, s, 0], [-s, c, 0], [0, 0, 1.0]])
 
 
-def tree_material(name, kind, normals):
+def tree_material(name, kind, normals, wood=False):
     """Unlit albedo with occlusion, or the view-aligned shading normal (x right, y up, z to the viewer) x0.5+0.5."""
     t = TREES[kind]
     H = t["H"]
@@ -901,7 +901,9 @@ def tree_material(name, kind, normals):
     N = Nodes(name)
     geo = N.n("ShaderNodeNewGeometry")
     p = geo.outputs["Position"]
-    if "conifer" in t:
+    if wood:
+        n = geo.outputs["Normal"]
+    elif "conifer" in t:
         sep = N.n("ShaderNodeSeparateXYZ")
         N.link(p, sep.inputs[0])
         ramp = N.n("ShaderNodeFloatCurve")  # crown radius over height, sampled from cone_r
@@ -925,9 +927,10 @@ def tree_material(name, kind, normals):
         # lobe centre travels in the object colour, 1/64 m units round 0.5
         col = N.n("ShaderNodeObjectInfo").outputs["Color"]
         lobe = N.vec("SCALE", N.vec("SUBTRACT", col, (0.5, 0.5, 0.5)), scale=64.0)
-        b = N.vec("SCALE", N.vec("SUBTRACT", p, lobe), scale=0.55 / t["lobe_r"][1])
+        b = N.vec("SCALE", N.vec("SUBTRACT", p, lobe), scale=0.4 / t["lobe_r"][1])
         n = N.vec("NORMALIZE", N.vec("ADD", N.vec("ADD", a, b), (0, 0, 0.22)))
-    n = N.vec("NORMALIZE", N.vec("ADD", N.vec("SCALE", n, scale=0.78), N.vec("SCALE", geo.outputs["Normal"], scale=0.22)))
+    if not wood:
+        n = N.vec("NORMALIZE", N.vec("ADD", N.vec("SCALE", n, scale=0.78), N.vec("SCALE", geo.outputs["Normal"], scale=0.22)))
     s = N.n("ShaderNodeSeparateXYZ")
     N.link(n, s.inputs[0])
     cmb = N.n("ShaderNodeCombineXYZ")
@@ -948,7 +951,7 @@ def spray_geos(kind):
     return [broad_spray(np.random.default_rng(300 + i), kind) for i in range(3)], 1.0
 
 
-def build_high(kind, data, ang, mat):
+def build_high(kind, data, ang, mat, wood_mat):
     """High-detail tree turned by ang about its axis."""
     t = TREES[kind]
     geos, unit = spray_geos(kind)
@@ -996,7 +999,7 @@ def build_high(kind, data, ang, mat):
             u = norm(out_d * 0.75 + np.array([0, 0, 0.7]) + rng.normal(0, 0.35, 3))
             f = frames(d[None], u)[0]
             add_obj(meshes[i % 3], f, p - d * 0.7 * s, s, colr)
-    add_obj(make_mesh("wood", wood, mat), colour=(0.5, 0.5, 0.5 + (t["z0"] + 0.4 * (t["H"] - t["z0"])) / 64, 1))
+    add_obj(make_mesh("wood", wood, wood_mat))
 
 
 # ---------------------------------------------------------------- impostor atlas
@@ -1060,7 +1063,8 @@ def stage_trees():
         for v in range(2):
             x, y = pos[(kind, v)]
             for normals in (False, True):
-                build_high(kind, data, v * math.pi / 2, tree_material("m", kind, normals))
+                mat = tree_material("m", kind, normals)
+                build_high(kind, data, v * math.pi / 2, mat, tree_material("w", kind, True, True) if normals else mat)
                 img = render(os.path.join(TMP, f"imp_{kind}_{v}{'n' if normals else ''}.png"), pw, ph,
                              ("front", 0, zb, iw), 24 if normals else SAMPLES, raw=normals)
                 clear_objects()

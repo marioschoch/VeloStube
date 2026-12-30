@@ -73,7 +73,7 @@ export function roadMaterial(): THREE.MeshLambertMaterial {
 
           // asphalt: sections of different age, polished wheel tracks, dark oil strip, tar seams, repairs
           float age = texture2D(tNoise, vec2(0.37, along * 0.0007)).r;
-          vec3 c = mix(vec3(0.060, 0.061, 0.065), vec3(0.150, 0.147, 0.142), 0.25 + 0.6 * age);
+          vec3 c = mix(vec3(0.068, 0.067, 0.067), vec3(0.158, 0.153, 0.145), 0.25 + 0.6 * age);
           c *= 1.0 + (fine.r - 0.5) * 1.25 + (wide.b - 0.5) * 0.42;
           float lane = abs(au - ROAD_HALF_W * 0.5);
           c *= 1.0 + 0.10 * smoothstep(0.42, 0.18, abs(lane - 0.62)) - 0.07 * smoothstep(0.35, 0.0, lane);
@@ -83,10 +83,10 @@ export function roadMaterial(): THREE.MeshLambertMaterial {
           c = mix(c, vec3(0.022), seam * 0.85);
           float cell = floor(along / 23.0);
           float rn = fract(sin(cell * 12.9898) * 43758.5453);
-          if (rn > 0.72) {
+          if (rn > 0.84) {
             vec2 q = vec2(u - mix(-1.6, 1.6, fract(rn * 17.0)), fract(along / 23.0) * 23.0 - 11.0);
             float patchD = max(abs(q.x) - 0.75, abs(q.y) - (1.2 + 3.0 * fract(rn * 31.0)));
-            c = mix(c, vec3(0.050, 0.050, 0.053) * (1.0 + (fine.r - 0.5) * 1.1), smoothstep(aaU, -aaU, patchD));
+            c = mix(c, vec3(0.066, 0.065, 0.066) * (1.0 + (fine.r - 0.5) * 1.1), smoothstep(aaU, -aaU, patchD));
             c = mix(c, vec3(0.020), smoothstep(0.045 + aaU, 0.0, abs(patchD)) * 0.8);
           }
 

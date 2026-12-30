@@ -89,7 +89,7 @@ export function* plantsJob(
       if (r1 > 0.75) continue;
       kind = beyond > 2.5 && patch > 0.42 ? 'reed' : 'grass_mid';
     } else if (cover === COVER.forest || cover === COVER.openForest) {
-      if (r1 > (beyond < 2 ? 0.8 : 0.5)) continue;
+      if (r1 > (beyond < 2 ? 0.9 : 0.8)) continue;
       kind = beyond < 1.6 ? pick(VERGE, r3 * 0.75) : pick(FOREST, r3);
     } else if (cover === COVER.settlement) {
       if (r1 > 0.45 || (beyond > 5 && place.obstacles.blocked(p.e, p.n, 0.5))) continue;

@@ -123,7 +123,7 @@ export const floraUniforms = {
   uPlantFade: { value: new THREE.Vector2(35, 55) },
 };
 
-const LOD_BAND = 4;
+const LOD_BAND = 2;
 
 const COMMON_VERTEX = /* glsl */ `
 ${WIND_GLSL}
@@ -154,7 +154,7 @@ float cutoutAlpha(float a, vec2 texel, float gain) {
 }
 vec3 weatherFoliage(vec3 c, float up, float grain) {
   c *= 1.0 - 0.28 * uWet;
-  return mix(c, vec3(0.80, 0.85, 0.92), uSnow * smoothstep(0.05, 0.6, up + (grain - 0.5) * 0.7) * 0.92);
+  return mix(c, vec3(0.80, 0.85, 0.92), uSnow * smoothstep(0.15, 0.8, up + (grain - 0.35) * 0.6) * 0.92);
 }
 `;
 
@@ -439,7 +439,7 @@ function makePlantMaterial(map: THREE.Texture, meta: FloraMeta): THREE.MeshLambe
         vec4 tx = texture2D(map, vPlantUv);
         diffuseColor.a = cutoutAlpha(tx.a, vPlantUv * 1024.0, 0.3);
         float root = smoothstep(0.0, 0.55, vPlantTint.a);
-        diffuseColor.rgb *= weatherFoliage(tx.rgb * vPlantTint.rgb * mix(0.62, 1.0, root), 0.1 + 0.5 * vPlantTint.a, tx.g * 2.0);
+        diffuseColor.rgb *= weatherFoliage(tx.rgb * vPlantTint.rgb * mix(0.62, 1.0, root), 0.3 + 0.5 * vPlantTint.a, tx.g * 2.0);
         foliageThin = root;`,
       );
       f = swap(

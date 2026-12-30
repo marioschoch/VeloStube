@@ -9,7 +9,7 @@ import { createAnimals, type FaunaAssets } from './fauna';
 import { createPlants, floraUniforms, type FloraAssets } from './flora';
 import type { Place } from './place';
 import { plantsJob } from './plants';
-import { createProps, type PropAssets } from './propkit';
+import { createProps, type PropAssets, setRiggedDetail } from './propkit';
 import { CHUNK_M, KEEP_BEHIND_M } from './quality';
 import { wantedChunks } from './retrace';
 import { buildFarRoad, buildRoad, roadMaterial, type RoadContext } from './road';
@@ -105,6 +105,18 @@ export class CourseStrip {
     this.updatePieces(d, dir);
     this.updatePlants(d, dir);
     this.updateFar(v);
+    this.updateDetail(d);
+  }
+
+  /** Animals and props further away get their coarse version. */
+  private updateDetail(d: number): void {
+    const v = this.place.path.pose(d);
+    const reach = this.q.ahead > 500 ? 60 : 28;
+    for (const p of this.pieces.values())
+      for (const m of p.instanced) {
+        const s = m.boundingSphere;
+        if (s) setRiggedDetail(m, Math.hypot(s.center.x - v.x, s.center.z - v.z) - s.radius < reach);
+      }
   }
 
   private updatePieces(d: number, dir: 1 | -1): void {
