@@ -14,7 +14,12 @@ import { RouteMapPanel, RouteProfilePanel } from '@/ui/hud/RouteHud';
 import { FpsBadge } from '@/ui/hud/FpsBadge';
 import { GearHud } from '@/ui/hud/GearHud';
 import { RiderList } from '@/ui/hud/RiderList';
-import type { QualityPreset, RideMode } from '@/store/settingsModel';
+import {
+  type QualityPreset,
+  type RideMode,
+  WEATHER_SETTINGS,
+  type WeatherSetting,
+} from '@/store/settingsModel';
 import { useWakeLock } from '@/ui/useWakeLock';
 import { Celebrations } from '@/ui/hud/Celebrations';
 import { useRemoteHud } from '@/multiplayer/groupRide';
@@ -200,6 +205,20 @@ export function RideScreen() {
                   <option value="low">{t('settings.quality.low')}</option>
                   <option value="medium">{t('settings.quality.medium')}</option>
                   <option value="high">{t('settings.quality.high')}</option>
+                </select>
+              </label>
+              <label className="field" style={{ flex: 1 }}>
+                {t('settings.weather')}
+                <select
+                  value={settings.weather}
+                  onChange={(e) => void updateSettings({ weather: e.target.value as WeatherSetting })}
+                  data-testid="ride-weather"
+                >
+                  {WEATHER_SETTINGS.map((w) => (
+                    <option key={w} value={w}>
+                      {t(`settings.weather.${w}`)}
+                    </option>
+                  ))}
                 </select>
               </label>
               <button onClick={toggleFullscreen} data-testid="ride-fullscreen">

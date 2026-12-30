@@ -5,7 +5,14 @@
  */
 import type { ProcessedRoute } from '@/routes/model';
 import { fbm, hashSeed, rng } from './rng';
-import { BUILDING_KIND, COVER, type Building, type CoverGrid, type HeightGrid, type TerrainData } from './terrain/data';
+import {
+  BUILDING_KIND,
+  COVER,
+  type Building,
+  type CoverGrid,
+  type HeightGrid,
+  type TerrainData,
+} from './terrain/data';
 
 const FAR_MARGIN = 7000;
 const NEAR_MARGIN = 1300;
@@ -140,7 +147,10 @@ function bilinear(c: Coarse, a: Float32Array, e: number, n: number): number {
   const fx = x - i;
   const fy = y - j;
   const k = j * c.cols + i;
-  return (a[k]! * (1 - fx) + a[k + 1]! * fx) * (1 - fy) + (a[k + c.cols]! * (1 - fx) + a[k + c.cols + 1]! * fx) * fy;
+  return (
+    (a[k]! * (1 - fx) + a[k + 1]! * fx) * (1 - fy) +
+    (a[k + c.cols]! * (1 - fx) + a[k + c.cols + 1]! * fx) * fy
+  );
 }
 
 /** Generate terrain around a route. Yields between chunks of work so the page stays responsive. */
@@ -163,7 +173,13 @@ export async function syntheticTerrain(route: ProcessedRoute): Promise<TerrainDa
   // Flat rides stay in gentle country, mountain rides get mountains.
   const perKm = route.meta.ascentM / Math.max(1, route.meta.distanceM / 1000);
   const relief = Math.max(25, Math.min(1, perKm / 18) * 420 + (y1 - y0) * 0.35);
-  const coarse = spread(route, e0 - FAR_MARGIN - 400, n1 + FAR_MARGIN + 400, e1 - e0 + 2 * FAR_MARGIN + 800, n1 - n0 + 2 * FAR_MARGIN + 800);
+  const coarse = spread(
+    route,
+    e0 - FAR_MARGIN - 400,
+    n1 + FAR_MARGIN + 400,
+    e1 - e0 + 2 * FAR_MARGIN + 800,
+    n1 - n0 + 2 * FAR_MARGIN + 800,
+  );
 
   const lakeLevel = (e: number, n: number): number => fbm(e / 1900, n / 1900, seed + 31);
   const height = (e: number, n: number): number => {
@@ -191,7 +207,13 @@ export async function syntheticTerrain(route: ProcessedRoute): Promise<TerrainDa
     const q = P[i]!;
     if (Math.abs(q.grade) > 7 || q.y > 1900) continue;
     const r = 170 + R() * 230;
-    villages.push({ e: q.x, n: q.z, r, from: Math.max(0, i - Math.round(r / step)), to: Math.min(P.length - 1, i + Math.round(r / step)) });
+    villages.push({
+      e: q.x,
+      n: q.z,
+      r,
+      from: Math.max(0, i - Math.round(r / step)),
+      to: Math.min(P.length - 1, i + Math.round(r / step)),
+    });
   }
   const buildings: Building[] = [];
   for (const v of villages) {
@@ -221,7 +243,12 @@ export async function syntheticTerrain(route: ProcessedRoute): Promise<TerrainDa
             pts[k * 2] = e + (ux * p! * l) / 2 - (un * q! * w) / 2;
             pts[k * 2 + 1] = n + (un * p! * l) / 2 + (ux * q! * w) / 2;
           }); // prettier-ignore
-          buildings.push({ pts, h: steeple ? 11 : 5.5 + Math.floor(R() * 3) * 2.4, minH: 0, kind: steeple ? BUILDING_KIND.worship : BUILDING_KIND.generic });
+          buildings.push({
+            pts,
+            h: steeple ? 11 : 5.5 + Math.floor(R() * 3) * 2.4,
+            minH: 0,
+            kind: steeple ? BUILDING_KIND.worship : BUILDING_KIND.generic,
+          });
         }
     }
   }
@@ -258,8 +285,12 @@ export async function syntheticTerrain(route: ProcessedRoute): Promise<TerrainDa
       }
       await breathe();
     }
+    fitToRoute(h, spec, route, height);
     levelLakes(h, c, cols, rows);
-    return [{ ...spec, h }, { ...spec, c }];
+    return [
+      { ...spec, h },
+      { ...spec, c },
+    ];
   };
   const area = (m: number) => (e1 - e0 + 2 * m) * (n1 - n0 + 2 * m);
   const fit = (m: number, min: number, max: number, unit: number) =>
@@ -281,6 +312,42 @@ export async function syntheticTerrain(route: ProcessedRoute): Promise<TerrainDa
   };
 }
 
+/**
+ * The hills only roughly meet the road: move the ground along the route by exactly what is missing, fading out on
+ * both sides, so that there are neither cuttings nor dams.
+ */
+function fitToRoute(
+  h: Float32Array,
+  g: { e0: number; n0: number; cell: number; cols: number; rows: number },
+  route: ProcessedRoute,
+  height: (e: number, n: number) => number,
+): void {
+  const R = Math.max(210, g.cell * 2.2);
+  const reach = Math.ceil(R / g.cell);
+  const sum = new Float32Array(h.length);
+  const wgt = new Float32Array(h.length);
+  const top = new Float32Array(h.length);
+  const step = Math.max(1, Math.round(20 / ((route.points[1]?.d ?? 10) - (route.points[0]?.d ?? 0) || 10)));
+  for (let q = 0; q < route.points.length; q += step) {
+    const p = route.points[q]!;
+    const miss = p.y - height(p.x, p.z);
+    const x = (p.x - g.e0) / g.cell;
+    const y = (g.n0 - p.z) / g.cell;
+    for (let j = Math.max(0, Math.floor(y) - reach); j <= Math.min(g.rows - 1, Math.ceil(y) + reach); j++)
+      for (let i = Math.max(0, Math.floor(x) - reach); i <= Math.min(g.cols - 1, Math.ceil(x) + reach); i++) {
+        const t = (Math.hypot(i - x, j - y) * g.cell) / R;
+        if (t >= 1) continue;
+        const k = j * g.cols + i;
+        // the nearest stretch of road decides, the rest only smooths
+        const near = (1 - t) ** 8;
+        sum[k]! += miss * near;
+        wgt[k]! += near;
+        top[k] = Math.max(top[k]!, (1 - t * t) ** 2);
+      }
+  }
+  for (let k = 0; k < h.length; k++) if (wgt[k]! > 0) h[k]! += (sum[k]! / wgt[k]!) * top[k]!;
+}
+
 /** Every connected sheet of water lies level at its lowest point. */
 function levelLakes(h: Float32Array, c: Uint8Array, cols: number, rows: number): void {
   const seen = new Uint8Array(h.length);
@@ -297,7 +364,12 @@ function levelLakes(h: Float32Array, c: Uint8Array, cols: number, rows: number):
       low = Math.min(low, h[k]!);
       const x = k % cols;
       const y = (k / cols) | 0;
-      for (const q of [x > 0 ? k - 1 : -1, x < cols - 1 ? k + 1 : -1, y > 0 ? k - cols : -1, y < rows - 1 ? k + cols : -1])
+      for (const q of [
+        x > 0 ? k - 1 : -1,
+        x < cols - 1 ? k + 1 : -1,
+        y > 0 ? k - cols : -1,
+        y < rows - 1 ? k + cols : -1,
+      ])
         if (q >= 0 && !seen[q] && c[q] === COVER.water) {
           seen[q] = 1;
           stack.push(q);

@@ -2,7 +2,15 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useSettings } from '@/store/settings';
 import { useAccount } from '@/store/account';
-import type { QualityPreset, RideMode, Settings, UploadPolicy, VsStrategy } from '@/store/settingsModel';
+import {
+  type QualityPreset,
+  type RideMode,
+  type Settings,
+  type UploadPolicy,
+  type VsStrategy,
+  WEATHER_SETTINGS,
+  type WeatherSetting,
+} from '@/store/settingsModel';
 import { BIKE, DRAFT, GEARS } from '@/physics/bike';
 import { fmtNumber, useT, type Language } from '@/ui/i18n';
 import { AccountCard } from '@/ui/components/AccountCard';
@@ -201,6 +209,21 @@ export function SettingsPage() {
             </select>
           </label>
         </div>
+        <label className="field">
+          {t('settings.weather')}
+          <select
+            value={s.weather}
+            onChange={(e) => set({ weather: e.target.value as WeatherSetting })}
+            data-testid="set-weather"
+          >
+            {WEATHER_SETTINGS.map((w) => (
+              <option key={w} value={w}>
+                {t(`settings.weather.${w}`)}
+              </option>
+            ))}
+          </select>
+          <small>{t('settings.weatherHint')}</small>
+        </label>
         <label className="field">
           {t('settings.language')}
           <select value={s.language} onChange={(e) => set({ language: e.target.value as Language })}>

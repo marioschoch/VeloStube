@@ -43,8 +43,3 @@ export function loadTextures(anisotropy: number): Promise<void> {
   loading.catch(() => (loading = null));
   return loading;
 }
-
-/** A second WebGL context (leaving and re-entering a ride) uploads the same images again. */
-export function reuploadTextures(): void {
-  for (const u of Object.values(textureUniforms)) u.value.needsUpdate = true;
-}

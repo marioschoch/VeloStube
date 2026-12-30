@@ -103,6 +103,8 @@ test('built-in Nods – Chasseral – Nods: real terrain, U-turn at the summit, 
   await expect
     .poll(() => page.evaluate(() => window.__velostubeWorld?.terrainTiles ?? 0), { timeout: 60_000 })
     .toBeGreaterThan(3);
+  // the first picture appears only once the surroundings are there
+  await expect(page.locator('.world-canvas.world-ready')).toBeVisible({ timeout: 60_000 });
   const teleport = (d: number) =>
     page.evaluate(
       (x) => (window as unknown as { __velostubeTeleport: (d: number) => void }).__velostubeTeleport(x),
@@ -118,13 +120,13 @@ test('built-in Nods – Chasseral – Nods: real terrain, U-turn at the summit, 
   // ride through the U-turn at the summit (10.7 km)
   await teleport(10_700);
   await page.waitForTimeout(3000);
-  // on the way down the world reuses the road of the way up (chunks 0–21 cover the first 10.7 km)
+  // on the way down the world reuses the road of the way up (100 m pieces: 0–107 cover the first 10.7 km)
   await teleport(15_000);
   await expect.poll(elevation).toBeLessThan(1400);
   await expect
     .poll(() => page.evaluate(() => window.__velostubeWorld!.chunks), { timeout: 20_000 })
-    .toContain(12);
+    .toContain(62);
   const chunks = await page.evaluate(() => window.__velostubeWorld!.chunks);
-  expect(chunks.every((k) => k <= 21)).toBe(true);
+  expect(chunks.every((k) => k <= 108)).toBe(true);
   expect(errors).toEqual([]);
 });

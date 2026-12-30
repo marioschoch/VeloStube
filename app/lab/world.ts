@@ -47,6 +47,37 @@ const t0 = performance.now();
 const route = def ? await loadBuiltinRoute(def.id)! : madeUp(id !== 'flat');
 const data = def ? await loadTerrain(def.terrainUrl) : await syntheticTerrain(route);
 lab.__terrainMs = performance.now() - t0;
+if (q.has('twice')) {
+  // leaving a ride and starting another one: shared assets must survive a new WebGL context
+  const c = document.createElement('canvas');
+  const w = new World(c, new RouteCourse(route), 'low', data, { synthetic: !def, weather: 'sunny' });
+  w.resize(320, 180);
+  let on = true;
+  const step = () => {
+    if (!on) return;
+    w.frame(
+      0.016,
+      {
+        id: 'self',
+        name: '',
+        color: '#fff',
+        d: 9000,
+        lane: 0.9,
+        cadence: 85,
+        speed: 9,
+        direction: 1,
+        opacity: 1,
+        powerW: 200,
+      },
+      [],
+    );
+    requestAnimationFrame(step);
+  };
+  step();
+  await w.ready;
+  on = false;
+  w.dispose();
+}
 const canvas = document.getElementById('c') as HTMLCanvasElement;
 const course = new RouteCourse(route);
 const world = new World(canvas, course, (q.get('q') ?? 'low') as QualityPreset, data, {
@@ -75,7 +106,12 @@ if (free) {
     cam.position.y += num('y', 2);
     const yaw = THREE.MathUtils.degToRad(num('yaw', 0));
     const f = c.fwd.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), -yaw);
-    cam.lookAt(cam.position.clone().addScaledVector(f, 10).add(new THREE.Vector3(0, Math.tan(THREE.MathUtils.degToRad(num('pitch', -4))) * 10, 0)));
+    cam.lookAt(
+      cam.position
+        .clone()
+        .addScaledVector(f, 10)
+        .add(new THREE.Vector3(0, Math.tan(THREE.MathUtils.degToRad(num('pitch', -4))) * 10, 0)),
+    );
     cam.fov = num('fov', 56);
     cam.updateProjectionMatrix();
   };
@@ -90,7 +126,22 @@ const loop = (now: number) => {
   last = now;
   if (q.has('ride') && lab.__ready) d += v * dt;
   const a = performance.now();
-  world.frame(dt, { id: 'self', name: 'me', color: q.get('color') ?? '#d52b1e', d, lane: 0.9, cadence: 85, speed: v, direction: 1, opacity: 1, powerW: num('w', 220) }, others);
+  world.frame(
+    dt,
+    {
+      id: 'self',
+      name: 'me',
+      color: q.get('color') ?? '#d52b1e',
+      d,
+      lane: 0.9,
+      cadence: 85,
+      speed: v,
+      direction: 1,
+      opacity: 1,
+      powerW: num('w', 220),
+    },
+    others,
+  );
   cpu.push(performance.now() - a);
   if (cpu.length > 600) cpu.shift();
   if (world.settled) after++;
@@ -115,7 +166,11 @@ lab.__census = () => {
       : (g as { isInstancedBufferGeometry?: boolean }).isInstancedBufferGeometry
         ? g.instanceCount
         : 1;
-    let name = m.name || o.parent?.name || String((m.material as THREE.Material).customProgramCacheKey?.()).slice(0, 24) || m.type;
+    let name =
+      m.name ||
+      o.parent?.name ||
+      String((m.material as THREE.Material).customProgramCacheKey?.()).slice(0, 24) ||
+      m.type;
     if (name.length > 30) name = name.slice(0, 30);
     const e = (out[name] ??= [0, 0]);
     e[0]++;

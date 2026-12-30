@@ -27,9 +27,9 @@ test('3D world holds ≥ 55 fps at 1080p on "low"', async ({ page }) => {
   await page.goto('/fahren');
   await page.getByTestId('setup-start').click();
   await expect(page.getByTestId('world-canvas')).toBeVisible();
-  // let all chunks within ±2 km load
-  await page.waitForFunction(() => (window.__velostubeWorld?.chunks.length ?? 0) >= 9, null, {
-    timeout: 30_000,
+  // everything around the start is built and the picture has faded in
+  await page.waitForFunction(() => window.__velostubeWorld?.ready ?? false, null, {
+    timeout: 60_000,
   });
   await page.waitForTimeout(3000);
   const samples: { fps: number; frameMs: number }[] = [];
