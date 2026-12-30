@@ -8,6 +8,7 @@ import { ConnectWithStrava } from '@/ui/components/AccountCard';
 import { Brand } from '@/ui/components/Brand';
 import { WorkoutGraph } from '@/ui/components/WorkoutGraph';
 import { fmtDuration, useLanguage, useT, type MessageKey } from '@/ui/i18n';
+import { builtinName } from '@/routes/builtin/names';
 import facts from '@/ui/site/builtinFacts.json';
 import type { RouteFacts } from '@/ui/site/profile';
 import { RouteFactsRow, RouteStage } from '@/ui/site/RouteStage';
@@ -15,6 +16,7 @@ import { RoutePlan } from '@/ui/site/RoutePlan';
 import { SignLink } from '@/ui/site/Sign';
 import { SiteFooter } from '@/ui/site/SiteFooter';
 import { WeatherWindow } from '@/ui/site/WeatherWindow';
+import { localizeWorkout } from '@/workouts/localize';
 import { TEMPLATES } from '@/workouts/templates';
 import { workoutStats } from '@/workouts/stats';
 import group from '@/ui/media/group.webp';
@@ -46,8 +48,10 @@ function LanguageSwitch() {
 /** What a visitor sees first: the world they would ride in, how it works, what they need. */
 export function LandingPage() {
   const t = useT();
+  const lang = useLanguage();
   const [routeId, setRouteId] = useState(ROUTES[0]!.id);
-  const route = ROUTES.find((r) => r.id === routeId)!;
+  const routes = ROUTES.map((r) => ({ ...r, name: builtinName(r, lang) }));
+  const route = routes.find((r) => r.id === routeId)!;
   // A rider who already has a profile (opened from the footer) goes on to the hub instead of the first question.
   const isGuest = useSettings((s) => needsFtp(s.settings));
   const loggedIn = useAccount((s) => s.status === 'loggedIn');
@@ -67,7 +71,7 @@ export function LandingPage() {
       </header>
 
       <main>
-        <RouteStage routes={ROUTES} selected={route} onSelect={setRouteId} tall>
+        <RouteStage routes={routes} selected={route} onSelect={setRouteId} tall>
           <h1>{t('landing.title')}</h1>
           <p>{t('landing.lead')}</p>
           <SignLink to={start} testId="landing-start">
@@ -103,7 +107,10 @@ export function LandingPage() {
             </div>
             <ul>
               {SHOWN_WORKOUTS.map((id) => {
-                const w = TEMPLATES.find((x) => x.id === id)!;
+                const w = localizeWorkout(
+                  TEMPLATES.find((x) => x.id === id)!,
+                  lang,
+                );
                 return (
                   <li key={id}>
                     <WorkoutGraph steps={w.steps} ftp={250} height={110} />

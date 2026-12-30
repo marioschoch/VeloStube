@@ -3,6 +3,7 @@
  * Power values are fractions of FTP. Warmup/Cooldown/Ramp ramp from PowerLow (start) to PowerHigh (end).
  * Unsupported elements are ignored and reported.
  */
+import { tr } from '@/ui/i18n';
 import { newId, targetWatts, type Step, type Target, type Workout } from './model';
 
 export interface ZwoImportResult {
@@ -30,10 +31,9 @@ function power(v: number | undefined): Target | undefined {
 
 export function parseZwo(xml: string): ZwoImportResult {
   const doc = new DOMParser().parseFromString(xml, 'application/xml');
-  if (doc.getElementsByTagName('parsererror').length > 0)
-    throw new Error('Ungültige .zwo-Datei (XML-Fehler)');
+  if (doc.getElementsByTagName('parsererror').length > 0) throw new Error(tr('zwo.error.xml'));
   const root = doc.documentElement;
-  if (!root || root.nodeName !== 'workout_file') throw new Error('Keine .zwo-Datei (workout_file fehlt)');
+  if (!root || root.nodeName !== 'workout_file') throw new Error(tr('zwo.error.root'));
   const text = (tag: string) => root.getElementsByTagName(tag)[0]?.textContent?.trim() ?? '';
   const tags = Array.from(root.getElementsByTagName('tag'))
     .map((t) => t.getAttribute('name') ?? '')
@@ -54,10 +54,15 @@ export function parseZwo(xml: string): ZwoImportResult {
         const lo = power(num(el, 'PowerLow') ?? num(el, 'Power'));
         const hi = power(num(el, 'PowerHigh') ?? num(el, 'Power'));
         if (!lo || !hi) {
-          warnings.push(`${name} ohne Leistungsangabe übersprungen`);
+          warnings.push(tr('zwo.noPower', { name }));
           break;
         }
-        const label = name === 'Warmup' ? 'Aufwärmen' : name === 'Cooldown' ? 'Ausfahren' : undefined;
+        const label =
+          name === 'Warmup'
+            ? tr('block.name.warmup')
+            : name === 'Cooldown'
+              ? tr('block.name.cooldown')
+              : undefined;
         steps.push({
           kind: 'ramp',
           durationSec: Math.round(dur),
@@ -70,7 +75,7 @@ export function parseZwo(xml: string): ZwoImportResult {
       case 'SteadyState': {
         const p = power(num(el, 'Power') ?? num(el, 'PowerLow'));
         if (!p) {
-          warnings.push('SteadyState ohne Leistung übersprungen');
+          warnings.push(tr('zwo.noPower', { name }));
           break;
         }
         const cad = num(el, 'Cadence');
@@ -89,7 +94,7 @@ export function parseZwo(xml: string): ZwoImportResult {
         const on = power(num(el, 'OnPower') ?? num(el, 'PowerOnHigh'));
         const off = power(num(el, 'OffPower') ?? num(el, 'PowerOffLow'));
         if (!on || !off) {
-          warnings.push('IntervalsT ohne On/OffPower übersprungen');
+          warnings.push(tr('zwo.noPower', { name }));
           break;
         }
         const cad = num(el, 'Cadence');
@@ -102,14 +107,14 @@ export function parseZwo(xml: string): ZwoImportResult {
               kind: 'steady',
               durationSec: onD,
               target: on,
-              label: 'Belastung',
+              label: tr('block.on'),
               ...(cad ? { cadence: cad } : {}),
             },
             {
               kind: 'steady',
               durationSec: offD,
               target: off,
-              label: 'Erholung',
+              label: tr('block.off'),
               ...(cadRest ? { cadence: cadRest } : {}),
             },
           ],
@@ -125,11 +130,11 @@ export function parseZwo(xml: string): ZwoImportResult {
     }
   }
   const list = [...unsupported];
-  if (list.length) warnings.push(`Nicht unterstützte Elemente ignoriert: ${list.join(', ')}`);
+  if (list.length) warnings.push(tr('workouts.unsupported', { list: list.join(', ') }));
   return {
     workout: {
       id: newId('wo'),
-      name: text('name') || 'Importiertes Workout',
+      name: text('name') || tr('zwo.defaultName'),
       ...(text('description') ? { description: text('description') } : {}),
       tags,
       steps,

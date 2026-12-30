@@ -4,7 +4,7 @@ import type { ProcessedRoute } from '@/routes/model';
 import { refreshPublicRoutes } from '@/routes/public';
 import { api, type AdminSubmission, type SubmissionStatus } from '@/sync/api';
 import { useAccount } from '@/store/account';
-import { fmtNumber, useT, type MessageKey } from '@/ui/i18n';
+import { currentLanguage, dateLocale, fmtNumber, useT, type MessageKey } from '@/ui/i18n';
 import { useAsync } from '@/ui/useAsync';
 import { Minimap } from '@/ui/components/Minimap';
 import { ElevationProfile } from '@/ui/components/ElevationProfile';
@@ -13,7 +13,10 @@ import { inflateTerrain } from '@/world/terrain/data';
 const TABS: SubmissionStatus[] = ['pending', 'approved', 'rejected'];
 
 function fmtDate(ms: number): string {
-  return new Date(ms).toLocaleString('de-CH', { dateStyle: 'medium', timeStyle: 'short' });
+  return new Date(ms).toLocaleString(dateLocale(currentLanguage()), {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  });
 }
 
 /** One proposal: map, profile, terrain check, decision. */
@@ -73,7 +76,7 @@ function Review({ sub, onDecided }: { sub: AdminSubmission; onDecided: (s: Admin
       </div>
       <div className="small dim">
         {t('admin.by', { name: sub.userName, date: fmtDate(sub.createdAt) })} ·{' '}
-        {fmtNumber(sub.distanceM / 1000, 1)} km · {Math.round(sub.ascentM)} hm
+        {fmtNumber(sub.distanceM / 1000, 1)} km · {Math.round(sub.ascentM)} {t('common.climbUnit')}
       </div>
       {sub.note && (
         <p className="well small" style={{ margin: 0, padding: 12 }}>
@@ -209,7 +212,9 @@ export function AdminRoutesPage() {
                       </div>
                     </td>
                     <td>{fmtNumber(s.distanceM / 1000, 1)} km</td>
-                    <td>{Math.round(s.ascentM)} hm</td>
+                    <td>
+                      {Math.round(s.ascentM)} {t('common.climbUnit')}
+                    </td>
                   </tr>
                 ))}
               </tbody>

@@ -2,6 +2,7 @@
  * Zwift Click (and Play/Ride) controller over BLE (SPEC §5.1, PROTOCOLS.md §6). Experimental, behind a flag.
  * Emits raw button state changes; debounce/repeat/mapping happen in the input layer.
  */
+import { tr } from '@/ui/i18n';
 import type { BleDevice, GattCharacteristic, GattServer, GattService } from '@/ble/types';
 import { subscribe, tryGetService, writeChar } from '@/ble/gatt';
 import { asBytes, toHex } from '@/ble/bytes';
@@ -76,7 +77,7 @@ export class ZwiftClick implements ConnectableController {
           : this.variantKind === 'play'
             ? 'Play'
             : 'Zwift';
-    return `${base} (${this.locked ? 'gesperrt' : this.keys ? 'verschlüsselt' : 'unverschlüsselt'})`;
+    return `${base} (${tr(this.locked ? 'click.locked' : this.keys ? 'click.encrypted' : 'click.plain')})`;
   }
 
   onButton(cb: (e: ButtonEvent) => void): () => void {
@@ -104,9 +105,7 @@ export class ZwiftClick implements ConnectableController {
     const svc = (await tryGetService(server, UUID.ZWIFT)) ?? (await tryGetService(server, UUID.ZWIFT_RIDE));
     if (!svc) {
       this.locked = true;
-      throw new Error(
-        'Zwift-Service nicht gefunden – Click V2/Ride V2 sind evtl. an Zwift gesperrt oder die Firmware ist veraltet.',
-      );
+      throw new Error(tr('click.error.noService'));
     }
     const [asyncCh, rx, tx] = await this.chars(svc);
     this.unsubs.push(await subscribe(asyncCh, (dv) => this.onData(asBytes(dv), 'async')));
@@ -138,7 +137,7 @@ export class ZwiftClick implements ConnectableController {
       payload = buildPlainHandshake();
     }
     const done = new Promise<void>((resolve) => (this.handshakeDone = resolve));
-    this.log(`tx ${toHex(payload)} (${this.opts.encrypted ? 'RideOn + Schlüssel' : 'RideOn'})`);
+    this.log(`tx ${toHex(payload)} (${this.opts.encrypted ? 'RideOn + key' : 'RideOn'})`);
     await writeChar(rx, payload, false);
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timeout = new Promise<'timeout'>((resolve) => {
@@ -149,7 +148,7 @@ export class ZwiftClick implements ConnectableController {
     if (r === 'timeout') {
       // Some firmwares just start streaming. Stay connected; the debug log shows what arrived.
       this.handshakeDone = null;
-      this.log('Keine RideOn-Antwort innerhalb des Timeouts – bleibe verbunden und werte Nachrichten aus');
+      this.log(tr('click.log.noAnswer'));
     }
   }
 
@@ -161,7 +160,7 @@ export class ZwiftClick implements ConnectableController {
     }
     if (isLockedResponse(bytes)) {
       this.locked = true;
-      this.log('Controller meldet "gesperrt" (Click V2 muss mit Zwift entsperrt werden)');
+      this.log(tr('click.log.locked'));
       return;
     }
     let plain = bytes;
@@ -198,7 +197,7 @@ export class ZwiftClick implements ConnectableController {
       try {
         const secret = await sharedSecret(this.kp.privateKey, r.devicePublicKey);
         this.keys = await deriveSessionKeys(secret, r.devicePublicKey, this.kp.publicRaw);
-        this.log('Schlüssel abgeleitet (ECDH + HKDF), Nachrichten werden entschlüsselt');
+        this.log(tr('click.log.keys'));
       } catch (err) {
         this.log(`key derivation failed: ${String(err)}`);
       }

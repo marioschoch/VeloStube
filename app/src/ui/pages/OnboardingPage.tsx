@@ -46,7 +46,7 @@ export function OnboardingPage() {
               inputMode="numeric"
               autoFocus
               value={ftp}
-              placeholder="z. B. 220"
+              placeholder={t('onboarding.ftpExample')}
               onChange={(e) => setFtp(e.target.value.replace(/[^0-9]/g, ''))}
               aria-invalid={touched && !valid}
               data-testid="onboarding-ftp"

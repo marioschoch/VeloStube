@@ -1,6 +1,7 @@
 /**
  * Owns the active ride session: start, finish (summary + FIT + save), crash recovery.
  */
+import { tr } from '@/ui/i18n';
 import { db } from '@/db/db';
 import { getSettings } from '@/store/settings';
 import { useRide } from '@/store/ride';
@@ -77,10 +78,18 @@ function rideName(
 ): string {
   const d = new Date(startedAt);
   const hour = d.getHours();
-  const part = hour < 11 ? 'Morgen' : hour < 14 ? 'Mittag' : hour < 18 ? 'Nachmittag' : 'Abend';
+  const part = tr(
+    hour < 11
+      ? 'ride.name.morning'
+      : hour < 14
+        ? 'ride.name.noon'
+        : hour < 18
+          ? 'ride.name.afternoon'
+          : 'ride.name.evening',
+  );
   if (workoutName) return `${workoutName} (VeloStube)`;
-  if (courseName && courseName !== 'Flach') return `${courseName} – ${part}sfahrt`;
-  return `VeloStube ${part}sfahrt`;
+  if (courseName && courseName !== 'Flach') return `${courseName} – ${part}`;
+  return `VeloStube ${part}`;
 }
 
 export async function saveRide(

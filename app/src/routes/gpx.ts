@@ -1,4 +1,5 @@
 /** GPX parsing (SPEC §8.1 step 1): trk/trkseg/trkpt or rte/rtept, plus named waypoints. */
+import { tr } from '@/ui/i18n';
 
 export interface GpxPoint {
   lat: number;
@@ -39,8 +40,8 @@ function toPoint(el: Element): GpxPoint | null {
 
 export function parseGpx(xml: string): ParsedGpx {
   const doc = new DOMParser().parseFromString(xml, 'application/xml');
-  if (doc.getElementsByTagName('parsererror').length) throw new Error('Ungültige GPX-Datei (XML-Fehler)');
-  if (doc.documentElement?.localName !== 'gpx') throw new Error('Keine GPX-Datei');
+  if (doc.getElementsByTagName('parsererror').length) throw new Error(tr('gpx.error.xml'));
+  if (doc.documentElement?.localName !== 'gpx') throw new Error(tr('gpx.error.root'));
   let pts = byLocalName(doc, 'trkpt')
     .map(toPoint)
     .filter((p): p is GpxPoint => p !== null);
@@ -48,7 +49,7 @@ export function parseGpx(xml: string): ParsedGpx {
     pts = byLocalName(doc, 'rtept')
       .map(toPoint)
       .filter((p): p is GpxPoint => p !== null);
-  if (pts.length < 2) throw new Error('Die GPX-Datei enthält keinen Track und keine Route');
+  if (pts.length < 2) throw new Error(tr('gpx.error.empty'));
   const waypoints: GpxWaypoint[] = byLocalName(doc, 'wpt')
     .map((el) => {
       const p = toPoint(el);

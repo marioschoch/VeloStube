@@ -8,7 +8,7 @@ import { useSettings } from '@/store/settings';
 import { useAccount } from '@/store/account';
 import { resolveDisplayName } from '@/store/settingsModel';
 import type { RideRecord } from '@/ride/model';
-import { fmtDuration, fmtNumber, useLanguage, useT } from '@/ui/i18n';
+import { dateLocale, fmtDuration, fmtNumber, useLanguage, useT, type Language } from '@/ui/i18n';
 import { useAsync } from '@/ui/useAsync';
 import { TodayCard } from '@/ui/components/TodayCard';
 import { FirstStepsCard } from '@/ui/components/FirstStepsCard';
@@ -60,11 +60,9 @@ function kmPerDay(rides: RideRecord[]): number[] {
 }
 
 /** Two-letter weekday labels, Monday first (2024-01-01 was a Monday). */
-function stoneLabels(lang: string): string[] {
+function stoneLabels(lang: Language): string[] {
   return Array.from({ length: 7 }, (_, i) =>
-    new Date(2024, 0, 1 + i)
-      .toLocaleDateString(lang === 'en' ? 'en-GB' : 'de-CH', { weekday: 'short' })
-      .slice(0, 2),
+    new Date(2024, 0, 1 + i).toLocaleDateString(dateLocale(lang), { weekday: 'short' }).slice(0, 2),
   );
 }
 
@@ -89,7 +87,7 @@ export function HomePage() {
   const t = useT();
   const nav = useNavigate();
   const lang = useLanguage();
-  const locale = lang === 'en' ? 'en-GB' : 'de-CH';
+  const locale = dateLocale(lang);
   const localName = useSettings((s) => s.settings.displayName);
   const accountName = useAccount((s) => s.me?.name);
   const name = resolveDisplayName(localName, accountName);

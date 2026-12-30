@@ -13,7 +13,7 @@ import type { ProcessedRoute } from '@/routes/model';
 import { mp, useRoom } from '@/multiplayer/client';
 import { startGroupRide } from '@/multiplayer/groupRide';
 import { useRide } from '@/store/ride';
-import { fmtNumber, useT } from '@/ui/i18n';
+import { fmtNumber, tr, useT } from '@/ui/i18n';
 import { RoutePicker } from '@/ui/components/RoutePicker';
 import { ConnectWithStrava } from '@/ui/components/AccountCard';
 import { PlayIcon } from '@/ui/components/Icons';
@@ -106,7 +106,7 @@ function CreateOrJoin() {
     setErr(null);
     try {
       const r = await getRoute(routeId);
-      if (!r) throw new Error('Route nicht gefunden');
+      if (!r) throw new Error(tr('group.error.noRoute'));
       // Joiners download the processed route from R2 (built-in routes ship with the app).
       if (!isBuiltinRouteId(r.id) && !isPublicRouteId(r.id)) await api.putRoute(r.id, JSON.stringify(r));
       const res = await api.createRoom({
@@ -177,7 +177,7 @@ function Lobby({ code }: { code: string }) {
     (async () => {
       try {
         const info = await api.roomInfo(code);
-        if (!info.route) throw new Error('Raum ohne Route');
+        if (!info.route) throw new Error(tr('group.error.roomNoRoute'));
         const r = await loadRoomRoute(info.route.hash);
         if (!alive) return;
         setRoute(r);
@@ -185,7 +185,7 @@ function Lobby({ code }: { code: string }) {
       } catch (e) {
         setErr(
           e instanceof ApiError && e.status === 404
-            ? 'Raum nicht gefunden.'
+            ? tr('group.error.noRoom')
             : e instanceof Error
               ? e.message
               : String(e),
@@ -258,7 +258,7 @@ function Lobby({ code }: { code: string }) {
       {route && (
         <p className="dim">
           {route.meta.name} · {fmtNumber(route.meta.distanceM / 1000, 1)} km ·{' '}
-          {Math.round(route.meta.ascentM)} hm
+          {Math.round(route.meta.ascentM)} {t('common.climbUnit')}
         </p>
       )}
       <div className="card">

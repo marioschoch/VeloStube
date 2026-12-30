@@ -14,6 +14,7 @@ import { DeviceLog } from '@/ui/components/DeviceLog';
 
 /** Manual trainer control for checking ERG / SIM by hand. */
 function ManualControl() {
+  const t = useT();
   const trainer = useDevices((s) => s.trainer);
   const [erg, setErg] = useState(150);
   const [grade, setGrade] = useState(0);
@@ -34,11 +35,11 @@ function ManualControl() {
           data-testid="manual-erg"
         />
         <button onClick={() => hub.controller.setErg(erg)} data-testid="manual-erg-apply">
-          ERG {erg} W setzen
+          {t('devices.setErg', { w: erg })}
         </button>
       </label>
       <label className="field">
-        SIM Steigung {grade.toFixed(1)} %
+        {t('devices.simGrade', { pct: grade.toFixed(1) })}
         <input
           type="range"
           min={-10}
@@ -52,7 +53,7 @@ function ManualControl() {
           onClick={() => hub.controller.setSim({ gradePct: grade, crr: 0.004, cwKgPerM: 0.51, windMps: 0 })}
           data-testid="manual-grade-apply"
         >
-          Steigung {grade.toFixed(1)} % setzen
+          {t('devices.setGrade', { pct: grade.toFixed(1) })}
         </button>
       </label>
     </div>

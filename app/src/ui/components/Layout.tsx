@@ -39,12 +39,13 @@ function useTrainerTitle(): string {
 }
 
 function RiderSwitch() {
+  const t = useT();
   const local = useSettings((s) => s.settings.displayName);
   const color = useSettings((s) => s.settings.riderColor);
   const ftp = useSettings((s) => s.settings.ftp);
   const kg = useSettings((s) => s.settings.riderWeightKg);
   const account = useAccount((s) => s.me?.name);
-  const name = resolveDisplayName(local, account) || 'Gast';
+  const name = resolveDisplayName(local, account) || t('common.guest');
   return (
     <Link to="/einstellungen" className="rider-switch" data-testid="topbar-rider">
       <span className="avatar" style={{ background: color }} aria-hidden>

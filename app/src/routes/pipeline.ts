@@ -3,6 +3,7 @@
  * parse → LV95 → resample 10 m → swisstopo elevation (cached, fallback GPX ele) → smooth → grades/climbs/loop → save.
  * A loop must also carry on in its starting direction; an out-and-back ending at its start is ridden once.
  */
+import { tr } from '@/ui/i18n';
 import { db } from '@/db/db';
 import type { ElevationSource, ProcessedRoute, RoutePoint, Waypoint } from './model';
 import { parseGpx } from './gpx';
@@ -111,7 +112,7 @@ export async function importGpx(xml: string, opts: ImportOptions = {}): Promise<
 
   progress('resample', 0);
   const rs = resample(planar, 10, loop);
-  if (rs.d.length < 3) throw new Error('Route zu kurz');
+  if (rs.d.length < 3) throw new Error(tr('routes.error.short'));
   const geomKey = rs.e.map((x, i) => `${x.toFixed(1)},${rs.n[i]!.toFixed(1)}`).join(';');
   const hash = (await sha256Hex(geomKey)).slice(0, 24);
   progress('resample', 1);
@@ -138,11 +139,11 @@ export async function importGpx(xml: string, opts: ImportOptions = {}): Promise<
         warnings.push(`swisstopo: ${err instanceof Error ? err.message : String(err)}`);
       }
     } else if (inside <= 0.95) {
-      warnings.push('Route liegt (teilweise) ausserhalb der Schweiz – GPX-Höhen verwendet.');
+      warnings.push(tr('routes.warn.outside'));
     }
     if (!ele) {
       const hasEle = rs.ele.some((x) => Number.isFinite(x));
-      if (!hasEle) warnings.push('Keine Höhendaten verfügbar – Route wird flach gefahren.');
+      if (!hasEle) warnings.push(tr('routes.warn.noElevation'));
       let lastGood = rs.ele.find((x) => Number.isFinite(x)) ?? 500;
       ele = rs.ele.map((x) => (Number.isFinite(x) ? (lastGood = x) : lastGood));
       source = 'gpx';

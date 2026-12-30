@@ -7,10 +7,10 @@ import { useGuestLanguage } from '@/store/guestLanguage';
 export type Language = 'de' | 'en';
 export type { MessageKey };
 
-const dictionaries: Record<Language, Partial<Record<MessageKey, string>>> = { de, en };
+const dictionaries: Record<Language, Record<MessageKey, string>> = { de, en };
 
 export function translate(lang: Language, key: MessageKey, params?: Record<string, string | number>): string {
-  const raw = dictionaries[lang][key] ?? de[key] ?? key;
+  const raw = dictionaries[lang][key] ?? key;
   if (!params) return raw;
   return raw.replace(/\{(\w+)\}/g, (_, name: string) =>
     params[name] !== undefined ? String(params[name]) : `{${name}}`,
@@ -29,6 +29,21 @@ export function useLanguage(): Language {
 export function useT(): (key: MessageKey, params?: Record<string, string | number>) => string {
   const lang = useLanguage();
   return (key, params) => translate(lang, key, params);
+}
+
+/** Current UI language outside React (error texts, names of saved rides, signs in the 3D world). */
+export function currentLanguage(): Language {
+  const s = useSettings.getState().settings;
+  return needsFtp(s) ? (useGuestLanguage.getState().language ?? s.language) : s.language;
+}
+
+/** Translate outside React; components use useT, which follows a language change. */
+export function tr(key: MessageKey, params?: Record<string, string | number>): string {
+  return translate(currentLanguage(), key, params);
+}
+
+export function dateLocale(lang: Language): string {
+  return lang === 'en' ? 'en-GB' : 'de-CH';
 }
 
 /** Number formatting with Swiss conventions (apostrophe thousands separator). */

@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router';
 import { useAccount } from '@/store/account';
 import { api } from '@/sync/api';
 import { syncNow } from '@/sync/sync';
-import { useT } from '@/ui/i18n';
+import { dateLocale, useLanguage, useT } from '@/ui/i18n';
 
 /** Official-style "Connect with Strava" button (Strava brand guidelines: orange #FC5200, white text). */
 export function ConnectWithStrava() {
@@ -27,6 +27,7 @@ export function PoweredByStrava() {
 /** `embedded`: inside a settings section that already names it (no own card frame or title). */
 export function AccountCard({ embedded = false }: { embedded?: boolean }) {
   const t = useT();
+  const lang = useLanguage();
   const acc = useAccount();
   const [params] = useSearchParams();
   const login = params.get('login');
@@ -43,13 +44,13 @@ export function AccountCard({ embedded = false }: { embedded?: boolean }) {
         <PoweredByStrava />
       </div>
       {login && login !== 'ok' && (
-        <p className="notice err small">Strava-Anmeldung fehlgeschlagen ({login}).</p>
+        <p className="notice err small">{t('account.loginFailed', { reason: login })}</p>
       )}
       {acc.status === 'loggedIn' && acc.me ? (
         <>
           <p data-testid="account-name">
             {t('settings.loggedInAs', { name: acc.me.name })} ·{' '}
-            {acc.me.stravaConnected ? 'Strava verbunden' : 'Strava getrennt'}
+            {acc.me.stravaConnected ? t('account.stravaOn') : t('account.stravaOff')}
           </p>
           <div className="row">
             <button onClick={() => void syncNow()} disabled={acc.syncing} data-testid="sync-now">
@@ -65,27 +66,23 @@ export function AccountCard({ embedded = false }: { embedded?: boolean }) {
                 await acc.refresh();
               }}
             >
-              Strava trennen
+              {t('account.disconnect')}
             </button>
           </div>
           <p className="dim small">
             {acc.lastSyncAt
-              ? `Zuletzt synchronisiert: ${new Date(acc.lastSyncAt).toLocaleString('de-CH')}`
-              : 'Noch nicht synchronisiert.'}
-            {acc.syncError ? ` · Fehler: ${acc.syncError}` : ''}
+              ? t('account.lastSync', { date: new Date(acc.lastSyncAt).toLocaleString(dateLocale(lang)) })
+              : t('account.neverSynced')}
+            {acc.syncError ? ` · ${t('common.error')}: ${acc.syncError}` : ''}
           </p>
         </>
       ) : (
         <>
-          <p className="dim">
-            {acc.status === 'offline' ? 'Server nicht erreichbar – Gastmodus.' : t('settings.guest')}
-          </p>
+          <p className="dim">{acc.status === 'offline' ? t('account.offline') : t('settings.guest')}</p>
           <div>
             <ConnectWithStrava />
           </div>
-          <p className="dim small">
-            Mit Strava anmelden für Synchronisation, Strava-Upload und Gruppenfahrten.
-          </p>
+          <p className="dim small">{t('settings.accountHint')}</p>
         </>
       )}
     </div>

@@ -1,3 +1,5 @@
+import type { Segment } from '@/workouts/flatten';
+import { FTP20_LABEL } from '@/workouts/runner';
 import { useRide } from '@/store/ride';
 import { useSettings } from '@/store/settings';
 import { getRunner } from '@/ride/launch';
@@ -15,10 +17,10 @@ export function WorkoutPanel({ large = false }: { large?: boolean }) {
   const runner = getRunner();
   if (!v || !wv || !runner) return null;
   const seg = wv.segment;
-  const label = seg
-    ? (seg.label ?? (seg.kind === 'free' ? 'Frei' : '')) + (seg.rep ? ` ${seg.rep.n}/${seg.rep.of}` : '')
-    : '';
-  const nextLabel = wv.next ? (wv.next.label ?? (wv.next.kind === 'free' ? 'Frei' : '')) : '–';
+  const nameOf = (s: Segment) =>
+    s.label === FTP20_LABEL ? t('workout.ftp20') : (s.label ?? (s.kind === 'free' ? t('workout.free') : ''));
+  const label = seg ? nameOf(seg) + (seg.rep ? ` ${seg.rep.n}/${seg.rep.of}` : '') : '';
+  const nextLabel = wv.next ? nameOf(wv.next) : '–';
   return (
     <div className={`panel workout-panel ${large ? 'large' : ''}`} data-testid="workout-panel">
       <div className="spread">
@@ -29,7 +31,7 @@ export function WorkoutPanel({ large = false }: { large?: boolean }) {
       </div>
       {wv.done ? (
         <p className="notice" data-testid="workout-done">
-          Workout beendet{wv.doneReason === 'ramp-cadence' ? ' (Kadenz < 50 rpm)' : ''}.
+          {t(wv.doneReason === 'ramp-cadence' ? 'workout.doneCadence' : 'workout.done')}
         </p>
       ) : (
         <div className="workout-now">

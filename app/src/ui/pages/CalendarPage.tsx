@@ -16,7 +16,7 @@ import { listWorkouts } from '@/workouts/repo';
 import type { Workout } from '@/workouts/model';
 import { workoutStats } from '@/workouts/stats';
 import { useSettings } from '@/store/settings';
-import { fmtDuration, useT } from '@/ui/i18n';
+import { fmtDuration, useLanguage, useT } from '@/ui/i18n';
 import { useAsync } from '@/ui/useAsync';
 import { PlayIcon } from '@/ui/components/Icons';
 
@@ -24,6 +24,7 @@ type ViewKind = 'week' | 'month';
 
 export function CalendarPage() {
   const t = useT();
+  const lang = useLanguage();
   const nav = useNavigate();
   const ftp = useSettings((s) => s.settings.ftp);
   const [kind, setKind] = useState<ViewKind>('week');
@@ -118,7 +119,7 @@ export function CalendarPage() {
                 }}
                 data-testid={`day-${date}`}
               >
-                <div className="small dim">{dd.getDate()}.</div>
+                <div className="small dim">{lang === 'en' ? dd.getDate() : `${dd.getDate()}.`}</div>
                 {items.map((p) => (
                   <PlanItem
                     key={p.id}

@@ -12,7 +12,7 @@ import {
   type WeatherSetting,
 } from '@/store/settingsModel';
 import { BIKE, DRAFT, GEARS } from '@/physics/bike';
-import { fmtNumber, useT, type Language } from '@/ui/i18n';
+import { fmtNumber, useT, type Language, dateLocale, useLanguage } from '@/ui/i18n';
 import { AccountCard } from '@/ui/components/AccountCard';
 
 function Section({
@@ -39,11 +39,12 @@ function Section({
 
 export function SettingsPage() {
   const t = useT();
+  const lang = useLanguage();
   const s = useSettings((x) => x.settings);
   const accountName = useAccount((x) => x.me?.name);
   const update = useSettings((x) => x.update);
   const set = (patch: Partial<Settings>) => void update(patch);
-  const ftpDate = s.ftpSetAt > 0 ? new Date(s.ftpSetAt).toLocaleDateString('de-CH') : '–';
+  const ftpDate = s.ftpSetAt > 0 ? new Date(s.ftpSetAt).toLocaleDateString(dateLocale(lang)) : '–';
 
   return (
     <div className="grid" style={{ gap: 0 }}>
@@ -226,7 +227,11 @@ export function SettingsPage() {
         </label>
         <label className="field">
           {t('settings.language')}
-          <select value={s.language} onChange={(e) => set({ language: e.target.value as Language })}>
+          <select
+            value={s.language}
+            onChange={(e) => set({ language: e.target.value as Language })}
+            data-testid="set-language"
+          >
             <option value="de">Deutsch (CH)</option>
             <option value="en">English</option>
           </select>

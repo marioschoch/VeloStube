@@ -2,6 +2,7 @@
  * Cut the start and/or end off a GPX track before import (privacy: many tracks start at the rider's door).
  * The cut-off parts are dropped before anything is stored, so they are never synced or proposed publicly.
  */
+import { tr } from '@/ui/i18n';
 import type { GpxPoint, GpxWaypoint, ParsedGpx } from './gpx';
 import { wgs84ToLv95 } from './lv95';
 
@@ -52,7 +53,7 @@ export function trimGpx(gpx: ParsedGpx, startM: number, endM: number): ParsedGpx
   const total = cum[cum.length - 1] ?? 0;
   const from = a;
   const to = total - b;
-  if (to - from < MIN_TRIMMED_M) throw new Error('Nach dem Abschneiden bleibt zu wenig Strecke übrig');
+  if (to - from < MIN_TRIMMED_M) throw new Error(tr('routes.error.trimmed'));
   const kept: GpxPoint[] = [pointAt(gpx.points, cum, from)];
   const removed: GpxPoint[] = [];
   gpx.points.forEach((p, i) => {

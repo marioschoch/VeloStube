@@ -2,6 +2,7 @@
  * Strava upload flow (SPEC §11.2/11.3): POST the FIT via the Worker, poll until there is an activity id or an
  * error. Policy (default "ask"): Mario also records on his Edge → Garmin → Strava would create duplicates.
  */
+import { tr } from '@/ui/i18n';
 import { db } from '@/db/db';
 import type { RideRecord, StravaStatus } from '@/ride/model';
 import { api } from './api';
@@ -50,7 +51,7 @@ async function upload(ride: RideRecord, opts: UploadOpts): Promise<StravaStatus>
   if (current?.state === 'done') return current;
   const data = await db.rideData.get(ride.id);
   if (!data?.fit) {
-    const st: StravaStatus = { state: 'error', message: 'Keine FIT-Datei vorhanden' };
+    const st: StravaStatus = { state: 'error', message: tr('rides.error.noFit') };
     await setStatus(ride.id, st);
     return st;
   }
@@ -69,7 +70,7 @@ async function upload(ride: RideRecord, opts: UploadOpts): Promise<StravaStatus>
       if (st.error) return report(stravaErrorStatus(st.error));
       if (st.activity_id) return report({ state: 'done', activityId: st.activity_id });
     }
-    return report({ state: 'error', message: 'Zeitüberschreitung beim Warten auf Strava' });
+    return report({ state: 'error', message: tr('rides.error.timeout') });
   } catch (err) {
     return report(stravaErrorStatus(err instanceof Error ? err.message : String(err)));
   }

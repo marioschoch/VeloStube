@@ -6,7 +6,7 @@ import { LandingPage } from './ui/pages/LandingPage';
 import { NotFoundPage } from './ui/pages/NotFoundPage';
 import { useSettings } from './store/settings';
 import { SIM_MODE } from './env';
-import { useT } from './ui/i18n';
+import { useLanguage, useT } from './ui/i18n';
 import { bootstrap } from './bootstrap';
 import { ErrorBoundary } from './ui/components/ErrorBoundary';
 
@@ -36,10 +36,15 @@ const RideSetupPage = lazy(() =>
 export function App() {
   const loaded = useSettings((s) => s.loaded);
   const t = useT();
+  const lang = useLanguage();
 
   useEffect(() => {
     void bootstrap();
   }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = lang === 'en' ? 'en' : 'de-CH';
+  }, [lang]);
 
   if (!loaded) return <div className="main dim">{t('common.loading')}</div>;
 

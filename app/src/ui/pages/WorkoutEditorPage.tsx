@@ -5,7 +5,8 @@ import { targetWatts, type Step, type Target, type Workout } from '@/workouts/mo
 import { workoutStats } from '@/workouts/stats';
 import { toZwo } from '@/workouts/zwo';
 import { useSettings } from '@/store/settings';
-import { fmtDuration, fmtNumber, useT } from '@/ui/i18n';
+import { FTP20_LABEL } from '@/workouts/runner';
+import { fmtDuration, fmtNumber, tr, useT } from '@/ui/i18n';
 import { WorkoutGraph } from '@/ui/components/WorkoutGraph';
 import { downloadBlob } from '@/ui/useAsync';
 
@@ -16,9 +17,9 @@ const ftp = (pct: number): Target => ({ type: 'ftp', pct });
 function newBlock(kind: BlockKind): Step {
   switch (kind) {
     case 'warmup':
-      return { kind: 'ramp', durationSec: 600, from: ftp(45), to: ftp(70), label: 'Aufwärmen' };
+      return { kind: 'ramp', durationSec: 600, from: ftp(45), to: ftp(70), label: tr('block.name.warmup') };
     case 'cooldown':
-      return { kind: 'ramp', durationSec: 300, from: ftp(60), to: ftp(40), label: 'Ausfahren' };
+      return { kind: 'ramp', durationSec: 300, from: ftp(60), to: ftp(40), label: tr('block.name.cooldown') };
     case 'steady':
       return { kind: 'steady', durationSec: 300, target: ftp(75) };
     case 'intervals':
@@ -26,12 +27,12 @@ function newBlock(kind: BlockKind): Step {
         kind: 'repeat',
         times: 4,
         steps: [
-          { kind: 'steady', durationSec: 240, target: ftp(105), label: 'Belastung' },
-          { kind: 'steady', durationSec: 120, target: ftp(55), label: 'Erholung' },
+          { kind: 'steady', durationSec: 240, target: ftp(105), label: tr('block.on') },
+          { kind: 'steady', durationSec: 120, target: ftp(55), label: tr('block.off') },
         ],
       };
     case 'free':
-      return { kind: 'free', durationSec: 600, label: 'Freie Fahrt' };
+      return { kind: 'free', durationSec: 600, label: tr('block.free') };
   }
 }
 
@@ -268,7 +269,7 @@ export function WorkoutEditorPage() {
             data-testid={`block-${i}`}
           >
             {!ro && (
-              <span className="dim" title="Ziehen zum Verschieben">
+              <span className="dim" title={t('block.moveHint')}>
                 ⠿
               </span>
             )}
@@ -299,7 +300,7 @@ export function WorkoutEditorPage() {
                 <input
                   type="number"
                   placeholder={t('block.cadence')}
-                  style={{ width: 90 }}
+                  style={{ width: 110 }}
                   value={s.cadence ?? ''}
                   disabled={ro}
                   onChange={(e) => {
@@ -391,25 +392,23 @@ export function WorkoutEditorPage() {
                 );
               })()
             ) : s.kind === 'repeat' ? (
-              <span className="dim small">
-                {s.times} × {s.steps.length} Blöcke
-              </span>
+              <span className="dim small">{t('block.count', { times: s.times, n: s.steps.length })}</span>
             ) : null}
             {s.kind !== 'repeat' && (
               <input
                 placeholder={t('block.label')}
                 style={{ width: 140 }}
-                value={s.label ?? ''}
+                value={ro && s.label === FTP20_LABEL ? t('workout.ftp20') : (s.label ?? '')}
                 disabled={ro}
                 onChange={(e) => setStep(i, { ...s, label: e.target.value })}
               />
             )}
             {!ro && (
               <span className="row" style={{ marginLeft: 'auto', gap: 4 }}>
-                <button className="ghost" onClick={() => move(i, i - 1)} aria-label="nach oben">
+                <button className="ghost" onClick={() => move(i, i - 1)} aria-label={t('block.up')}>
                   ↑
                 </button>
-                <button className="ghost" onClick={() => move(i, i + 1)} aria-label="nach unten">
+                <button className="ghost" onClick={() => move(i, i + 1)} aria-label={t('block.down')}>
                   ↓
                 </button>
                 <button
@@ -419,17 +418,17 @@ export function WorkoutEditorPage() {
                       steps: [...w.steps.slice(0, i + 1), structuredClone(s), ...w.steps.slice(i + 1)],
                     })
                   }
-                  aria-label="Block duplizieren"
+                  aria-label={t('block.duplicate')}
                 >
-                  Kopie
+                  {t('block.copy')}
                 </button>
                 <button
                   className="ghost"
                   onClick={() => update({ steps: w.steps.filter((_, j) => j !== i) })}
                   data-testid={`del-${i}`}
-                  aria-label="Block löschen"
+                  aria-label={t('block.delete')}
                 >
-                  Löschen
+                  {t('common.delete')}
                 </button>
               </span>
             )}

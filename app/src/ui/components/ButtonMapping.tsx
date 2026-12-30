@@ -57,7 +57,7 @@ export function ButtonMapping() {
       <p className="dim small">{t('devices.mappingHint')}</p>
       {last && (
         <p className="small" data-testid="last-button">
-          Zuletzt: <span className="mono">{last}</span>
+          {t('devices.lastButton')} <span className="mono">{last}</span>
         </p>
       )}
       <table className="list">

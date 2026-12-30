@@ -30,8 +30,8 @@ export function RoutePicker({
       >
         {(routes ?? []).map((r) => (
           <option key={r.id} value={r.id}>
-            {r.meta.name} · {fmtNumber(r.meta.distanceM / 1000, 1)} km · {Math.round(r.meta.ascentM)} hm ·{' '}
-            {t(ROUTE_KIND[routeKind(r)])}
+            {r.meta.name} · {fmtNumber(r.meta.distanceM / 1000, 1)} km · {Math.round(r.meta.ascentM)}{' '}
+            {t('common.climbUnit')} · {t(ROUTE_KIND[routeKind(r)])}
           </option>
         ))}
       </select>

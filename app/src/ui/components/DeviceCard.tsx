@@ -1,18 +1,18 @@
 import { useState } from 'react';
 import { hub } from '@/devices/hub';
 import { useDevices, type HubRole } from '@/store/devices';
-import { useT } from '@/ui/i18n';
+import { tr, useT } from '@/ui/i18n';
 import { SIM_MODE, hasWebBluetooth } from '@/env';
 
 const KIND_LABEL: Record<string, string> = {
   ftms: 'FTMS',
   fec: 'FE-C',
   'wahoo-legacy': 'Wahoo (Legacy)',
-  hr: 'Herzfrequenz',
   power: 'Cycling Power',
 };
 
 function kindLabel(kind: string): string {
+  if (kind === 'hr') return tr('devices.hr');
   return KIND_LABEL[kind] ?? kind.toUpperCase();
 }
 
@@ -51,7 +51,7 @@ export function DeviceCard({ role, title, disabled, children }: Props) {
         {t('devices.reconnecting')} ({(status.attempt ?? 0) + 1})
       </span>
     ) : status.state === 'error' ? (
-      <span className="badge err">Fehler</span>
+      <span className="badge err">{t('common.error')}</span>
     ) : (
       <span className="badge">{t('common.disconnected')}</span>
     );

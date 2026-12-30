@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Course } from '@/routes/course';
 import type { ProcessedRoute } from '@/routes/model';
-import { fmtNumber } from '@/ui/i18n';
+import { fmtNumber, tr } from '@/ui/i18n';
 import { worldMaterial } from './atmosphere';
 import { CHUNK_M } from './quality';
 import { canonicalD, type CourseLayout } from './retrace';
@@ -178,7 +178,7 @@ export function startArch(): THREE.Mesh {
   const { canvas, ctx } = board(1024, 176, '#ffffff');
   ctx.fillStyle = '#b81c12';
   ctx.font = `800 108px ${SANS}`;
-  ctx.fillText('START · ZIEL', 512, 94);
+  ctx.fillText(tr('sign.start'), 512, 94, 960);
   const w = 2 * span - 2.6;
   const h = (w * 176) / 1024;
   const front = facePlane(w, h, 4.62, 0.06);
@@ -313,7 +313,7 @@ export function signEvents(
         postHeight: 1.7,
         bg: '#8c4a16',
         rim: '#ffffff',
-        sub: `Anstieg · ${Math.round(c.gainM)} Hm`,
+        sub: tr('sign.climb', { m: Math.round(c.gainM) }),
       }),
     );
     const alt = Math.round(course.sample(c.endD).y);
@@ -324,7 +324,7 @@ export function signEvents(
         postHeight: 1.7,
         bg: '#8c4a16',
         rim: '#ffffff',
-        sub: 'Passhöhe',
+        sub: tr('sign.summit'),
       }),
     );
   }

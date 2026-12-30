@@ -5,7 +5,7 @@ import { loadRideSamples } from '@/sync/sync';
 import { fitFileName } from '@/ride/fit';
 import type { RideSample } from '@/ride/model';
 import { ZONE_HEX } from '@/ui/zones';
-import { fmtDuration, fmtNumber, useT, type MessageKey } from '@/ui/i18n';
+import { fmtDuration, fmtNumber, useT, type MessageKey, dateLocale, useLanguage } from '@/ui/i18n';
 import { Metric } from '@/ui/components/Metric';
 import { Chart } from '@/ui/components/Chart';
 import { downloadBlob, useAsync } from '@/ui/useAsync';
@@ -18,6 +18,7 @@ function bestLabel(sec: number): string {
 
 export function RideSummaryPage() {
   const t = useT();
+  const lang = useLanguage();
   const { id = '' } = useParams();
   const nav = useNavigate();
   const { data, reload } = useAsync(async () => {
@@ -41,7 +42,7 @@ export function RideSummaryPage() {
         <div>
           <h1>{ride.name}</h1>
           <p className="dim">
-            {new Date(ride.startedAt).toLocaleString('de-CH')}
+            {new Date(ride.startedAt).toLocaleString(dateLocale(lang))}
             {ride.routeName ? ` · ${ride.routeName}` : ''}
           </p>
         </div>

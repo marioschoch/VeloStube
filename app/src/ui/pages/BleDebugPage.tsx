@@ -237,7 +237,7 @@ export function BleDebugPage() {
               </button>
               <input
                 style={{ minWidth: 320 }}
-                placeholder="Zusätzliche Service-UUIDs (optional, Komma-getrennt)"
+                placeholder={t('debug.extraServices')}
                 value={extraServices}
                 onChange={(e) => setExtraServices(e.target.value)}
               />
@@ -266,12 +266,12 @@ export function BleDebugPage() {
             </>
           )}
           {device && !device.simulated && (
-            <button onClick={() => void watchAds()}>Advertisements beobachten</button>
+            <button onClick={() => void watchAds()}>{t('debug.watchAds')}</button>
           )}
         </div>
         {device && (
           <p className="dim" data-testid="debug-device">
-            {device.name ?? '(ohne Name)'} · <span className="mono small">{device.id}</span>
+            {device.name ?? t('debug.noName')} · <span className="mono small">{device.id}</span>
           </p>
         )}
       </div>
@@ -285,7 +285,7 @@ export function BleDebugPage() {
                 <th>Service</th>
                 <th>Characteristic</th>
                 <th>Props</th>
-                <th>Aktionen</th>
+                <th>{t('debug.actions')}</th>
               </tr>
             </thead>
             <tbody>
@@ -313,7 +313,7 @@ export function BleDebugPage() {
                           <>
                             <input
                               className="mono"
-                              placeholder="hex, z.B. 00 oder 05 c8 00"
+                              placeholder={t('debug.hexExample')}
                               value={writeHex[k] ?? ''}
                               onChange={(e) => setWriteHex((w) => ({ ...w, [k]: e.target.value }))}
                               data-testid={`hex-${ci.char.uuid}`}

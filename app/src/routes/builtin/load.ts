@@ -3,11 +3,13 @@
  * with the same pipeline as a GPX import (LV95 → 10 m resampling → smoothing → grades/climbs), but from
  * elevations sampled from swisstopo at build time, so it works offline.
  */
+import { currentLanguage } from '@/ui/i18n';
 import { buildRoute } from '../pipeline';
 import { closesAsLoop, resample, type PlanarPoint } from '../geometry';
 import { wgs84ToLv95 } from '../lv95';
 import type { ProcessedRoute } from '../model';
 import { BUILTIN_ROUTES } from './index';
+import { builtinName } from './names';
 import type { BuiltinRouteData, BuiltinRouteDef } from './types';
 
 export { BUILTIN_ROUTES };
@@ -51,11 +53,13 @@ const cache = new Map<string, Promise<ProcessedRoute>>();
 export function loadBuiltinRoute(id: string): Promise<ProcessedRoute> | undefined {
   const def = builtinDef(id);
   if (!def) return undefined;
-  let p = cache.get(id);
+  const lang = currentLanguage();
+  const key = `${lang}:${id}`;
+  let p = cache.get(key);
   if (!p) {
-    p = def.load().then(processBuiltin);
-    p.catch(() => cache.delete(id));
-    cache.set(id, p);
+    p = def.load().then((data) => processBuiltin({ ...data, name: builtinName(data, lang) }));
+    p.catch(() => cache.delete(key));
+    cache.set(key, p);
   }
   return p;
 }

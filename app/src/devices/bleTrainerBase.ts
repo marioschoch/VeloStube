@@ -1,3 +1,4 @@
+import { tr } from '@/ui/i18n';
 import type { BleDevice, GattServer } from '@/ble/types';
 import type { Unsubscribe } from '@/ble/gatt';
 import { Emitter, type SimParams, type TrainerData, type TrainerKind } from '@/trainer/types';
@@ -22,7 +23,7 @@ export abstract class BleDeviceBase {
   }
 
   get name(): string {
-    return this.device.name ?? 'Gerät';
+    return this.device.name ?? tr('devices.unnamed');
   }
 
   get deviceId(): string {

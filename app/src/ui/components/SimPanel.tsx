@@ -1,3 +1,4 @@
+import { useT } from '@/ui/i18n';
 import { useEffect, useState } from 'react';
 import { simRider, type SimRiderState } from '@/devices/sim/simRider';
 import { SIM_MODE } from '@/env';
@@ -10,6 +11,7 @@ import { useDevices } from '@/store/devices';
  * Q toggles power/cadence rider, X toggles coasting.
  */
 export function SimPanel({ compact = false }: { compact?: boolean }) {
+  const t = useT();
   const [s, setS] = useState<SimRiderState>(simRider.state);
   const [hiddenMass, setHiddenMass] = useState(getSimTrainer().cfg.massKg);
   const [protocol, setProtocol] = useState<SimTrainerProtocol>(getSimTrainer().cfg.protocol);
@@ -65,21 +67,21 @@ export function SimPanel({ compact = false }: { compact?: boolean }) {
   if (!SIM_MODE) return null;
   return (
     <div className={compact ? 'sim-panel compact' : 'card'} data-testid="sim-panel">
-      {!compact && <h3>Simulator-Fahrer</h3>}
+      {!compact && <h3>{t('sim.title')}</h3>}
       <div className="row">
         <label className="field">
-          Modus
+          {t('sim.mode')}
           <select
             value={s.mode}
             onChange={(e) => simRider.set({ mode: e.target.value as SimRiderState['mode'] })}
             data-testid="sim-mode"
           >
-            <option value="power">konstante Leistung</option>
-            <option value="cadence">konstante Kadenz</option>
+            <option value="power">{t('sim.constPower')}</option>
+            <option value="cadence">{t('sim.constCadence')}</option>
           </select>
         </label>
         <label className="field">
-          Leistung {s.powerW} W (W/S)
+          {t('sim.power', { w: s.powerW })}
           <input
             type="range"
             min={0}
@@ -91,7 +93,7 @@ export function SimPanel({ compact = false }: { compact?: boolean }) {
           />
         </label>
         <label className="field">
-          Kadenz {s.cadenceRpm} rpm (E/D)
+          {t('sim.cadence', { rpm: s.cadenceRpm })}
           <input
             type="range"
             min={0}
@@ -108,7 +110,7 @@ export function SimPanel({ compact = false }: { compact?: boolean }) {
             checked={s.coasting}
             onChange={(e) => simRider.set({ coasting: e.target.checked })}
           />
-          Rollen (X)
+          {t('sim.coast')}
         </label>
         <span className="row" style={{ gap: 4 }}>
           <span className="small dim">Sim-Click:</span>
@@ -128,7 +130,7 @@ export function SimPanel({ compact = false }: { compact?: boolean }) {
           </button>
         </span>
         {!compact && (
-          <label className="field" title={trainerBusy ? 'Zuerst den Trainer entkoppeln' : undefined}>
+          <label className="field" title={trainerBusy ? t('sim.unpairFirst') : undefined}>
             Sim-Trainer
             <select
               value={protocol}
@@ -141,13 +143,13 @@ export function SimPanel({ compact = false }: { compact?: boolean }) {
               data-testid="sim-trainer-protocol"
             >
               <option value="ftms">KICKR CORE (FTMS)</option>
-              <option value="fec">Tacx (FE-C über BLE)</option>
+              <option value="fec">{t('sim.fec')}</option>
             </select>
           </label>
         )}
         {!compact && (
           <label className="field">
-            Verborgene Trainer-Masse m_tr {hiddenMass} kg
+            {t('sim.hiddenMass', { kg: hiddenMass })}
             <input
               type="range"
               min={50}

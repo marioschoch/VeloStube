@@ -2,6 +2,7 @@
  * Device hub: owns the paired devices (trainer, HR, power meter, Click), merges their data,
  * keeps reconnecting on link loss (the ride keeps running), and publishes status to the UI store.
  */
+import { tr } from '@/ui/i18n';
 import type { BleDevice, DeviceRole } from '@/ble/types';
 import { Reconnector } from '@/ble/reconnect';
 import { findPermittedDevice, forget, getRemembered, remember } from '@/ble/registry';
@@ -142,8 +143,8 @@ export class DeviceHub {
       const msg =
         err instanceof NoControllableTrainerError
           ? err.detected === 'power-only'
-            ? 'Kein steuerbarer Trainer gefunden – als Leistungsmesser koppeln.'
-            : 'Kein unterstützter Trainer (FTMS, FE-C oder Wahoo) gefunden.'
+            ? tr('devices.error.powerOnly')
+            : tr('devices.error.noTrainer')
           : err instanceof Error
             ? err.message
             : String(err);

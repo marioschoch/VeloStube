@@ -478,7 +478,7 @@ export function RoutesPage() {
           <table className="list" data-testid="routes-list">
             <thead>
               <tr>
-                <th>Name</th>
+                <th>{t('common.name')}</th>
                 <th>km</th>
                 <th>{t('routes.ascent')}</th>
                 <th />
@@ -497,7 +497,7 @@ export function RoutesPage() {
                     <div className="dim small">
                       {t(ROUTE_KIND[routeKind(r)])} · {t('routes.elevationSource')}:{' '}
                       {t(`routes.source.${r.meta.elevationSource}` as MessageKey)} · {r.climbs.length}{' '}
-                      {t('routes.climbs')}
+                      {t(r.climbs.length === 1 ? 'routes.climb' : 'routes.climbs')}
                     </div>
                     <div className="row" style={{ gap: 6, marginTop: 4 }}>
                       {r.meta.public && <span className="badge ok">{t('routes.public')}</span>}
@@ -524,7 +524,7 @@ export function RoutesPage() {
                             await deleteRoute(r.id);
                             reload();
                           }}
-                          aria-label={`${r.meta.name} löschen`}
+                          aria-label={t('routes.delete', { name: r.meta.name })}
                         >
                           {t('common.delete')}
                         </button>
@@ -545,7 +545,7 @@ export function RoutesPage() {
               <div className="small dim">
                 {selected.climbs.map((c, i) => (
                   <div key={i}>
-                    {t('routes.climbs')} {i + 1}: km {fmtNumber(c.startD / 1000, 1)}–
+                    {t('routes.climb')} {i + 1}: km {fmtNumber(c.startD / 1000, 1)}–
                     {fmtNumber(c.endD / 1000, 1)} · {fmtNumber(c.lengthM / 1000, 1)} km · Ø{' '}
                     {fmtNumber(c.avgGradePct, 1)} % · +{Math.round(c.gainM)} m
                   </div>

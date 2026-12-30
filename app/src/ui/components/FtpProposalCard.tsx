@@ -23,8 +23,8 @@ export function FtpProposalCard({ ride }: { ride: RideRecord }) {
         <p className="dim small">
           {p.previousFtp !== undefined && t('summary.ftpUpdatedFrom', { old: p.previousFtp })}{' '}
           {p.kind === 'ramp-test'
-            ? `0,75 × beste 1-Min.-Leistung (${Math.round(p.basisWatts)} W)`
-            : `0,95 × 20-Min.-Schnitt (${Math.round(p.basisWatts)} W)`}
+            ? t('summary.ftpRamp', { w: Math.round(p.basisWatts) })
+            : t('summary.ftp20', { w: Math.round(p.basisWatts) })}
         </p>
       </div>
       {delta !== null && delta !== 0 && (

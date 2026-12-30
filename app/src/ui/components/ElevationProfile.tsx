@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import type { ProcessedRoute } from '@/routes/model';
-import { fmtNumber } from '@/ui/i18n';
+import { fmtNumber, useT } from '@/ui/i18n';
 
 interface Props {
   route: ProcessedRoute;
@@ -27,6 +27,7 @@ function gradeColor(g: number): string {
 export function ElevationProfile({ route, positionM, showAhead = true, height = 90, testId }: Props) {
   const pts = route.points;
   const L = route.meta.distanceM;
+  const t = useT();
   const { minY, maxY, path } = useMemo(() => {
     let lo = Infinity;
     let hi = -Infinity;
@@ -126,7 +127,7 @@ export function ElevationProfile({ route, positionM, showAhead = true, height = 
       {ahead && (
         <div>
           <div className="spread small dim">
-            <span>Nächste 2 km</span>
+            <span>{t('ride.next2km')}</span>
             <span>
               {ahead.gain >= 0 ? '+' : ''}
               {fmtNumber(ahead.gain, 0)} m

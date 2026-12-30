@@ -251,7 +251,7 @@ export function RideScreen() {
               Space: {t('action.pause')} · ←/→: {t('ride.gear')} · ↑/↓: ERG ±5 W · L: {t('action.lap')} · C:{' '}
               {t('action.camera')} · F: {t('ride.fullscreen')}
               {groupActive ? ` · H: ${t('fun.cheer')}` : ''}
-              {settings.autoPause ? ` · ${t('settings.autoPause')} an` : ''}
+              {settings.autoPause ? ` · ${t('ride.autoPauseOn')}` : ''}
             </p>
           </div>
         </div>
