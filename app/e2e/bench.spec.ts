@@ -14,7 +14,7 @@ test.use({
 });
 
 test('3D world holds ≥ 55 fps at 1080p on "low"', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(240_000); // without a GPU the world loads slowly before the test can skip itself
   const renderer = await page.evaluate(() => {
     const gl = document.createElement('canvas').getContext('webgl2');
     const dbg = gl?.getExtension('WEBGL_debug_renderer_info');

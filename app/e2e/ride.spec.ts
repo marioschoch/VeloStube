@@ -8,6 +8,8 @@ import { decodeFit } from '../src/ride/fit';
  * Chasseral here; the Zugersee scene has its own tests (routes.spec, bench.spec on the real GPU).
  */
 const LIGHT_ROUTE = 'builtin-chasseral';
+/** CI has no GPU: loading the world and then falling behind the wall clock can take well over 40 s there. */
+const RIDE_CLOCK_TIMEOUT = 120_000;
 
 test('ride in the simulator, finish, summary, valid FIT download', async ({ page }) => {
   await page.goto('/geraete?sim=1');
@@ -19,7 +21,9 @@ test('ride in the simulator, finish, summary, valid FIT download', async ({ page
   await page.getByTestId('setup-start').click();
   await expect(page.getByTestId('ride-screen')).toBeVisible();
   // let the trainer reconnect after navigation and the rider pedal ~15 s
-  await expect(page.getByTestId('ride-time')).toContainText(/0:1[5-9]|0:2\d/, { timeout: 40_000 });
+  await expect(page.getByTestId('ride-time')).toContainText(/0:1[5-9]|0:2\d/, {
+    timeout: RIDE_CLOCK_TIMEOUT,
+  });
   await expect(page.getByTestId('ride-power').locator('.value')).not.toHaveText('0');
   await page.keyboard.press('Escape');
   await page.getByTestId('ride-finish').click();
@@ -46,7 +50,10 @@ test('crash safety: reload during a ride offers to save it', async ({ page }) =>
   await page.goto('/fahren');
   await page.getByTestId('setup-route').selectOption(LIGHT_ROUTE);
   await page.getByTestId('setup-start').click();
-  await expect(page.getByTestId('ride-time')).toContainText(/0:1[2-9]/, { timeout: 40_000 });
+  await expect(page.getByTestId('ride-time')).toContainText(/0:1[2-9]/, { timeout: RIDE_CLOCK_TIMEOUT });
+  // The ride is stored every 10 s of wall time. When the ride clock lags, the first copy can hold too few seconds
+  // to be offered (< 5), so give it one more period.
+  await page.waitForTimeout(10_500);
   await page.goto('/');
   await expect(page.getByTestId('recovery-banner')).toBeVisible();
   await page.getByTestId('recovery-save').click();
