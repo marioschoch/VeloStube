@@ -93,7 +93,7 @@ export function* plantsJob(
     const p = place.at(d, side * (ROAD_HALF + beyond));
     if (beyond > 3 && place.roadDist(p.e, p.n) < ROAD_HALF + 0.5) continue;
     const town = place.town(p.x, p.z);
-    if (town > 0.5 && beyond < 2.1) continue;
+    if (town > 0.5 && (beyond < 3 || (beyond < 6 && r1 > 0.2))) continue;
     const s = place.sampler;
     const cover = s.cover(p.e, p.n);
     if (cover === COVER.water) continue;
