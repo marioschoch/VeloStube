@@ -11,6 +11,12 @@ async function pairTrainer(page: Page) {
   await expect(page.getByTestId('device-trainer').getByText('Verbunden')).toBeVisible();
 }
 
+/** Virtual gears can only be chosen with a connected Zwift Click. */
+async function pairClick(page: Page) {
+  await page.getByTestId('pair-click').click();
+  await expect(page.getByTestId('device-click').getByText('Verbunden')).toBeVisible();
+}
+
 async function startVsRide(page: Page) {
   await page.goto('/fahren');
   await page.getByTestId('setup-mode').selectOption('vs');
@@ -30,7 +36,9 @@ test('keyboard shifting in VS: gear changes, trainer gets the new grade within 0
   test.setTimeout(120_000);
   await page.goto('/einstellungen?sim=1');
   await page.getByTestId('set-vs-debug').check();
+  await page.getByTestId('set-click').check();
   await pairTrainer(page);
+  await pairClick(page);
   await startVsRide(page);
   await expect(page.getByTestId('vs-debug')).toContainText('g_send');
   await page.waitForTimeout(6000);
@@ -67,8 +75,7 @@ test('Zwift Click behind the flag: encrypted handshake with the simulated Click,
   await page.getByTestId('set-click').check();
   await page.getByTestId('set-click-encrypted').check();
   await pairTrainer(page);
-  await page.getByTestId('pair-click').click();
-  await expect(page.getByTestId('device-click').getByText('Verbunden')).toBeVisible();
+  await pairClick(page);
   await expect(page.getByTestId('device-click')).toContainText(/Click v1.*verschlüsselt/i);
   await expect(page.getByTestId('button-mapping')).toContainText('click.plus');
   await startVsRide(page);

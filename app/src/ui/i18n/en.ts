@@ -162,6 +162,7 @@ export const en: Record<MessageKey, string> = {
   'ride.noWorkout': 'No workout, just ride',
   'ride.mode': 'Mode',
   'mode.vs': 'Virtual gears',
+  'mode.vsClick': 'Virtual gears (needs Zwift Click)',
   'ride.view3d': '3D world',
   'ride.viewWorkout': 'Workout view (no 3D)',
   'ride.start': 'Start riding',
@@ -367,6 +368,12 @@ export const en: Record<MessageKey, string> = {
   'rides.stravaUploading': 'Uploading to Strava …',
   'rides.stravaDone': 'View on Strava',
   'rides.stravaError': 'Strava error: {msg}',
+  'shots.title': 'Pictures from your ride',
+  'shots.download': 'Download pictures',
+  'shots.addToStrava': 'Add pictures to Strava',
+  'shots.hint':
+    'Strava does not accept pictures automatically: the button saves them and opens your activity for editing. Drag them in there.',
+  'shots.alt': 'Picture {n} from the 3D world',
   'rides.stravaAsk':
     'Upload this ride to Strava? (Careful: you get a duplicate if your Garmin uploads it too.)',
   'rides.delete': 'Delete ride',

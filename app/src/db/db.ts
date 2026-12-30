@@ -17,6 +17,18 @@ export interface RideDataRow {
   fit?: Uint8Array;
 }
 
+/** A picture of the 3D world taken during the ride. */
+export interface RideShot {
+  /** Moving seconds since start. */
+  el: number;
+  jpeg: Uint8Array;
+}
+
+export interface RideShotsRow {
+  rideId: string;
+  shots: RideShot[];
+}
+
 export interface ElevationCacheRow {
   hash: string;
   elevations: number[];
@@ -57,6 +69,7 @@ export class VeloStubeDB extends Dexie {
   kv!: EntityTable<KvRow, 'key'>;
   terrains!: EntityTable<TerrainRow, 'routeId'>;
   publicRoutes!: EntityTable<PublicRouteRow, 'id'>;
+  rideShots!: EntityTable<RideShotsRow, 'rideId'>;
 
   constructor(name = 'velostube') {
     super(name);
@@ -74,6 +87,9 @@ export class VeloStubeDB extends Dexie {
     this.version(2).stores({
       terrains: 'routeId',
       publicRoutes: 'id',
+    });
+    this.version(3).stores({
+      rideShots: 'rideId',
     });
   }
 }

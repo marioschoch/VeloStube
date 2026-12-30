@@ -15,6 +15,7 @@ import { ErgProtection } from '@/trainer/ergProtection';
 import type { LiveData } from '@/store/devices';
 import type { SimParams } from '@/trainer/types';
 import { newId, type Workout } from '@/workouts/model';
+import { freeRideMode } from './mode';
 import type { ActiveRideSnapshot, Lap, RideSample } from './model';
 import { Recorder } from './recorder';
 import type { RunnerView } from '@/workouts/runner';
@@ -220,7 +221,7 @@ export class RideSession {
     const d = this.workoutDirective;
     if (this.workout && d && !d.done) {
       if (d.forceVs) return 'vs';
-      if (d.free || d.targetW === null) return getSettings().defaultFreeRideMode;
+      if (d.free || d.targetW === null) return freeRideMode();
       return this.workoutErgEnabled ? 'erg' : 'vs';
     }
     return this.mode;

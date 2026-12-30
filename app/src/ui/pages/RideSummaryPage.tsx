@@ -1,15 +1,17 @@
-import { useMemo } from 'react';
+import { liveQuery } from 'dexie';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { db } from '@/db/db';
 import { loadRideSamples } from '@/sync/sync';
 import { fitFileName } from '@/ride/fit';
-import type { RideSample } from '@/ride/model';
+import type { RideSample, StravaStatus } from '@/ride/model';
 import { ZONE_HEX } from '@/ui/zones';
 import { fmtDuration, fmtNumber, useT, type MessageKey, dateLocale, useLanguage } from '@/ui/i18n';
 import { Metric } from '@/ui/components/Metric';
 import { Chart } from '@/ui/components/Chart';
 import { downloadBlob, useAsync } from '@/ui/useAsync';
 import { FtpProposalCard } from '@/ui/components/FtpProposalCard';
+import { RideShots } from '@/ui/components/RideShots';
 import { StravaCard } from '@/ui/components/StravaCard';
 
 function bestLabel(sec: number): string {
@@ -30,9 +32,17 @@ export function RideSummaryPage() {
 
   const charts = useMemo(() => buildCharts(data?.samples ?? []), [data?.samples]);
 
+  // The automatic upload runs in the background while this page is already open.
+  const [strava, setStrava] = useState<StravaStatus>();
+  useEffect(() => {
+    const sub = liveQuery(() => db.rides.get(id)).subscribe((r) => setStrava(r?.strava));
+    return () => sub.unsubscribe();
+  }, [id]);
+
   if (!data) return <p className="dim">{t('common.loading')}</p>;
-  const { ride, fit } = data;
-  if (!ride) return <p>{t('misc.notFound')}</p>;
+  const { fit } = data;
+  if (!data.ride) return <p>{t('misc.notFound')}</p>;
+  const ride = strava ? { ...data.ride, strava } : data.ride;
   const s = ride.summary;
   const zoneTotal = s.zones.reduce((a, b) => a + b, 0) || 1;
 
@@ -60,6 +70,7 @@ export function RideSummaryPage() {
           <button
             className="danger"
             onClick={async () => {
+              await db.rideShots.delete(ride.id);
               await db.rides.update(ride.id, { deleted: true, updatedAt: Date.now() });
               nav('/fahrten');
             }}
@@ -71,6 +82,7 @@ export function RideSummaryPage() {
 
       <FtpProposalCard ride={ride} />
       <StravaCard ride={ride} onChange={reload} />
+      <RideShots ride={ride} />
 
       <div className="card grid cols-4" data-testid="summary-metrics">
         <Metric

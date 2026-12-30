@@ -87,7 +87,8 @@ Run them in order; each step says what to look for and what to send back (usuall
 
 1. **Einstellungen**: Kettenblatt = your chainring, Ritzel = **14** (Zwift Cog), Radumfang 2.105 m (or your tyre),
    VS-Strategie **A**, **VS-Debug-Overlay anzeigen** on, Trainer-Schwierigkeit 50 %.
-2. **Fahren → Rund um den Zugersee**, mode **Virtuelles Schalten**. The gear (big number, right) starts at the gear
+2. Connect the Zwift Click first (§8.1): without it **Virtuelles Schalten** cannot be chosen.
+   **Fahren → Rund um den Zugersee**, mode **Virtuelles Schalten**. The gear (big number, right) starts at the gear
    closest to your physical ratio.
 3. On the flat at ~90 rpm press **→** a few times, then **←**. Expected: each shift is felt within ~0.5 s;
    higher gears = heavier at the same cadence. Holding a key repeats after 0.4 s.

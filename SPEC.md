@@ -241,7 +241,9 @@ Integrate at 20 Hz:
 
 Send grade = road grade × **trainer difficulty** (default 50 %, configurable 0–100 %). For negative grades, apply the difficulty as well. Also send crr and cw (cw ≈ ½·ρ·CdA).
 
-### 6.3 Virtual shifting (VS) mode — default for Mario (Cog + Click)
+### 6.3 Virtual shifting (VS) mode — for riders with Cog + Click
+
+The default mode is SIM. VS can only be chosen while a Zwift Click is connected.
 
 Goal: at a given cadence, the pedal resistance should feel like riding in virtual gear `r_v` on the current road.
 
@@ -545,6 +547,9 @@ Requirements:
 
 - `POST /api/v3/uploads` with the FIT file, `data_type=fit`, name, description, `trainer=1`, `external_id=<rideId>`.
 - Poll `GET /uploads/{id}` until there is an activity id or an error. Show a link to the activity.
+- Title: `<route name> - velostube.cc` (without a route: the workout's name).
+- Pictures: the 3D world is captured at 30 s, 1, 2, 4 … min; the last two stay with the ride (on this device). Strava's
+  API has no photo upload, so the summary page saves them and opens the activity's edit page for the rider to add them.
 
 ### 11.3 Policy and compliance
 

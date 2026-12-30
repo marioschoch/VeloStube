@@ -3,7 +3,7 @@ import { db } from '@/db/db';
 import { useAccount } from '@/store/account';
 import { useSettings } from '@/store/settings';
 import { samplesFromFit, syncNow, loadRideSamples } from '@/sync/sync';
-import { stravaErrorStatus, uploadRideToStrava } from '@/sync/strava';
+import { stravaErrorStatus, stravaTitle, uploadRideToStrava } from '@/sync/strava';
 import { encodeRideFit } from '@/ride/fit';
 import { summarize } from '@/ride/metrics';
 import type { RideRecord, RideSample } from '@/ride/model';
@@ -167,6 +167,15 @@ describe('sync engine', () => {
 });
 
 describe('Strava upload flow', () => {
+  it('names the activity after the route and the site', () => {
+    const { r } = ride('t', 1);
+    expect(stravaTitle({ ...r, routeName: 'Rund um den Zugersee', workoutName: 'Z2' })).toBe(
+      'Rund um den Zugersee - velostube.cc',
+    );
+    expect(stravaTitle({ ...r, workoutName: 'Z2' })).toBe('Z2 - velostube.cc');
+    expect(stravaTitle(r)).toBe('Fahrt - velostube.cc');
+  });
+
   it('uploads the FIT and polls until the activity id arrives', async () => {
     const { r, samples } = ride('ride-s', 1);
     await db.rides.put(r);

@@ -35,6 +35,7 @@ export function RideScreen() {
   const nav = useNavigate();
   const view = useRide((s) => s.view);
   const trainer = useDevices((s) => s.trainer);
+  const click = useDevices((s) => s.click);
   const settings = useSettings((s) => s.settings);
   const stage = useRide((s) => s.stage);
   const [menu, setMenu] = useState(false);
@@ -176,7 +177,9 @@ export function RideScreen() {
                 >
                   <option value="erg">{t('mode.erg')}</option>
                   <option value="sim">{t('mode.sim')}</option>
-                  <option value="vs">{t('mode.vs')}</option>
+                  <option value="vs" disabled={click.state !== 'connected'}>
+                    {t(click.state === 'connected' ? 'mode.vs' : 'mode.vsClick')}
+                  </option>
                 </select>
               </label>
             )}

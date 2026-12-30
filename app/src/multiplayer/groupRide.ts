@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { launchRide } from '@/ride/launch';
-import { getSettings } from '@/store/settings';
+import { freeRideMode } from '@/ride/mode';
 import type { Course } from '@/routes/course';
 import { setOthersProvider, setSelfLaneProvider } from '@/world/others';
 import { mp, type RemoteView } from './client';
@@ -18,7 +18,7 @@ let hudTimer: ReturnType<typeof setInterval> | null = null;
 
 /** Start the local ride for a group ride: everyone starts at d = 0 (SPEC §12.1). */
 export function startGroupRide(course: Course): void {
-  const session = launchRide({ course, mode: getSettings().defaultFreeRideMode, draft: () => mp.draft() });
+  const session = launchRide({ course, mode: freeRideMode(), draft: () => mp.draft() });
   mp.startStreaming(course);
   setOthersProvider(() => mp.renders());
   setSelfLaneProvider(() => mp.myLane());

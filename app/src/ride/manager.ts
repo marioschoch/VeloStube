@@ -7,6 +7,7 @@ import { getSettings } from '@/store/settings';
 import { useRide } from '@/store/ride';
 import type { Course } from '@/routes/course';
 import { FlatCourse } from '@/routes/course';
+import { getRoute } from '@/routes/library';
 import type { RideMode } from '@/store/settingsModel';
 import { encodeRideFit } from './fit';
 import { summarize } from './metrics';
@@ -168,6 +169,7 @@ export async function finishRide(): Promise<RideRecord | null> {
 
 /** Abort without saving. */
 export async function discardRide(): Promise<void> {
+  if (current) await db.rideShots.delete(current.id);
   current?.stop();
   current = null;
   useRide.getState().setView(null);
@@ -192,7 +194,7 @@ export async function saveRecovered(snap: ActiveRideSnapshot): Promise<RideRecor
   };
   if (snap.routeId) {
     base.routeId = snap.routeId;
-    const r = await db.routes.get(snap.routeId);
+    const r = await getRoute(snap.routeId);
     if (r) base.routeName = r.meta.name;
   }
   if (snap.workoutId) {
@@ -219,5 +221,7 @@ export async function saveRecovered(snap: ActiveRideSnapshot): Promise<RideRecor
 }
 
 export async function discardRecovered(): Promise<void> {
+  const snap = await db.activeRide.get('active');
+  if (snap) await db.rideShots.delete(snap.rideId);
   await db.activeRide.delete('active');
 }

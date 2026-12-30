@@ -13,6 +13,7 @@ import { getWorkout } from '@/workouts/repo';
 import { localDate, plansForDay, setPlanStatus } from '@/plan/repo';
 import { actionHooks } from './actions';
 import { getSession, onRideSaved, startRide } from './manager';
+import { freeRideMode } from './mode';
 import type { ActiveRideSnapshot } from './model';
 import type { RideSession, VsHook } from './session';
 
@@ -38,12 +39,11 @@ export function getRunner(): WorkoutRunner | null {
 }
 
 export function launchRide(opts: LaunchOptions): RideSession {
-  const settings = getSettings();
   const runner = opts.workout
     ? new WorkoutRunner(opts.workout, () => getSettings().ftp, opts.resume?.workoutElapsedSec ?? 0)
     : null;
   currentRunner = runner;
-  const mode: RideMode = opts.mode ?? (runner ? 'erg' : settings.defaultFreeRideMode);
+  const mode: RideMode = opts.mode ?? (runner ? 'erg' : freeRideMode());
   const vs = vsFactory ? vsFactory() : null;
   actionHooks.shift = vs
     ? (dir) => {

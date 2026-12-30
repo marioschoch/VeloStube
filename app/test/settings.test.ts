@@ -6,6 +6,7 @@ import {
   resolveDisplayName,
   totalMassKg,
 } from '@/store/settingsModel';
+import { usableMode } from '@/ride/mode';
 import { BIKE } from '@/physics/bike';
 import { getSettings, useSettings } from '@/store/settings';
 import { applyTestedFtp, setInitialFtp } from '@/store/ftp';
@@ -28,6 +29,24 @@ describe('display name', () => {
   it('is empty for guests without a name', () => {
     expect(resolveDisplayName('', undefined)).toBe('');
     expect(resolveDisplayName('', null)).toBe('');
+  });
+});
+
+describe('default ride mode', () => {
+  it('is SIM, also for settings stored with the old default', () => {
+    expect(DEFAULT_SETTINGS.freeRideMode).toBe('sim');
+    const old = (defaultFreeRideMode: string) => normalizeSettings({ defaultFreeRideMode } as never);
+    expect(old('vs').freeRideMode).toBe('sim');
+    expect(old('erg').freeRideMode).toBe('erg');
+    expect(old('vs')).not.toHaveProperty('defaultFreeRideMode');
+    expect(normalizeSettings({ freeRideMode: 'vs' }).freeRideMode).toBe('vs');
+  });
+
+  it('offers virtual gears only with a connected Click', () => {
+    expect(usableMode('vs', { state: 'none' })).toBe('sim');
+    expect(usableMode('vs', { state: 'reconnecting' })).toBe('sim');
+    expect(usableMode('vs', { state: 'connected' })).toBe('vs');
+    expect(usableMode('erg', { state: 'none' })).toBe('erg');
   });
 });
 

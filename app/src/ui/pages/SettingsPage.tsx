@@ -163,11 +163,11 @@ export function SettingsPage() {
           <label className="field">
             {t('settings.defaultMode')}
             <select
-              value={s.defaultFreeRideMode}
-              onChange={(e) => set({ defaultFreeRideMode: e.target.value as RideMode })}
+              value={s.freeRideMode}
+              onChange={(e) => set({ freeRideMode: e.target.value as RideMode })}
             >
-              <option value="vs">{t('mode.vs')}</option>
               <option value="sim">{t('mode.sim')}</option>
+              <option value="vs">{t('mode.vsClick')}</option>
               <option value="erg">{t('mode.erg')}</option>
             </select>
           </label>

@@ -167,6 +167,7 @@ export const de = {
   'mode.erg': 'ERG',
   'mode.sim': 'SIM',
   'mode.vs': 'Virtuelles Schalten',
+  'mode.vsClick': 'Virtuelles Schalten (mit Zwift Click)',
 
   'workouts.title': 'Workouts',
   'workouts.new': 'Neues Workout',
@@ -306,6 +307,12 @@ export const de = {
   'rides.stravaUploading': 'Lädt zu Strava hoch …',
   'rides.stravaDone': 'Auf Strava ansehen',
   'rides.stravaError': 'Strava-Fehler: {msg}',
+  'shots.title': 'Bilder deiner Fahrt',
+  'shots.download': 'Bilder herunterladen',
+  'shots.addToStrava': 'Bilder zu Strava hinzufügen',
+  'shots.hint':
+    'Strava nimmt Bilder nicht automatisch an: Der Knopf speichert sie und öffnet deine Aktivität zum Bearbeiten. Zieh sie dort hinein.',
+  'shots.alt': 'Bild {n} aus der 3D-Welt',
   'rides.stravaAsk':
     'Diese Fahrt zu Strava hochladen? (Achtung: Duplikate, falls dein Garmin auch hochlädt.)',
   'rides.delete': 'Fahrt löschen',

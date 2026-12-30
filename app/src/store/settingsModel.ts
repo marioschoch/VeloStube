@@ -38,7 +38,8 @@ export interface Settings {
   /** 0–100 % */
   trainerDifficultyPct: number;
   vsStrategy: VsStrategy;
-  defaultFreeRideMode: RideMode;
+  /** Virtual gears ('vs') only apply while a Zwift Click is connected (ride/mode.ts). */
+  freeRideMode: RideMode;
   autoPause: boolean;
   uploadPolicy: UploadPolicy;
   quality: QualityPreset;
@@ -66,7 +67,7 @@ export const DEFAULT_SETTINGS: Settings = {
   riderWeightKg: 75,
   trainerDifficultyPct: 50,
   vsStrategy: 'A',
-  defaultFreeRideMode: 'vs',
+  freeRideMode: 'sim',
   autoPause: true,
   uploadPolicy: 'ask',
   quality: 'low',
@@ -85,7 +86,8 @@ export const DEFAULT_SETTINGS: Settings = {
 
 /**
  * Former settings that are now fixed values (physics/bike.ts). They are dropped from stored and synced
- * settings so an old device can't bring them back.
+ * settings so an old device can't bring them back. `defaultFreeRideMode` became `freeRideMode` when the default
+ * changed to SIM: a stored 'vs' was nearly always just the old default.
  */
 const RETIRED_KEYS = [
   'bikeWeightKg',
@@ -95,11 +97,14 @@ const RETIRED_KEYS = [
   'wheelCircumferenceM',
   'gears',
   'draft',
+  'defaultFreeRideMode',
 ] as const;
 
 /** Merge stored (possibly older-schema) settings over defaults. */
 export function normalizeSettings(stored: Partial<Settings> | undefined): Settings {
   const s = { ...DEFAULT_SETTINGS, ...(stored ?? {}) };
+  const oldMode = (stored as { defaultFreeRideMode?: RideMode } | undefined)?.defaultFreeRideMode;
+  if (oldMode === 'erg' && stored?.freeRideMode === undefined) s.freeRideMode = 'erg';
   for (const k of RETIRED_KEYS) delete (s as Record<string, unknown>)[k];
   s.buttonMapping = { ...DEFAULT_SETTINGS.buttonMapping, ...(stored?.buttonMapping ?? {}) };
   s.trainerDifficultyPct = Math.min(100, Math.max(0, s.trainerDifficultyPct));

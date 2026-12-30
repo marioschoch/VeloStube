@@ -5,6 +5,7 @@ import { downgrade, QUALITY_DOWNGRADE_EVENT } from '@/world/quality';
 import { getOthers, getSelfLane } from '@/world/others';
 import { cameraEvents } from '@/ride/actions';
 import { getSession } from '@/ride/manager';
+import { captureShot, nextShotAt } from '@/ride/screenshots';
 import { getSettings, useSettings } from '@/store/settings';
 import { db } from '@/db/db';
 import { builtinDef } from '@/routes/builtin/load';
@@ -127,6 +128,7 @@ export function World3D() {
     let renderD = session.courseD;
     let last = performance.now();
     let raf = 0;
+    let shotAt = nextShotAt(session.movingSec);
     const L = session.course.length;
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
@@ -169,6 +171,10 @@ export function World3D() {
         others,
         s.movingSec,
       );
+      if (ready && s.status === 'running' && s.movingSec >= shotAt) {
+        shotAt = nextShotAt(s.movingSec);
+        captureShot(canvas, s.id, s.movingSec);
+      }
       // Solo rides feel the weather; in a group everybody has the same conditions.
       s.air = others.length ? { x: 0, z: 0, wet: 0 } : world.air;
       const advice = ready ? meter.tick(dt, performance.now() - t0, world.renderScale, world.minScale) : null;

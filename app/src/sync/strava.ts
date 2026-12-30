@@ -9,8 +9,16 @@ import { api } from './api';
 
 export const STRAVA_ACTIVITY_URL = (id: number) => `https://www.strava.com/activities/${id}`;
 
+/** Where the rider adds photos (Strava's API takes none). */
+export const STRAVA_EDIT_URL = (id: number) => `${STRAVA_ACTIVITY_URL(id)}/edit`;
+
 async function setStatus(rideId: string, strava: StravaStatus): Promise<void> {
   await db.rides.update(rideId, { strava, updatedAt: Date.now() });
+}
+
+/** Activity title: the route (without one: the workout, else the ride's own name) and the site. */
+export function stravaTitle(r: RideRecord): string {
+  return `${r.routeName ?? r.workoutName ?? r.name} - velostube.cc`;
 }
 
 export function rideDescription(r: RideRecord): string {
@@ -61,7 +69,7 @@ async function upload(ride: RideRecord, opts: UploadOpts): Promise<StravaStatus>
     return st;
   };
   try {
-    const up = await api.stravaUpload(ride.id, data.fit, ride.name, rideDescription(ride));
+    const up = await api.stravaUpload(ride.id, data.fit, stravaTitle(ride), rideDescription(ride));
     await report({ state: 'uploading', uploadId: up.id });
     if (up.activity_id) return report({ state: 'done', activityId: up.activity_id });
     for (let i = 0; i < (opts.maxPolls ?? 30); i++) {
