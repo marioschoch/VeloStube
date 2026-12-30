@@ -149,13 +149,18 @@ export function drawnAt(layout: CourseLayout, d: number): boolean {
   return layout.drawn[i] === 1;
 }
 
-/** Chunks that hold the road within ±radius of the rider, nearest first (course distance to the rider). */
+/**
+ * Chunks that hold the road from `behind` metres before to `radius` metres after the rider (seen in riding
+ * direction `dir`), nearest first by course distance.
+ */
 export function wantedChunks(
   layout: CourseLayout,
   d: number,
   radius: number,
   chunkM: number,
   chunkCount: number,
+  behind = radius,
+  dir: 1 | -1 = 1,
 ): number[] {
   const n = layout.d.length;
   const prio = new Map<number, number>();
@@ -164,8 +169,8 @@ export function wantedChunks(
     const p = prio.get(k);
     if (p === undefined || dist < p) prio.set(k, dist);
   };
-  const i0 = Math.floor((d - radius) / layout.step);
-  const i1 = Math.ceil((d + radius) / layout.step);
+  const i0 = Math.floor((d - (dir > 0 ? behind : radius)) / layout.step);
+  const i1 = Math.ceil((d + (dir > 0 ? radius : behind)) / layout.step);
   for (let k = i0; k <= i1; k++) {
     let i = k;
     if (layout.loop) i = ((k % n) + n) % n;

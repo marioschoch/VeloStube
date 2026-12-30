@@ -6,7 +6,7 @@
 import type { ProcessedRoute } from '@/routes/model';
 import { COVER, gridCover, gridExtent, gridHeight, type TerrainData } from './data';
 
-export const ROAD_HALF = 2.5;
+export const ROAD_HALF = 3;
 /** Terrain sits this far below the road surface where it is flattened. */
 const UNDER_ROAD = 0.15;
 const BUCKET = 40;
@@ -116,9 +116,8 @@ export class TerrainSampler {
    * into the elevation model over `blend` metres. `flatR` must cover the mesh's cell diagonal so no triangle
    * spanning the road rises above it.
    */
-  surface(e: number, n: number, flatR: number, blend = 22): number {
+  surface(e: number, n: number, flatR: number, blend = 22, r: RoadHit = this.road(e, n)): number {
     const dem = this.height(e, n);
-    const r = this.road(e, n);
     if (!Number.isFinite(r.dist) || r.dist >= flatR + blend) return dem;
     const road = r.y - UNDER_ROAD;
     if (r.dist <= flatR) return road;

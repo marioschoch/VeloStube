@@ -5,6 +5,18 @@ export type VsStrategy = 'A' | 'B';
 export type UploadPolicy = 'auto' | 'ask' | 'off';
 export type QualityPreset = 'low' | 'medium' | 'high';
 export type RideMode = 'erg' | 'sim' | 'vs';
+/** Weather in the 3D world; 'auto' changes on its own during the ride. */
+export type WeatherSetting = 'auto' | 'sunny' | 'clear' | 'evening' | 'cloudy' | 'rain' | 'fog' | 'snow';
+export const WEATHER_SETTINGS: WeatherSetting[] = [
+  'auto',
+  'sunny',
+  'clear',
+  'evening',
+  'cloudy',
+  'rain',
+  'fog',
+  'snow',
+];
 
 /** Actions that controller buttons / keys can be mapped to (SPEC §5.1). */
 export type ControlAction =
@@ -30,6 +42,7 @@ export interface Settings {
   autoPause: boolean;
   uploadPolicy: UploadPolicy;
   quality: QualityPreset;
+  weather: WeatherSetting;
   language: Language;
   /** Zwift Click module is experimental and behind this flag (SPEC §5.1). */
   clickEnabled: boolean;
@@ -57,6 +70,7 @@ export const DEFAULT_SETTINGS: Settings = {
   autoPause: true,
   uploadPolicy: 'ask',
   quality: 'low',
+  weather: 'auto',
   language: 'de',
   clickEnabled: false,
   clickEncryptedHandshake: false,
@@ -89,6 +103,7 @@ export function normalizeSettings(stored: Partial<Settings> | undefined): Settin
   for (const k of RETIRED_KEYS) delete (s as Record<string, unknown>)[k];
   s.buttonMapping = { ...DEFAULT_SETTINGS.buttonMapping, ...(stored?.buttonMapping ?? {}) };
   s.trainerDifficultyPct = Math.min(100, Math.max(0, s.trainerDifficultyPct));
+  if (!WEATHER_SETTINGS.includes(s.weather)) s.weather = DEFAULT_SETTINGS.weather;
   if (!Number.isFinite(s.ftpSetAt) || s.ftpSetAt < 0) s.ftpSetAt = 0;
   return s;
 }

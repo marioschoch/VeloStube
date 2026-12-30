@@ -1,21 +1,40 @@
 /**
  * Three.js world (SPEC §9), driven imperatively by the ride screen.
  * Coordinates: x = E − originE, y = height, z = −(N − originN); re-centred when the rider is > 20 km away.
+ *
+ * Only what lies ahead exists: every piece (ground, trees, houses, road, roadside, traffic) is built in small steps
+ * by one shared job queue and freed as soon as the rider has passed it.
  */
 import * as THREE from 'three';
 import type { Course } from '@/routes/course';
 import type { ProcessedRoute } from '@/routes/model';
-import type { QualityPreset } from '@/store/settingsModel';
-import { createAlpsRing, createGround } from './alps';
+import type { QualityPreset, WeatherSetting } from '@/store/settingsModel';
+import { Ambient } from './ambient';
+import { configureRenderer, worldUniforms } from './atmosphere';
 import { Avatar } from './avatar';
 import { CameraRig, type CameraMode } from './camera';
-import { ChunkManager, createMaterials, ROAD_HALF_WIDTH, type WorldMaterials } from './chunks';
-import { QUALITY, RECENTER_M, type QualityConfig } from './quality';
-import { hashSeed } from './rng';
+import { createAnimals, loadFauna, type AnimalKind } from './fauna';
+import { FeatureManager, type FeatureQuality } from './features';
+import { createPlants, createTreeImpostors, createTreeLod0, loadFlora, setFloraMsaa } from './flora';
+import { Obstacles } from './obstacles';
+import { CoursePath, type PathPose } from './path';
+import { Place } from './place';
+import { Precipitation } from './precipitation';
+import { createProps, loadProps } from './propkit';
+import { CHUNK_M, QUALITY, RECENTER_M, type QualityConfig } from './quality';
+import { Horizon, loadSwissRelief, NoiseRelief } from './relief';
 import { analyseCourse, reversalBetween, uTurnPose, type CourseLayout } from './retrace';
-import type { TerrainData, TownSign } from './terrain/data';
-import { TerrainSampler } from './terrain/sampler';
+import { hashSeed } from './rng';
+import { antennaTower, disposeSign } from './signs';
+import { Sky } from './sky';
+import { JobQueue } from './stream';
+import { CourseStrip, type StripAssets, type StripQuality } from './strip';
+import type { TerrainData } from './terrain/data';
 import { TerrainManager, type TerrainQuality } from './terrain/manager';
+import { TerrainSampler } from './terrain/sampler';
+import { loadTextures } from './textures';
+import type { View } from './view';
+import { autoWeather, Weather, type WeatherId } from './weather';
 
 export interface RiderRender {
   id: string;
@@ -29,14 +48,42 @@ export interface RiderRender {
   speed: number;
   direction: 1 | -1;
   opacity: number;
+  powerW?: number;
+  braking?: boolean;
 }
 
-const SKY = 0xa9cbe8;
-/** Haze for real terrain: ~95 % clear at 2 km, ~45 % at 10 km — the view from a summit reaches the lakes. */
-const TERRAIN_FOG_DENSITY = 0.00009;
+const terrainQuality = (q: QualityConfig): TerrainQuality => ({
+  groundRadius: q.groundRadius,
+  farLod: q.farLod,
+  shadows: q.shadowMap > 0,
+});
+const featureQuality = (q: QualityConfig): FeatureQuality => ({
+  radius: q.featureRadius,
+  buildingDetail: q.buildingDetail,
+  treeLod: q.treeLod,
+  trees: q.trees,
+  shadows: q.shadowMap > 0,
+});
+const stripQuality = (q: QualityConfig): StripQuality => ({
+  ahead: q.groundRadius,
+  farRadius: q.featureRadius * 2,
+  plants: q.plants,
+  plantFade: q.plantFade,
+  shadows: q.shadowMap > 0,
+});
 
-function terrainQuality(q: QualityConfig): TerrainQuality {
-  return { radius: q.terrainRadius, trees: q.forestDensity, shadows: q.shadows };
+/** Shadows are drawn this far (m) around the rider. */
+const SHADOW_M = 42;
+/** Streaming looks for new pieces every so many seconds or metres. */
+const SCAN_SEC = 0.2;
+const SCAN_M = 3;
+
+export interface WorldOptions {
+  /** The landscape is generated, not surveyed. */
+  synthetic?: boolean;
+  weather?: WeatherSetting;
+  /** Seconds ridden, decides the automatic weather. */
+  weatherSeed?: number;
 }
 
 export class World {
@@ -44,156 +91,309 @@ export class World {
   readonly scene = new THREE.Scene();
   readonly camera: THREE.PerspectiveCamera;
   readonly rig: CameraRig;
-  private chunks: ChunkManager;
-  private readonly mats: WorldMaterials;
-  private readonly alps: THREE.Mesh;
-  private readonly ground: THREE.Mesh;
-  private readonly sun: THREE.DirectionalLight;
+  readonly seed: number;
+  readonly realTerrain: boolean;
+  readonly weather: Weather;
+  /** Settles when everything around the rider has been drawn once. */
+  readonly ready: Promise<void>;
+  private readonly route: ProcessedRoute;
+  private readonly jobs = new JobQueue();
+  private readonly layout: CourseLayout;
+  private readonly path: CoursePath;
+  private readonly place: Place;
+  private readonly terrain: TerrainManager;
+  private readonly features: FeatureManager;
+  private readonly strip: CourseStrip;
+  private readonly ambient: Ambient;
+  private readonly horizon: Horizon;
+  private readonly sky = new Sky();
+  private readonly rain: Precipitation;
+  private readonly hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, 1);
+  private readonly sun = new THREE.DirectionalLight(0xffffff, 1);
+  private readonly landmarks: THREE.Object3D[] = [];
+  private readonly landmarkRoot = new THREE.Group();
   private readonly avatars = new Map<string, Avatar>();
+  private readonly assets: StripAssets = { flora: null, fauna: null, props: null };
   private readonly offset = new THREE.Vector3();
+  private readonly pose: PathPose = { x: 0, y: 0, z: 0, tx: 1, tz: 0, slope: 0 };
+  private readonly velocity = new THREE.Vector3();
   private q: QualityConfig;
   private preset: QualityPreset;
-  readonly seed: number;
-  private minAlt: number;
-  /** Real terrain (built-in routes with a terrain file), else the generated strip world. */
-  private readonly terrain: TerrainManager | null = null;
-  private readonly sampler: TerrainSampler | null = null;
-  /** Repeated road and U-turns of the course (out-and-back routes). */
-  private readonly layout: CourseLayout;
-  /** Town signs of the real terrain. */
-  private readonly towns: { signs: TownSign[]; trackLengthM: number } | undefined;
+  private scale = 1;
+  private size = { w: 1, h: 1 };
+  private weatherSetting: WeatherSetting;
+  private readonly weatherSeed: number;
+  private scan = { t: 0, d: NaN };
+  private lastD = NaN;
+  private avatarReady = false;
+  private assetsLoaded = false;
+  private markReady!: () => void;
+  private isReady = false;
+  private frames = 0;
+  private time = 0;
+  private disposed = false;
 
   constructor(
     canvas: HTMLCanvasElement,
     readonly course: Course,
     preset: QualityPreset,
-    terrainData: TerrainData | null = null,
+    data: TerrainData,
+    opts: WorldOptions = {},
   ) {
-    const route = course.route as ProcessedRoute;
+    const route = (this.route = course.route as ProcessedRoute);
     this.preset = preset;
     this.q = QUALITY[preset];
+    this.realTerrain = !opts.synthetic;
+    this.seed = hashSeed(route.id);
+    this.ready = new Promise((r) => (this.markReady = r));
+
     this.renderer = new THREE.WebGLRenderer({
       canvas,
       antialias: this.q.antialias,
       powerPreference: 'high-performance',
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.q.pixelRatioMax));
-    this.renderer.setClearColor(SKY);
-    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.shadowMap.enabled = this.q.shadows;
+    configureRenderer(this.renderer);
+    setFloraMsaa(this.q.antialias);
+    this.renderer.shadowMap.enabled = this.q.shadowMap > 0;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    const real = !!terrainData && terrainData.routeId === route.id;
-    this.camera = new THREE.PerspectiveCamera(62, 16 / 9, 0.3, real ? 45_000 : 9500);
+    this.applyPixelRatio();
+    this.camera = new THREE.PerspectiveCamera(56, 16 / 9, 0.25, 40_000);
+    this.camera.rotation.order = 'YXZ';
     this.rig = new CameraRig(this.camera);
-    this.seed = hashSeed(route.id);
+
     this.layout = analyseCourse(route);
-    this.minAlt = route.points.reduce((m, p) => Math.min(m, p.y), Infinity);
-    if (real) {
-      this.towns = { signs: terrainData.towns, trackLengthM: terrainData.trackLengthM };
-      this.sampler = new TerrainSampler(terrainData, route);
-      this.minAlt = Math.min(this.minAlt, this.sampler.minFarHeight);
-    }
-
-    this.scene.fog = real
-      ? new THREE.FogExp2(SKY, TERRAIN_FOG_DENSITY)
-      : new THREE.Fog(SKY, this.q.fogNear, this.q.drawDistance);
-    this.scene.add(new THREE.HemisphereLight(0xcfe4ff, 0x4a6b33, 1.1));
-    // Fixed pleasant afternoon sun from the south-west
-    this.sun = new THREE.DirectionalLight(0xfff1d6, 1.6);
-    this.sun.position.set(-60, 80, 40);
-    this.sun.castShadow = this.q.shadows;
-    this.sun.shadow.mapSize.set(2048, 2048);
-    const sc = this.sun.shadow.camera;
-    sc.left = -60;
-    sc.right = 60;
-    sc.top = 60;
-    sc.bottom = -60;
-    sc.far = 300;
-    this.scene.add(this.sun, this.sun.target);
-
-    this.alps = real
-      ? createAlpsRing(this.seed, 30_000, { scale: 2.6, southEast: true, depth: 2500 })
-      : createAlpsRing(this.seed);
-    this.scene.add(this.alps);
-    this.ground = createGround(real ? 42_000 : 9000);
-    this.scene.add(this.ground);
-
-    this.mats = createMaterials({ distanceBias: real });
-    this.chunks = this.makeChunks();
-    this.scene.add(this.chunks.root);
-    if (this.sampler && terrainData) {
-      this.terrain = new TerrainManager(
-        this.sampler,
-        terrainData,
-        route.meta.originE,
-        route.meta.originN,
-        terrainQuality(this.q),
-        this.seed,
-      );
-      this.scene.add(this.terrain.root);
-    }
-  }
-
-  /** True when the world shows the real swisstopo terrain. */
-  get realTerrain(): boolean {
-    return !!this.terrain;
-  }
-
-  get terrainTiles(): number {
-    return this.terrain?.tileCount ?? 0;
-  }
-
-  /** Real buildings built so far (detailed terrain only). */
-  get buildings(): number {
-    return this.terrain?.buildingStats.buildings ?? 0;
-  }
-
-  private makeChunks(): ChunkManager {
-    const m = new ChunkManager({
-      course: this.course,
-      route: this.course.route as ProcessedRoute,
-      seed: this.seed,
-      quality: this.q,
-      mats: this.mats,
-      offset: this.offset.clone(),
-      terrain: this.sampler,
-      layout: this.layout,
-      ...(this.towns ? { towns: this.towns } : {}),
+    this.path = new CoursePath(course, this.layout);
+    const { originE, originN } = route.meta;
+    const sampler = new TerrainSampler(data, route);
+    this.terrain = new TerrainManager(sampler, data, originE, originN, terrainQuality(this.q), this.jobs);
+    this.features = new FeatureManager(
+      sampler,
+      this.terrain,
+      data,
+      originE,
+      originN,
+      featureQuality(this.q),
+      this.seed,
+      this.jobs,
+    );
+    this.place = new Place(
+      this.path,
+      this.layout,
+      sampler,
+      new Obstacles(data.buildings),
+      (e, n) => this.terrain.surface(e, n),
+      originE,
+      originN,
+      this.seed,
+    );
+    this.strip = new CourseStrip(course, route, this.place, stripQuality(this.q), this.assets, this.jobs, {
+      signs: data.towns,
+      trackLengthM: data.trackLengthM,
     });
-    return m;
+    this.ambient = new Ambient(this.place, data, course.length, course.loop, this.seed, this.q.shadowMap > 0);
+    this.horizon = new Horizon(originE, originN, this.q.horizon);
+    this.rain = new Precipitation(this.q.precipitation);
+
+    // The sun stands to one side of the general direction of the course: relief needs light from the side.
+    const from = course.sample(0);
+    const to = course.sample(course.length / 2);
+    const bearing = Math.atan2(to.z - from.z, to.x - from.x);
+    // … but in the southern half of the sky (z = south)
+    let azimuth = bearing + 1.15;
+    if (Math.sin(azimuth) < 0.2) azimuth = bearing - 1.15;
+    if (Math.sin(azimuth) < 0.2) azimuth = Math.PI * 0.68;
+    this.weatherSetting = opts.weather ?? 'auto';
+    this.weatherSeed = opts.weatherSeed ?? this.seed;
+    this.weather = new Weather(
+      this.wantedWeather(0),
+      azimuth,
+      this.q.skyWidth,
+      ((this.seed >>> 7) % 628) / 100,
+    );
+
+    for (const l of data.landmarks) {
+      const tower = antennaTower();
+      const x = l.e - originE;
+      const z = originN - l.n;
+      tower.position.set(x, sampler.height(l.e, l.n) - 0.5, z);
+      this.landmarks.push(tower);
+      this.landmarkRoot.add(tower);
+    }
+
+    this.sun.castShadow = this.q.shadowMap > 0;
+    this.sun.shadow.mapSize.setScalar(this.q.shadowMap || 512);
+    this.sun.shadow.bias = -0.0004;
+    this.sun.shadow.normalBias = 0.04;
+    const sc = this.sun.shadow.camera;
+    sc.left = sc.bottom = -SHADOW_M;
+    sc.right = sc.top = SHADOW_M;
+    sc.near = 1;
+    sc.far = 320;
+    this.scene.add(
+      this.sky.mesh,
+      this.horizon.mesh,
+      this.hemi,
+      this.sun,
+      this.sun.target,
+      this.terrain.root,
+      this.features.root,
+      this.strip.root,
+      this.ambient.root,
+      this.landmarkRoot,
+      this.rain.mesh,
+    );
+    this.load(originE, originN, data);
   }
+
+  private load(originE: number, originN: number, data: TerrainData): void {
+    const noise = () =>
+      new NoiseRelief(this.seed, Math.max(150, this.terrain.sampler.minFarHeight - 60), originE, originN);
+    const horizon = (this.realTerrain ? loadSwissRelief() : Promise.reject(new Error('abroad')))
+      .then((s) => (s.contains(originE, originN) ? s : noise()))
+      .catch(noise)
+      .then((s) => this.horizon.setSource(s));
+    const flora = loadFlora().then((a) => {
+      this.assets.flora = a;
+      this.features.setFlora(a);
+    });
+    const fauna = loadFauna().then((a) => void (this.assets.fauna = a));
+    const props = loadProps().then((a) => void (this.assets.props = a));
+    const life = Promise.allSettled([fauna, props]).then(() => {
+      if (!this.disposed) this.strip.assetsReady();
+    });
+    const rider = Avatar.preload().then(() => void (this.avatarReady = true));
+    void Promise.allSettled([horizon, flora, life, rider, this.weather.ready(), loadTextures(this.q.anisotropy)])
+      .then((r) => {
+        for (const x of r) if (x.status === 'rejected') console.warn('world: asset failed', x.reason);
+        return this.disposed ? undefined : this.warmUp();
+      })
+      .catch((err: unknown) => console.warn('world: warm-up failed', err))
+      .then(() => void (this.assetsLoaded = true));
+    void data;
+  }
+
+  /** Compile every shader once behind the loading picture, so that nothing stutters when it first appears. */
+  private async warmUp(): Promise<void> {
+    const { flora, fauna, props } = this.assets;
+    const g = new THREE.Group();
+    const shadows = this.q.shadowMap > 0;
+    const o = new THREE.Vector3();
+    const m = new THREE.Matrix4();
+    const free: (() => void)[] = [];
+    if (flora) {
+      const lod0 = createTreeLod0(flora, 'beech', 1, shadows);
+      const far = createTreeImpostors(flora, [{ kind: 'beech', x: 0, y: 0, z: 0, h: 9, w: 1, tint: 1, rot: 0 }], o);
+      const plants = createPlants(flora, [{ kind: 'grass_mid', x: 0, y: 0, z: 0, scale: 1, rot: 0, tint: new THREE.Color(1, 1, 1) }], o);
+      g.add(lod0, far, plants);
+      free.push(
+        () => lod0.dispose(),
+        () => far.geometry.dispose(),
+        () => plants.geometry.dispose(),
+      );
+    }
+    if (fauna) {
+      const [kind] = fauna.kinds.keys() as Iterable<AnimalKind>;
+      for (const tint of [undefined, new THREE.Color(1, 1, 1)]) {
+        const a = createAnimals(fauna, kind!, [{ matrix: m, gait: 'stand', phase: 0, ...(tint ? { tint } : {}) }], shadows);
+        g.add(a);
+        free.push(() => a.dispose());
+      }
+    }
+    if (props) {
+      const p = createProps(props, 'delineator', [m], shadows);
+      g.add(p);
+      free.push(() => p.dispose());
+    }
+    const rain = this.rain.mesh.visible;
+    this.rain.mesh.visible = true;
+    this.scene.add(g);
+    try {
+      await this.renderer.compileAsync(this.scene, this.camera);
+    } finally {
+      this.rain.mesh.visible = rain;
+      g.removeFromParent();
+      for (const f of free) f();
+    }
+  }
+
+  // ---- settings ----
 
   get quality(): QualityPreset {
     return this.preset;
   }
 
   get loadedChunks(): number[] {
-    return this.chunks.loaded;
+    return this.strip.loaded;
   }
 
-  get worldOffset(): THREE.Vector3 {
-    return this.offset.clone();
+  get terrainTiles(): number {
+    return this.terrain.tileCount;
+  }
+
+  /** Buildings built so far. */
+  get buildings(): number {
+    return this.features.stats.buildings;
+  }
+
+  get pendingJobs(): number {
+    return this.jobs.size;
   }
 
   setQuality(preset: QualityPreset): void {
     if (preset === this.preset) return;
     this.preset = preset;
     this.q = QUALITY[preset];
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.q.pixelRatioMax));
-    this.renderer.shadowMap.enabled = this.q.shadows;
-    this.sun.castShadow = this.q.shadows;
-    if (this.scene.fog instanceof THREE.Fog) {
-      this.scene.fog.near = this.q.fogNear;
-      this.scene.fog.far = this.q.drawDistance;
+    this.scale = 1;
+    this.applyPixelRatio();
+    const shadows = this.q.shadowMap > 0;
+    if (this.renderer.shadowMap.enabled !== shadows) {
+      this.renderer.shadowMap.enabled = shadows;
+      this.sun.castShadow = shadows;
     }
-    this.chunks.setQuality(this.q);
-    this.chunks.setOffset(this.offset);
-    this.terrain?.setQuality(terrainQuality(this.q));
+    if (shadows) {
+      this.sun.shadow.mapSize.setScalar(this.q.shadowMap);
+      this.sun.shadow.map?.dispose();
+      this.sun.shadow.map = null;
+    }
+    this.terrain.setQuality(terrainQuality(this.q));
+    this.features.setQuality(featureQuality(this.q));
+    this.strip.setQuality(stripQuality(this.q));
+    this.scan.d = NaN;
+  }
+
+  setWeather(w: WeatherSetting): void {
+    this.weatherSetting = w;
+  }
+
+  private wantedWeather(sec: number): WeatherId {
+    return this.weatherSetting === 'auto' ? autoWeather(this.weatherSeed, sec) : this.weatherSetting;
+  }
+
+  /** Render scale of the adaptive resolution. */
+  get renderScale(): number {
+    return this.scale;
+  }
+
+  get minScale(): number {
+    return this.q.minScale;
+  }
+
+  setRenderScale(s: number): void {
+    const next = Math.max(this.q.minScale, Math.min(1, s));
+    if (Math.abs(next - this.scale) < 0.01) return;
+    this.scale = next;
+    this.applyPixelRatio();
+  }
+
+  private applyPixelRatio(): void {
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.q.pixelRatioMax) * this.scale);
+    this.renderer.setSize(this.size.w, this.size.h, false);
   }
 
   resize(w: number, h: number): void {
-    this.renderer.setSize(w, h, false);
-    this.camera.aspect = w / Math.max(1, h);
+    this.size = { w: Math.max(1, w), h: Math.max(1, h) };
+    this.renderer.setSize(this.size.w, this.size.h, false);
+    this.camera.aspect = this.size.w / this.size.h;
     this.camera.updateProjectionMatrix();
   }
 
@@ -201,118 +401,236 @@ export class World {
     return this.rig.toggle();
   }
 
-  /** World position on the road at course distance d with a lateral offset. */
-  positionAt(d: number, lateral: number, dir: 1 | -1): { p: THREE.Vector3; fwd: THREE.Vector3 } {
-    const c = this.course;
-    const s = c.sample(d);
+  // ---- per frame ----
+
+  /** Position on the road (scene coordinates) at course distance d with a lateral offset, and the way ahead. */
+  positionAt(d: number, lateral: number, dir: 1 | -1): { p: THREE.Vector3; fwd: THREE.Vector3; slope: number } {
+    const s = this.path.pose(d, this.pose);
+    const w = 3 * Math.max(1, Math.abs(lateral));
     // Through a U-turn the rider rides a half ellipse to the other lane instead of flipping on the spot.
-    const r = reversalBetween(
-      this.layout,
-      d - 3 * Math.max(1, Math.abs(lateral)),
-      d + 3 * Math.max(1, Math.abs(lateral)),
-    );
+    const r = reversalBetween(this.layout, d - w, d + w);
     const turn = r === null ? null : uTurnPose(r, d, lateral, dir);
+    const y = s.y + 0.02;
+    const slope = s.slope * dir;
     if (r !== null && turn) {
-      const tip = c.sample(r);
-      const back = c.sample(r - 6);
+      const tip = this.course.sample(r);
+      const back = this.course.sample(r - 6);
       const t = new THREE.Vector3(tip.x - back.x, 0, tip.z - back.z);
       if (t.lengthSq() < 1e-6) t.set(Math.cos(tip.heading), 0, Math.sin(tip.heading));
       t.normalize();
       const right = new THREE.Vector3(-t.z, 0, t.x);
       // relative to the plain course position, so the pose joins it seamlessly at the edges of the turn
-      const p = new THREE.Vector3(s.x, s.y + 0.02, s.z)
+      const c = this.course.sample(d);
+      const p = new THREE.Vector3(c.x, y, c.z)
         .sub(this.offset)
         .addScaledVector(t, turn.along + Math.abs(d - r))
         .addScaledVector(right, turn.right);
-      const fwd = t.clone().multiplyScalar(turn.fwdAlong).addScaledVector(right, turn.fwdRight).normalize();
-      return { p, fwd };
+      const fwd = t.multiplyScalar(turn.fwdAlong).addScaledVector(right, turn.fwdRight).normalize();
+      return { p, fwd, slope: 0 };
     }
-    const a = c.sample(d - 2);
-    const b = c.sample(d + 2);
-    const fwd = new THREE.Vector3(b.x - a.x, 0, b.z - a.z);
-    if (fwd.lengthSq() < 1e-6) fwd.set(Math.cos(s.heading), 0, Math.sin(s.heading));
-    fwd.normalize().multiplyScalar(dir);
-    const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
-    const p = new THREE.Vector3(s.x, s.y + 0.02, s.z).sub(this.offset).addScaledVector(right, lateral);
-    return { p, fwd };
+    const fwd = new THREE.Vector3(s.tx * dir, 0, s.tz * dir);
+    const p = new THREE.Vector3(s.x - fwd.z * lateral, y, s.z + fwd.x * lateral).sub(this.offset);
+    return { p, fwd, slope };
   }
 
-  /** Advance and draw one frame. */
-  frame(dt: number, self: RiderRender, others: RiderRender[]): void {
-    const me = this.positionAt(self.d, self.lane, self.direction);
-    // Re-centre the origin far from it (SPEC §9.1)
-    if (Math.hypot(me.p.x, me.p.z) > RECENTER_M) {
-      const shift = new THREE.Vector3(me.p.x, 0, me.p.z);
-      this.offset.add(shift);
-      this.chunks.setOffset(this.offset);
-      this.terrain?.setOffset(this.offset);
-      me.p.sub(shift);
-    }
-    this.chunks.update(self.d, 1);
-    if (this.terrain) {
-      const route = this.course.route as ProcessedRoute;
-      this.terrain.update(
-        route.meta.originE + this.offset.x + me.p.x,
-        route.meta.originN - (this.offset.z + me.p.z),
-        2,
-      );
-    }
+  private recentre(p: THREE.Vector3): void {
+    const shift = new THREE.Vector3(p.x, 0, p.z);
+    this.offset.add(shift);
+    p.sub(shift);
+    worldUniforms.uOffset.value.copy(this.offset);
+    for (const m of [this.terrain, this.features, this.strip, this.ambient]) m.setOffset(this.offset);
+    this.landmarkRoot.position.set(-this.offset.x, 0, -this.offset.z);
+    this.horizon.mesh.position.set(-this.offset.x, 0, -this.offset.z);
+  }
 
+  /** Advance and draw one frame. `movingSec` = time ridden, drives the automatic weather. */
+  frame(dt: number, self: RiderRender, others: RiderRender[], movingSec = 0): void {
+    const start = performance.now();
+    this.time = (this.time + dt) % 3600;
+    this.frames++;
+    worldUniforms.uTime.value = this.time;
+    const dir = self.direction;
+    const jumped = !(Math.abs(self.d - this.lastD) < 60) && !(this.course.loop && Math.abs(self.d - this.lastD) > this.course.length - 60);
+    this.lastD = self.d;
+    if (jumped) this.rig.reset();
+    const me = this.positionAt(self.d, self.lane, dir);
+    if (Math.hypot(me.p.x, me.p.z) > RECENTER_M) this.recentre(me.p);
+
+    this.weather.set(this.wantedWeather(movingSec));
+    this.weather.update(dt);
+    const w = this.weather.state;
+
+    this.stream(dt, self, me, jumped);
+    this.updateRiders(dt, self, me, others);
+
+    // Look up the road; just before a U-turn "15 m on" is already on the way back, so look straight ahead.
+    const reach = 13 + self.speed * 0.8;
+    const aheadD = self.d + reach * dir;
+    const ahead =
+      reversalBetween(this.layout, self.d, aheadD) === null
+        ? this.positionAt(aheadD, 0, dir).p
+        : me.p.clone().addScaledVector(me.fwd, reach);
+    this.rig.update(dt, {
+      p: me.p,
+      fwd: me.fwd,
+      ahead,
+      speed: self.speed,
+      curvature: this.path.curvature(self.d, 6) * dir,
+      ground: (x, z) => this.place.ground(x + this.offset.x, z + this.offset.z),
+    });
+
+    this.light(me.p, w.sunStrength);
+    this.sky.uniforms.uVeil.value = w.veil;
+    this.sky.uniforms.uSunDisc.value = Math.min(1, w.sunStrength / 3);
+    worldUniforms.uMist.value.y = me.p.y - 25;
+    this.velocity.copy(me.fwd).multiplyScalar(self.speed);
+    this.rain.update(dt, w.rainfall, w.snowfall, this.velocity);
+
+    // Building comes last with what is left of the frame; under a loading picture it may take longer.
+    const budget = !this.isReady ? 24 : jumped || !this.terrain.complete ? 10 : this.q.buildMs;
+    const now = performance.now();
+    this.horizon.update(
+      this.route.meta.originE + this.offset.x + me.p.x,
+      this.route.meta.originN - this.offset.z - me.p.z,
+      now + (this.isReady ? 1 : 8),
+    );
+    this.jobs.run(Math.max(now + 0.5, Math.min(now + budget, start + budget + 6)));
+
+    this.renderer.render(this.scene, this.camera);
+    if (!this.isReady && this.assetsLoaded && this.frames > 2 && (this.settled || this.frames > 900)) {
+      this.isReady = true;
+      this.markReady();
+    }
+  }
+
+  /** Nothing in the immediate surroundings is missing any more. */
+  get settled(): boolean {
+    return this.assetsLoaded && this.jobs.size === 0 && this.horizon.mesh.visible;
+  }
+
+  private stream(dt: number, self: RiderRender, me: { p: THREE.Vector3; fwd: THREE.Vector3 }, jumped: boolean): void {
+    const dir = self.direction;
+    const v: View = {
+      e: this.route.meta.originE + this.offset.x + me.p.x,
+      n: this.route.meta.originN - this.offset.z - me.p.z,
+      fe: me.fwd.x,
+      fn: -me.fwd.z,
+      ahead: [],
+    };
+    this.ambient.update(dt, v, self.d, dir, self.speed, !this.crowded, this.weather.state, this.assets);
+    this.scan.t += dt;
+    if (!jumped && this.scan.t < SCAN_SEC && Math.abs(self.d - this.scan.d) < SCAN_M) return;
+    this.scan = { t: 0, d: self.d };
+    for (let k = 40; k <= this.q.groundRadius; k += 40) {
+      const s = this.course.sample(self.d + k * dir);
+      v.ahead.push(this.route.meta.originE + s.x, this.route.meta.originN - s.z);
+    }
+    this.terrain.update(v);
+    this.features.update(v);
+    this.strip.update(v, self.d, dir);
+  }
+
+  /** Group rides: no cars among the riders. */
+  private crowded = false;
+
+  private updateRiders(
+    dt: number,
+    self: RiderRender,
+    me: { p: THREE.Vector3; fwd: THREE.Vector3; slope: number },
+    others: RiderRender[],
+  ): void {
+    this.crowded = others.length > 0;
+    if (!this.avatarReady) return;
     const seen = new Set<string>();
+    const wind = worldUniforms.uWind.value;
     for (const r of [self, ...others]) {
+      const own = r === self;
+      const pos = own ? me : this.positionAt(r.d, r.lane, r.direction);
+      const dist = own ? 5 : pos.p.distanceTo(this.camera.position);
+      if (dist > 700) continue;
       seen.add(r.id);
       let av = this.avatars.get(r.id);
       if (!av) {
-        av = new Avatar(r.color, r.id === self.id ? undefined : r.name);
+        av = new Avatar(r.color, own ? undefined : r.name, this.q.shadowMap > 0);
         this.avatars.set(r.id, av);
         this.scene.add(av.root);
       }
-      const pos = r.id === self.id ? me : this.positionAt(r.d, r.lane, r.direction);
       av.root.position.copy(pos.p);
       av.root.rotation.y = Math.atan2(pos.fwd.x, pos.fwd.z);
-      av.root.castShadow = this.q.shadows;
-      av.update(dt, r.cadence, r.speed);
-      av.setOpacity(r.opacity);
+      av.setPitch(Math.atan(pos.slope));
+      av.setLod(dist);
+      av.update(dt, {
+        cadence: r.cadence,
+        speed: r.speed,
+        gradePct: pos.slope * 100,
+        curvature: this.path.curvature(r.d, 5) * r.direction,
+        powerW: r.powerW ?? (r.cadence > 0 ? 180 : 0),
+        braking: r.braking ?? false,
+        wind: wind.z * (wind.x * -pos.fwd.x + wind.y * -pos.fwd.z),
+      });
+      av.setOpacity(own && this.rig.mode === 'first' ? 0 : r.opacity);
     }
     for (const [id, av] of this.avatars) {
-      if (!seen.has(id)) {
-        av.dispose();
-        this.avatars.delete(id);
-      }
+      if (seen.has(id)) continue;
+      av.dispose();
+      this.avatars.delete(id);
     }
-
-    // Look up the road; just before a U-turn "15 m on" is already on the way back, so look straight ahead.
-    const aheadD = self.d + 15 * self.direction;
-    const ahead =
-      reversalBetween(this.layout, self.d, aheadD) === null
-        ? this.positionAt(aheadD, 0, self.direction).p
-        : me.p.clone().addScaledVector(me.fwd, 15);
-    this.rig.update(dt, me.p, me.fwd, ahead);
-    const cam = this.camera.position;
-    this.alps.position.set(cam.x, this.minAlt - this.offset.y - 150, cam.z);
-    this.ground.position.set(cam.x, this.minAlt - (this.terrain ? 80 : 30), cam.z);
-    this.sun.position.set(me.p.x - 60, me.p.y + 80, me.p.z + 40);
-    this.sun.target.position.copy(me.p);
-    this.renderer.render(this.scene, this.camera);
   }
 
-  info(): { calls: number; triangles: number; geometries: number } {
+  private light(p: THREE.Vector3, strength: number): void {
+    const a = this.weather.ambientColor;
+    this.hemi.color.copy(a);
+    // light bounced off sunlit meadows from below
+    this.hemi.groundColor.setRGB(a.r * 0.34 + strength * 0.012, a.g * 0.36 + strength * 0.014, a.b * 0.24 + strength * 0.005);
+    this.hemi.intensity = Math.PI;
+    this.sun.color.copy(this.weather.sunColor);
+    this.sun.intensity = strength;
+    const dir = worldUniforms.uSunDir.value;
+    if (this.q.shadowMap) {
+      // move in whole shadow texels, so edges don't crawl; most of the map lies in front of the rider
+      const texel = (2 * SHADOW_M) / this.q.shadowMap;
+      const f = this.rig.camera.getWorldDirection(new THREE.Vector3());
+      const c = new THREE.Vector3(p.x + f.x * SHADOW_M * 0.6, p.y, p.z + f.z * SHADOW_M * 0.6);
+      c.set(Math.round(c.x / texel / 8) * texel * 8, Math.round(c.y), Math.round(c.z / texel / 8) * texel * 8);
+      this.sun.target.position.copy(c);
+      this.sun.position.copy(c).addScaledVector(dir, 150);
+    } else {
+      this.sun.target.position.copy(p);
+      this.sun.position.copy(p).addScaledVector(dir, 100);
+    }
+  }
+
+  info(): { calls: number; triangles: number; geometries: number; textures: number; programs: number; jobs: number } {
     const i = this.renderer.info;
-    return { calls: i.render.calls, triangles: i.render.triangles, geometries: i.memory.geometries };
+    return {
+      calls: i.render.calls,
+      triangles: i.render.triangles,
+      geometries: i.memory.geometries,
+      textures: i.memory.textures,
+      programs: i.programs?.length ?? 0,
+      jobs: this.jobs.size,
+    };
   }
 
   dispose(): void {
+    this.disposed = true;
+    this.jobs.clear();
     for (const av of this.avatars.values()) av.dispose();
     this.avatars.clear();
-    this.chunks.dispose();
-    this.terrain?.dispose();
-    this.alps.geometry.dispose();
-    (this.alps.material as THREE.Material).dispose();
-    this.ground.geometry.dispose();
-    (this.ground.material as THREE.Material).dispose();
-    for (const m of Object.values(this.mats)) m.dispose();
+    this.strip.dispose();
+    this.features.dispose();
+    this.terrain.dispose();
+    this.ambient.dispose();
+    for (const l of this.landmarks) disposeSign(l);
+    this.horizon.dispose();
+    this.rain.dispose();
+    this.sky.dispose();
+    this.weather.dispose();
+    this.sun.shadow.map?.dispose();
     this.renderer.dispose();
+    // Assets are shared between rides; losing the context frees this ride's copies on the graphics card at once.
+    this.renderer.forceContextLoss();
   }
 }
 
-export { ROAD_HALF_WIDTH };
+export { CHUNK_M };

@@ -15,3 +15,4 @@ app/e2e/.downloads/
 # design tooling output
 .taste-skill/
 app/e2e/.auth/
+__pycache__/
