@@ -87,7 +87,9 @@ test('without a Click: SIM by default; pictures from the ride can be added to th
     timeout: RIDE_CLOCK_TIMEOUT * 1.5,
   });
   await page.keyboard.press('Escape');
-  await expect(page.getByTestId('ride-mode-select').locator('option[value="vs"]')).toHaveAttribute('disabled');
+  await expect(page.getByTestId('ride-mode-select').locator('option[value="vs"]')).toHaveAttribute(
+    'disabled',
+  );
   await page.getByTestId('ride-finish').click();
 
   const shots = page.getByTestId('ride-shots').locator('img');
