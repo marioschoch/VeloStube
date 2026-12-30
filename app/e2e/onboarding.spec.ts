@@ -5,6 +5,7 @@ test.use({ storageState: { cookies: [], origins: [] } });
 
 test('the FTP is asked once at the first start and is read-only afterwards', async ({ page }) => {
   await page.goto('/?sim=1');
+  await page.getByTestId('landing-start').click();
   await expect(page.getByTestId('onboarding')).toBeVisible();
   await expect(page.getByRole('navigation')).toHaveCount(0);
 
@@ -22,6 +23,7 @@ test('the FTP is asked once at the first start and is read-only afterwards', asy
   // not asked again
   await page.reload();
   await expect(page.getByTestId('onboarding')).toHaveCount(0);
+  await expect(page.getByTestId('landing')).toHaveCount(0);
 
   // settings: FTP is shown, not editable; the bike is fixed; no gear/wheel/draft options
   await page.goto('/einstellungen');

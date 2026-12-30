@@ -334,6 +334,20 @@ Status legend: ✅ done & tested · 🟡 done, **unverified on real hardware** �
 - Streaming in time slices, everything freed behind the rider, adaptive resolution, emergency gear.
 - 🟡 Frame rates measured with a software renderer only.
 
+### P14 — Landing page, light redesign, new logo ✅
+
+- **Landing page** for new visitors (`/`, always at `/willkommen`): the world as hero picture, route signpost, weather
+  switch, own GPX, training, group rides, what you need. `/start` asks for the FTP; riders who already have an account
+  can log in there. The visitor's language is kept in `guestLanguage.ts`, not in the settings: writing the settings would
+  overwrite a returning rider's synced profile.
+- **Hub** rebuilt around the route you ride next; week as bars, latest rides, route pictures. Top bar instead of the
+  sidebar. Ride setup shows the chosen route.
+- **Design system "Wegweiser"**: light, one accent, Commissioner; the ride screen keeps its dark look.
+- **New logo** (gable = bike frame, chimney = seat post) in the header and all icons.
+- **Pictures** from the 3D world with `scripts/build-site-pictures.mjs`.
+- **No plants on pavements** (`place.paved`), covered by a unit test.
+- E2E: `site.spec.ts`.
+
 ## Decisions
 
 | #   | Decision                                                                                                            | Why                                                                                                                                                                     |
@@ -397,6 +411,7 @@ Status legend: ✅ done & tested · 🟡 done, **unverified on real hardware** �
 | D57 | Automatic braking for bends, wind and wheel inertia change game speed only; trainer control is untouched            | The ride should feel physical, but resistance at the pedals was tuned on hardware (D47, D48). Off in groups (wind) so that everybody is equal.                          |
 | D58 | Render resolution adapts before the quality preset; emergency gear below “low”                                      | Weak laptops keep the full world and a smooth picture; resolution is what costs integrated graphics most.                                                               |
 | D59 | Everything is freed 90 m behind the rider                                                                           | Memory and graphics load stay constant on long rides.                                                                                                                   |
+| D60 | Light pages, dark ride screen                                                                                       | The pages are read by day and sell the world with pictures; the ride screen is read from 2–3 m next to a bright scene.                                                  |
 
 ## Open issues
 

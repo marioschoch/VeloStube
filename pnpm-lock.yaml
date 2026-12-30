@@ -193,6 +193,9 @@ importers:
 
   app:
     dependencies:
+      '@fontsource-variable/commissioner':
+        specifier: ^6.0.1
+        version: 6.0.1
       '@garmin/fitsdk':
         specifier: ^21.218.0
         version: 21.218.0
@@ -694,6 +697,9 @@ packages:
     peerDependenciesMeta:
       '@noble/hashes':
         optional: true
+
+  '@fontsource-variable/commissioner@6.0.1':
+    resolution: {integrity: sha512-LYe7UY1g1UJ/oi25oN+fHmvcLeM/18v8rqrYVHDxOXDz0q0oey0WXW5F2WU+wGWNxFse4/y+yUIx3fXtb6OrTw==}
 
   '@garmin/fitsdk@21.218.0':
     resolution: {integrity: sha512-Jbhedp3AJ/xJBSuiPBlPpwH5QISXd+GYtfnAUZ3u68hUqkzHiRWUhla8xj4tW/05w6gKsErEt+7GQCFap+a2kQ==}
@@ -2469,6 +2475,8 @@ snapshots:
       levn: 0.4.1
 
   '@exodus/bytes@1.16.0': {}
+
+  '@fontsource-variable/commissioner@6.0.1': {}
 
   '@garmin/fitsdk@21.218.0': {}
 

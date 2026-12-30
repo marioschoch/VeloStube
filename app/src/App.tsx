@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from 'react';
 import { Route, Routes } from 'react-router';
 import { Layout } from './ui/components/Layout';
 import { HomePage } from './ui/pages/HomePage';
+import { LandingPage } from './ui/pages/LandingPage';
 import { NotFoundPage } from './ui/pages/NotFoundPage';
 import { useSettings } from './store/settings';
 import { SIM_MODE } from './env';
@@ -54,8 +55,10 @@ export function App() {
               </ErrorBoundary>
             }
           />
+          <Route path="/willkommen" element={<LandingPage />} />
           <Route element={<Layout />}>
             <Route index element={<HomePage />} />
+            <Route path="start" element={null} />
             <Route path="geraete" element={<DevicesPage />} />
             <Route path="fahren" element={<RideSetupPage />} />
             <Route path="workouts" element={<WorkoutsPage />} />

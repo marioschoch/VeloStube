@@ -1,15 +1,132 @@
 /*
- * VeloStube — "Stube & Strasse" design system (design-system/velostube/MASTER.md, tokens in tokens.css).
- * A warm evening room with the road running through it: warm near-black ground, elevation as a lightness step
- * (ground → surface → raised), no shadows/gradients/blur on resting cards. Colour means something: Swiss red
- * from the mark for the rider, route, climbs and the one "go" button; cream for the primary action; Coggan zone
- * colours for power. Barlow Condensed for numbers and titles, Barlow for UI. Dials: density 7 · variance 5 ·
- * motion 6 — calm while riding, playful after an effort.
- *
- * Grid arithmetic (desktop 1440): sidebar 224 + 1px rule; canvas gutter 32 → content 1440 − 225 − 2×32 = 1151,
- * capped at 1152 by .page. 12 columns: 12 × 80 + 11 × 16 = 1136 ≤ 1151, the 16px gutter is used everywhere.
+ * VeloStube — "Wegweiser" design system (design-system/velostube/MASTER.md, tokens in tokens.css).
+ * A white page, big pictures of the world you ride in, and one accent: the red of the Swiss cycle-route signposts.
+ * The elevation profile of a real route cuts the lower edge of every picture. Shell, hub and landing page are in
+ * site.css; the ride screen has its own dark values (.ride-screen below).
  */
 :root {
+  color-scheme: light;
+  /* ground & surfaces: white page, cool grey panels */
+  --ground: #ffffff;
+  --sunken: #ffffff;
+  --surface: #f2f4f5;
+  --raised: #e6eaec;
+  --active: #dae0e3;
+  --rule: #dde2e5;
+  --control: #868f96;
+  /* text: the asphalt of the "S" in the mark */
+  --text: #1f2023;
+  --muted: #535a61;
+  --faint: #666d74;
+  /* the one accent: the red of Swiss cycle-route signs (and of the mark) */
+  --red: #d52b1e;
+  --red-deep: #b32116;
+  --red-ink: #c0251a;
+  --red-wash: #fbe9e7;
+  --asphalt: #2a2a2e;
+  /* status (separate from the accent) */
+  --positive: #17744a;
+  --positive-ink: #0f5434;
+  --pill-positive-bg: #e2f2ea;
+  --negative: #ad1f16;
+  --negative-ink: #8d1810;
+  --pill-negative-bg: #fbe9e7;
+  --warning: #855400;
+  --warning-ink: #664100;
+  --pill-warning-bg: #fcf0d2;
+  --strava: #fc4c02;
+  /* roles */
+  --accent: var(--red);
+  --accent-ink: var(--red-ink);
+  --primary: var(--red);
+  --primary-hover: var(--red-deep);
+  --primary-ink: #ffffff;
+  --focus: var(--text);
+  --fill: var(--red);
+  /* charts */
+  --profile-fill: #c9d1d6;
+  --profile-line: #1f2023;
+  --climb-fill: rgba(213, 43, 30, 0.75);
+  --graph-bg: transparent;
+  --graph-line: rgba(31, 32, 35, 0.35);
+  --graph-free: #b4bdc3;
+  --marker: #1f2023;
+  /* Coggan power zones (mirrors ui/zones.ts) and their readable text versions */
+  --z1: #8a96a3;
+  --z2: #3a86ff;
+  --z3: #2ec27e;
+  --z4: #f6c343;
+  --z5: #f77f00;
+  --z6: #e63946;
+  --z7: #9d4edd;
+  --z1-ink: #5b6671;
+  --z2-ink: #1b5fcc;
+  --z3-ink: #14784a;
+  --z4-ink: #7f5d00;
+  --z5-ink: #a84c00;
+  --z6-ink: #bd1f2d;
+  --z7-ink: #7631ad;
+
+  /* space and shape: small radii like sheet-metal signs */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+  --radius: 8px;
+  --radius-inner: 6px;
+  --radius-control: 6px;
+  --gap: 16px;
+  --pad: 22px;
+  --control-height: 44px;
+  --hud-target: 44px;
+  --wrap: 1240px;
+  --gutter: clamp(16px, 4vw, 40px);
+
+  /* type: one humanist family with the voice of road signs; Barlow only on the ride screen */
+  --font-display: 'Commissioner Variable', 'Commissioner', system-ui, sans-serif;
+  --font: 'Commissioner Variable', 'Commissioner', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --title-case: none;
+  --label-case: none;
+  --label-space: 0;
+  --fs-title: 40px;
+  --fs-section: 21px;
+  --fs-kpi: 34px;
+  --fs-body: 16px;
+  --fs-small: 14px;
+  --fs-label: 14px;
+
+  /* motion */
+  --dur-press: 80ms;
+  --dur-quick: 140ms;
+  --dur-base: 220ms;
+  --dur-slow: 360ms;
+  --dur-party: 600ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  /* names still referenced by components */
+  --bg: var(--ground);
+  --bg-elev: var(--surface);
+  --bg-elev2: var(--raised);
+  --border: var(--rule);
+  --text-dim: var(--muted);
+  --accent-2: var(--warning);
+  --ok: var(--positive);
+  --warn: var(--warning);
+  --err: var(--negative);
+  --info: #1b5fcc;
+}
+
+/*
+ * The ride screen keeps its own dark look: an asphalt HUD over the 3D world, readable from 2–3 m. Everything inside
+ * it takes these values instead of the light ones above.
+ */
+.ride-screen {
   color-scheme: dark;
   /* ground & surfaces (lightness steps) */
   --ground: #0e0d0c;
@@ -101,6 +218,34 @@
   --warn: var(--warning);
   --err: var(--negative);
   --info: #6cb4f2;
+  --red-deep: #ee4234;
+  --positive-ink: #d6f5e3;
+  --negative-ink: #ffd3d3;
+  --warning-ink: #f6e2b8;
+  --primary-hover: #ffffff;
+  --focus: var(--cream);
+  --fill: var(--cream);
+  --profile-fill: rgba(255, 255, 255, 0.14);
+  --profile-line: rgba(255, 255, 255, 0.85);
+  --climb-fill: rgba(226, 55, 42, 0.6);
+  --graph-bg: var(--ground);
+  --graph-line: rgba(255, 255, 255, 0.25);
+  --graph-free: #3a3734;
+  --marker: #ffffff;
+  --z1-ink: var(--z1);
+  --z2-ink: var(--z2);
+  --z3-ink: var(--z3);
+  --z4-ink: var(--z4);
+  --z5-ink: var(--z5);
+  --z6-ink: var(--z6);
+  --z7-ink: var(--z7);
+  --radius-control: 999px;
+  --title-case: uppercase;
+  --label-case: uppercase;
+  --label-space: 0.08em;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: var(--fs-body);
 }
 
 * {
@@ -137,15 +282,15 @@ h1 {
   font-family: var(--font-display);
   font-size: var(--fs-title);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.01em;
-  line-height: 1;
+  text-transform: var(--title-case);
+  letter-spacing: -0.02em;
+  line-height: 1.05;
   margin: 0;
   text-wrap: balance;
 }
 h2 {
-  font-size: 18px;
-  font-weight: 600;
+  font-size: var(--fs-section);
+  font-weight: 700;
   line-height: 1.3;
   margin: 0 0 12px;
   text-wrap: balance;
@@ -166,8 +311,8 @@ h3 {
 .label {
   font-size: var(--fs-label);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  text-transform: var(--label-case);
+  letter-spacing: var(--label-space);
   color: var(--muted);
 }
 
@@ -185,7 +330,7 @@ button,
   font-weight: 600;
   min-height: var(--control-height);
   padding: 0 18px;
-  border-radius: 999px;
+  border-radius: var(--radius-control);
   border: 1px solid var(--control);
   background: transparent;
   color: var(--text);
@@ -223,7 +368,7 @@ a:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 2px solid var(--cream);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 button:disabled {
@@ -240,20 +385,21 @@ button.primary,
 }
 button.primary:hover,
 .btn.primary:hover {
-  background: #ffffff;
-  border-color: #ffffff;
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
 }
-/* "go": Swiss red, only for the button that starts a ride — at most one per screen */
+/* "go": a signpost that starts a ride — at most one per screen */
 button.go,
 .btn.go {
   background: var(--red);
   border-color: var(--red);
   color: #ffffff;
+  font-weight: 700;
 }
 button.go:hover,
 .btn.go:hover {
-  background: #ee4234;
-  border-color: #ee4234;
+  background: var(--red-deep);
+  border-color: var(--red-deep);
 }
 button.big,
 .btn.big {
@@ -271,7 +417,7 @@ button.ghost:hover,
   border-color: transparent;
 }
 button.danger {
-  border-color: #7a3434;
+  border-color: color-mix(in srgb, var(--negative) 55%, transparent);
   color: var(--negative);
 }
 button.danger:hover {
@@ -301,7 +447,7 @@ textarea {
 input:focus,
 select:focus,
 textarea:focus {
-  border-color: var(--cream);
+  border-color: var(--focus);
 }
 input[type='number'] {
   font-variant-numeric: tabular-nums;
@@ -313,12 +459,12 @@ input[type='checkbox'] {
   min-height: auto;
   width: 18px;
   height: 18px;
-  accent-color: var(--cream);
+  accent-color: var(--fill);
 }
 input[type='range'] {
   padding: 0;
   min-height: 28px;
-  accent-color: var(--cream);
+  accent-color: var(--fill);
 }
 input[type='color'] {
   padding: 4px;
@@ -394,7 +540,7 @@ label.check {
   align-items: center;
   flex: none;
   white-space: nowrap;
-  height: 22px;
+  height: 24px;
   padding: 0 9px;
   border-radius: 999px;
   background: var(--raised);
@@ -418,193 +564,18 @@ label.check {
   padding: 12px 16px;
   border-radius: var(--radius-inner);
   background: var(--pill-positive-bg);
-  color: #d6f5e3;
+  color: var(--positive-ink);
 }
 .notice.warn {
   background: var(--pill-warning-bg);
-  color: #f6e2b8;
+  color: var(--warning-ink);
 }
 .notice.err {
   background: var(--pill-negative-bg);
-  color: #ffd3d3;
+  color: var(--negative-ink);
 }
 
-/* ---------- shell: ruled T-frame ---------- */
-.shell {
-  display: grid;
-  grid-template-columns: 224px 1fr;
-  grid-template-rows: 64px 1fr;
-  height: 100%;
-}
-.nav {
-  grid-row: 1 / span 2;
-  border-right: 1px solid var(--rule);
-  padding: 0 12px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  overflow-y: auto;
-}
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 64px;
-  padding: 0 8px;
-  margin-bottom: 12px;
-  font-family: var(--font-display);
-  font-size: 22px;
-  font-weight: 700;
-  letter-spacing: 0.01em;
-  color: var(--text);
-  text-decoration: none;
-  flex: none;
-}
-.brand img {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  display: block;
-}
-.nav-group {
-  color: var(--faint);
-  font-size: var(--fs-label);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  padding: 18px 10px 6px;
-}
-.nav a.nav-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 34px;
-  padding: 0 10px;
-  border-radius: 8px;
-  color: var(--muted);
-  text-decoration: none;
-  font-size: var(--fs-body);
-  font-weight: 500;
-  transition:
-    background-color var(--dur-quick) var(--ease-out),
-    color var(--dur-quick) var(--ease-out);
-}
-.nav a.nav-item svg {
-  width: 16px;
-  height: 16px;
-  flex: none;
-  stroke: currentColor;
-  fill: none;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  opacity: 0.8;
-}
-.nav a.nav-item:hover {
-  color: var(--text);
-  background: var(--surface);
-}
-.nav a.nav-item.active {
-  color: var(--text);
-  background: var(--surface);
-  box-shadow: inset 3px 0 0 var(--red);
-}
-.nav a.nav-item.active svg {
-  opacity: 1;
-}
-.nav .spacer {
-  flex: 1;
-}
-.topbar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 0 0 32px;
-  border-bottom: 1px solid var(--rule);
-  min-width: 0;
-}
-.topbar .menu-toggle,
-.topbar .brand {
-  display: none;
-}
-.device-status {
-  display: flex;
-  gap: 20px;
-  align-items: center;
-  color: var(--muted);
-  font-size: 13px;
-  text-decoration: none;
-  min-width: 0;
-  overflow: hidden;
-}
-.device-status span {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  white-space: nowrap;
-}
-.device-status .dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--control);
-  flex: none;
-}
-.device-status .on {
-  color: var(--text);
-}
-.device-status .on .dot {
-  background: var(--positive);
-}
-.device-status .busy .dot {
-  background: var(--warning);
-}
-.topbar .spacer {
-  flex: 1;
-}
-.rider-switch {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 100%;
-  padding: 0 32px 0 20px;
-  border-left: 1px solid var(--rule);
-  color: var(--text);
-  text-decoration: none;
-  flex: none;
-}
-.rider-switch .avatar {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 15px;
-  color: var(--ground);
-}
-.rider-switch .who {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.25;
-}
-.rider-switch .who small {
-  color: var(--muted);
-  font-size: var(--fs-small);
-}
-.main {
-  overflow-y: auto;
-  padding: 28px 32px 64px;
-  min-width: 0;
-}
-.page {
-  max-width: 1152px;
-  margin: 0 auto;
-}
-.page > .grid {
-  gap: 24px;
-}
+/* ---------- page ---------- */
 .title-row {
   display: flex;
   justify-content: space-between;
@@ -644,8 +615,8 @@ label.check {
   gap: 6px;
   font-size: var(--fs-label);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  text-transform: var(--label-case);
+  letter-spacing: var(--label-space);
   color: var(--muted);
 }
 .metric .value {
@@ -683,47 +654,6 @@ label.check {
   font-size: 16px;
 }
 
-/* KPI strip: one container split by dividers */
-.kpis {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  background: var(--surface);
-  border-radius: var(--radius);
-}
-.kpis > div {
-  padding: 18px var(--pad);
-  min-width: 0;
-}
-.kpis > div + div {
-  border-left: 1px solid var(--rule);
-}
-.kpis .k-label {
-  color: var(--muted);
-  font-size: var(--fs-label);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-}
-.kpis .k-value {
-  font-family: var(--font-display);
-  font-size: var(--fs-kpi);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  margin-top: 4px;
-  line-height: 1.05;
-}
-.kpis .k-value small {
-  font-size: 16px;
-  color: var(--muted);
-  font-weight: 600;
-  margin-left: 3px;
-}
-.kpis .k-note {
-  color: var(--faint);
-  font-size: var(--fs-small);
-  margin-top: 4px;
-}
-
 table.list {
   width: 100%;
   border-collapse: collapse;
@@ -738,8 +668,8 @@ table.list th {
   color: var(--muted);
   font-size: var(--fs-label);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  text-transform: var(--label-case);
+  letter-spacing: var(--label-space);
   border-bottom-color: var(--raised);
 }
 table.list tr:last-child td {
@@ -758,25 +688,25 @@ table.list tr.clickable:hover td {
 }
 
 .zone-1 {
-  color: var(--z1);
+  color: var(--z1-ink);
 }
 .zone-2 {
-  color: var(--z2);
+  color: var(--z2-ink);
 }
 .zone-3 {
-  color: var(--z3);
+  color: var(--z3-ink);
 }
 .zone-4 {
-  color: var(--z4);
+  color: var(--z4-ink);
 }
 .zone-5 {
-  color: var(--z5);
+  color: var(--z5-ink);
 }
 .zone-6 {
-  color: var(--z6);
+  color: var(--z6-ink);
 }
 .zone-7 {
-  color: var(--z7);
+  color: var(--z7-ink);
 }
 
 /* ---------- home ---------- */
@@ -824,104 +754,9 @@ table.list tr.clickable:hover td {
 .panel-head a:hover {
   color: var(--text);
 }
-.row-cards {
-  display: grid;
-  gap: 8px;
-}
-.row-card {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: 12px;
-  min-height: 56px;
-  padding: 9px 14px;
-  border-radius: var(--radius-inner);
-  background: var(--raised);
-  color: var(--text);
-  text-decoration: none;
-  cursor: pointer;
-  transition: background-color var(--dur-quick) var(--ease-out);
-}
-.row-card:hover {
-  background: var(--active);
-}
-.row-card .t {
-  font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.row-card .s {
-  color: var(--muted);
-  font-size: 13px;
-}
-.row-card .v {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
 .empty-line {
-  border: 1px dashed var(--control);
-  border-radius: var(--radius-inner);
-  padding: 12px 14px;
   color: var(--muted);
-}
-.route-feature {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 14px;
-}
-.route-feature .facts {
-  display: flex;
-  gap: 28px;
-  flex-wrap: wrap;
-}
-.route-feature .facts div {
-  display: flex;
-  flex-direction: column;
-}
-.route-feature .facts b {
-  font-family: var(--font-display);
-  font-size: 24px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-.route-feature .facts small {
-  color: var(--muted);
-  font-size: var(--fs-small);
-}
-.setup-steps {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
   margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.setup-steps li {
-  background: var(--raised);
-  border-radius: var(--radius-inner);
-  padding: 12px 14px;
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-}
-.setup-steps li a {
-  text-decoration: none;
-}
-.setup-steps .tick {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  border: 1.5px solid var(--control);
-  flex: none;
-  margin-top: 1px;
-}
-.setup-steps li.done .tick {
-  background: var(--positive);
-  border-color: var(--positive);
-}
-.setup-steps li.done {
-  color: var(--muted);
 }
 .progress {
   height: 6px;
@@ -932,70 +767,9 @@ table.list tr.clickable:hover td {
 .progress > span {
   display: block;
   height: 100%;
-  background: var(--cream);
+  background: var(--fill);
 }
 
-/* ---------- onboarding ---------- */
-.onboarding {
-  min-height: 100%;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-}
-.onboarding-art {
-  background: var(--cream);
-  display: grid;
-  place-items: center;
-  padding: 48px;
-}
-.onboarding-art img {
-  width: min(360px, 70%);
-  height: auto;
-  display: block;
-}
-.onboarding-form {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: 64px clamp(24px, 6vw, 96px);
-  max-width: 640px;
-}
-.onboarding-form h1 {
-  font-size: 40px;
-}
-.onboarding-form .lead {
-  font-size: 16px;
-  line-height: 1.55;
-  margin: 14px 0 6px;
-}
-.onboarding-form .once {
-  color: var(--muted);
-  font-size: 15px;
-  line-height: 1.55;
-  margin: 0 0 28px;
-}
-.onboarding-fields {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-}
-.onboarding-fields input {
-  width: 100%;
-  min-width: 0;
-  font-family: var(--font-display);
-  font-size: 26px;
-  font-weight: 600;
-  min-height: 52px;
-  font-variant-numeric: tabular-nums;
-}
-.onboarding-form .hint {
-  color: var(--muted);
-  font-size: 13px;
-  margin: 12px 0 24px;
-}
-.onboarding-form .wkg {
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
-}
 .splash {
   min-height: 100%;
   display: grid;
@@ -1093,7 +867,7 @@ table.list tr.clickable:hover td {
   font-family: var(--font-display);
   font-size: 30px;
   font-weight: 700;
-  text-transform: uppercase;
+  text-transform: var(--title-case);
   line-height: 1;
 }
 .ftp-result p {
@@ -1112,90 +886,20 @@ table.list tr.clickable:hover td {
   color: var(--muted);
 }
 
-/* ---------- phone / narrow: the sidebar folds into a top bar + sheet ---------- */
+/* ---------- phone / narrow ---------- */
 @media (max-width: 900px) {
-  .shell {
-    grid-template-columns: 1fr;
-    grid-template-rows: 56px 1fr;
-  }
-  .nav {
-    display: none;
-  }
-  .nav.open {
-    display: flex;
-    position: fixed;
-    inset: 56px 0 0 0;
-    z-index: 900;
-    background: var(--ground);
-    border-right: 0;
-    padding: 12px 16px;
-  }
-  .nav.open .brand {
-    display: none;
-  }
-  .topbar {
-    padding: 0 0 0 12px;
-  }
-  .topbar .brand {
-    display: flex;
-    height: 56px;
-    margin: 0;
-    padding: 0 4px;
-  }
-  .topbar .menu-toggle {
-    display: inline-flex;
-    padding: 0 12px;
-  }
-  .device-status {
-    display: none;
-  }
-  .rider-switch {
-    padding: 0 16px;
-  }
-  .rider-switch .who {
-    display: none;
-  }
-  .main {
-    padding: 20px 16px 48px;
+  :root {
+    --fs-title: 32px;
   }
   .home-grid > * {
     grid-column: span 12;
-  }
-  .kpis {
-    grid-template-columns: 1fr 1fr;
-  }
-  .kpis > div:nth-child(3) {
-    border-left: 0;
-    border-top: 1px solid var(--rule);
-  }
-  .kpis > div:nth-child(4) {
-    border-top: 1px solid var(--rule);
-  }
-  .setup-steps {
-    grid-template-columns: 1fr;
   }
   .settings-section {
     grid-template-columns: 1fr;
     gap: 14px;
   }
-  .settings-panel .two,
-  .onboarding-fields {
+  .settings-panel .two {
     grid-template-columns: 1fr;
-  }
-  .onboarding {
-    grid-template-columns: 1fr;
-  }
-  .onboarding-art {
-    padding: 28px;
-  }
-  .onboarding-art img {
-    width: 140px;
-  }
-  .onboarding-form {
-    padding: 28px 16px 48px;
-  }
-  .onboarding-form h1 {
-    font-size: 32px;
   }
   .calendar-layout {
     grid-template-columns: 1fr;
@@ -1285,6 +989,8 @@ table.list tr.clickable:hover td {
 }
 .ride-overlay h1 {
   font-size: 64px;
+  letter-spacing: 0.01em;
+  line-height: 1;
 }
 .ride-sim {
   position: absolute;
@@ -1321,8 +1027,8 @@ table.list tr.clickable:hover td {
 .panel h3 {
   font-size: var(--fs-label);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  text-transform: var(--label-case);
+  letter-spacing: var(--label-space);
   color: var(--muted);
 }
 
@@ -1518,21 +1224,6 @@ table.list tr.clickable:hover td {
   font-size: 12px;
   font-weight: 600;
   color: #fc5200;
-}
-
-/* First-steps checklist (legacy list form) */
-.first-steps {
-  margin: 8px 0;
-  padding-left: 0;
-  list-style: none;
-  display: grid;
-  gap: 8px;
-}
-.first-steps li.done {
-  color: var(--muted);
-}
-.first-steps li.done span {
-  color: var(--positive);
 }
 
 /* ======================================================================================================
@@ -1783,34 +1474,6 @@ table.list tr.clickable:hover td {
 .ftp-result .summit-flag {
   width: 48px;
   height: 48px;
-}
-
-/* Kilometerstein: the week as milestone stones (ridden = cream, today = dashed red outline) */
-.streak {
-  display: flex;
-  gap: 6px;
-  margin-top: 12px;
-}
-.streak span {
-  width: 28px;
-  height: 34px;
-  border-radius: 6px 6px 3px 3px;
-  background: var(--raised);
-  display: grid;
-  place-items: end center;
-  padding-bottom: 3px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--faint);
-  transition: background-color var(--dur-base) var(--ease-out);
-}
-.streak span.on {
-  background: var(--cream);
-  color: var(--asphalt);
-}
-.streak span.today {
-  outline: 2px dashed var(--red-ink);
-  outline-offset: 2px;
 }
 
 /* group ride: cowbell button in the rider list */

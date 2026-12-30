@@ -44,11 +44,21 @@ Open **http://localhost:5173** in Chrome (Web Bluetooth needs `localhost` or HTT
   `[`/`]` simulated Click buttons. `?sim=0` switches back to real Bluetooth.
 - Ride shortcuts: `Space` pause · `←`/`→` shift · `↑`/`↓` ERG ±5 W · `L` lap · `C` camera · `F` fullscreen ·
   `H` cowbell for the group ("Hopp hopp!", group rides only) · `Esc` menu.
-- **Design system**: `design-system/velostube/MASTER.md` (rules), `tokens.css` and `preview.html` (live style guide).
-  `app/src/ui/theme.css` mirrors the tokens.
+- **Design system**: `design-system/velostube/MASTER.md` (rules), `tokens.css` (values, mirrored in
+  `app/src/ui/theme.css`). `preview.html` shows the dark ride screen.
 - **Remembered devices** (auto-reconnect without the chooser) need
   `chrome://flags/#enable-web-bluetooth-new-permissions-backend` → _Enabled_. Without it VeloStube shows a one-click
   "Neu verbinden" button.
+
+### Pictures of the landing page and the hub
+
+```sh
+node scripts/build-site-pictures.mjs            # all pictures, about 10 minutes without a graphics card
+node scripts/build-site-pictures.mjs chasseral  # one picture
+```
+
+The script takes them in the app's own 3D world and writes `app/src/ui/media/`; commit those files. Each picture is one
+line in `PICTURES` in the script (route, distance, weather, camera).
 
 ### Strava in local dev (optional)
 

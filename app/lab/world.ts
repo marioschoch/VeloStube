@@ -2,6 +2,7 @@
  * The whole world at one spot, without the app around it.
  * ?route=zugersee|chasseral|hills|flat &d=metres &q=low|medium|high &weather=sunny… &cam=chase|high|first
  * &v=m/s &ride=1 (keeps moving) &x= &y= &z= (camera offset: right, up, back) &yaw=deg &others=n &scale=
+ * &clean=1 (a tight group without name tags, for pictures)
  */
 import * as THREE from 'three';
 import type { ProcessedRoute } from '@/routes/model';
@@ -93,9 +94,12 @@ lab.__THREE = THREE;
 let d = num('d', 300);
 lab.__setD = (x: number) => (d = x);
 const v = num('v', 9);
+const clean = q.has('clean');
 const others: RiderRender[] = Array.from({ length: num('others', 0) }, (_, i) => ({
-  id: `o${i}`, name: `Rider ${i + 1}`, color: ['#d52b1e', '#2a7de1', '#f2b500', '#2f9e44'][i % 4]!,
-  d: d + 6 + i * 5, lane: 0.9 - (i % 3) * 0.7, cadence: 85, speed: v, direction: 1, opacity: 1, powerW: 220,
+  id: `o${i}`, name: clean ? '' : `Rider ${i + 1}`,
+  color: (clean ? ['#f4f4f2', '#1f5fbf', '#f2b500', '#2f9e44', '#f4f4f2'] : ['#d52b1e', '#2a7de1', '#f2b500', '#2f9e44'])[i % 4]!,
+  d: d + (clean ? 2.6 + i * 2.3 : 6 + i * 5), lane: clean ? 1.5 - ((i * 1.1) % 1.9) : 0.9 - (i % 3) * 0.7,
+  cadence: 82 + i * 3, speed: v, direction: 1, opacity: 1, powerW: 220,
 })); // prettier-ignore
 const free = ['x', 'y', 'z', 'yaw', 'pitch'].some((k) => q.has(k));
 if (free) {

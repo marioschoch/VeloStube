@@ -111,13 +111,13 @@ export function RideSummaryPage() {
                 <span style={{ width: 150 }} className={`zone-${i + 1} small`}>
                   {t(`zone.${i + 1}` as MessageKey)}
                 </span>
-                <div style={{ flex: 1, background: 'var(--bg)', borderRadius: 6, height: 18 }}>
+                <div style={{ flex: 1, background: 'var(--raised)', borderRadius: 4, height: 18 }}>
                   <div
                     style={{
                       width: `${(sec / zoneTotal) * 100}%`,
                       height: '100%',
                       background: ZONE_HEX[i],
-                      borderRadius: 6,
+                      borderRadius: 4,
                     }}
                   />
                 </div>
@@ -150,25 +150,25 @@ export function RideSummaryPage() {
           <>
             <Chart
               x={charts.x}
-              series={[{ label: 'W', values: charts.power, color: '#e2372a', fill: 'rgba(226,55,42,0.14)' }]}
+              series={[{ label: 'W', values: charts.power, color: '#d52b1e', fill: 'rgba(213,43,30,0.12)' }]}
               yLabel="W"
               testId="chart-power"
             />
             <Chart
               x={charts.x}
-              series={[{ label: 'bpm', values: charts.hr, color: '#f7f2ea' }]}
+              series={[{ label: 'bpm', values: charts.hr, color: '#1f2023' }]}
               height={140}
               yLabel="bpm"
             />
             <Chart
               x={charts.x}
-              series={[{ label: 'rpm', values: charts.cadence, color: '#b5ada4' }]}
+              series={[{ label: 'rpm', values: charts.cadence, color: '#535a61' }]}
               height={140}
               yLabel="rpm"
             />
             <Chart
               x={charts.x}
-              series={[{ label: 'm', values: charts.alt, color: '#b5ada4', fill: 'rgba(181,173,164,0.12)' }]}
+              series={[{ label: 'm', values: charts.alt, color: '#535a61', fill: 'rgba(83,90,97,0.14)' }]}
               height={140}
               yLabel="m"
             />

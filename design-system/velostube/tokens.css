@@ -1,45 +1,55 @@
 /*
- * VeloStube design tokens — "Stube & Strasse" (concept v1).
- * Source of truth for values; app/src/ui/theme.css mirrors these in its :root block.
- * Dials: density 7 · variance 5 · motion 6. Single dark theme (used in the evening next to the trainer).
+ * VeloStube design tokens: "Wegweiser" (light) and the dark values of the ride screen.
+ * Same values as at the top of app/src/ui/theme.css; change both together.
  */
 :root {
-  color-scheme: dark;
-
-  /* ground & surfaces: elevation is a lightness step, never a shadow */
-  --ground: #0e0d0c;
-  --sunken: #0a0908;
-  --surface: #181716;
-  --raised: #242221;
-  --active: #2c2a28;
-  --line: #2e2b29;
-  --control: #4a4643;
-
-  /* text (warm white from the mark's cream) */
-  --text: #f7f2ea;
-  --muted: #b5ada4;
-  --faint: #8c847c;
-
-  /* brand, straight from velo-stube-icon.jpg */
-  --red: #e2372a; /* fills only: start button, rider, route, climbs */
-  --red-ink: #ff6a5c; /* red text (6.6:1 on ground) */
-  --red-wash: #2c1614;
-  --cream: #fff4e6; /* primary button, focus ring, progress */
-  --asphalt: #2a2a2e; /* ride HUD */
-  --asphalt-deep: #1c1c1f;
-  --hud-bg: rgba(28, 28, 31, 0.86); /* HUD panels over the 3D world */
-  --roadline: #f7f2ea;
-
-  /* status (separate from brand) */
-  --positive: #3fc07a;
-  --positive-wash: #172a1d;
-  --warning: #f2b33d;
-  --warning-wash: #2b2414;
-  --negative: #ff6b6b;
-  --negative-wash: #2c1a1a;
+  color-scheme: light;
+  /* ground & surfaces: white page, cool grey panels */
+  --ground: #ffffff;
+  --sunken: #ffffff;
+  --surface: #f2f4f5;
+  --raised: #e6eaec;
+  --active: #dae0e3;
+  --rule: #dde2e5;
+  --control: #868f96;
+  /* text: the asphalt of the "S" in the mark */
+  --text: #1f2023;
+  --muted: #535a61;
+  --faint: #666d74;
+  /* the one accent: the red of Swiss cycle-route signs (and of the mark) */
+  --red: #d52b1e;
+  --red-deep: #b32116;
+  --red-ink: #c0251a;
+  --red-wash: #fbe9e7;
+  --asphalt: #2a2a2e;
+  /* status (separate from the accent) */
+  --positive: #17744a;
+  --positive-ink: #0f5434;
+  --pill-positive-bg: #e2f2ea;
+  --negative: #ad1f16;
+  --negative-ink: #8d1810;
+  --pill-negative-bg: #fbe9e7;
+  --warning: #855400;
+  --warning-ink: #664100;
+  --pill-warning-bg: #fcf0d2;
   --strava: #fc4c02;
-
-  /* Coggan power zones (mirrors app/src/ui/zones.ts) */
+  /* roles */
+  --accent: var(--red);
+  --accent-ink: var(--red-ink);
+  --primary: var(--red);
+  --primary-hover: var(--red-deep);
+  --primary-ink: #ffffff;
+  --focus: var(--text);
+  --fill: var(--red);
+  /* charts */
+  --profile-fill: #c9d1d6;
+  --profile-line: #1f2023;
+  --climb-fill: rgba(213, 43, 30, 0.75);
+  --graph-bg: transparent;
+  --graph-line: rgba(31, 32, 35, 0.35);
+  --graph-free: #b4bdc3;
+  --marker: #1f2023;
+  /* Coggan power zones (mirrors ui/zones.ts) and their readable text versions */
   --z1: #8a96a3;
   --z2: #3a86ff;
   --z3: #2ec27e;
@@ -47,22 +57,15 @@
   --z5: #f77f00;
   --z6: #e63946;
   --z7: #9d4edd;
+  --z1-ink: #5b6671;
+  --z2-ink: #1b5fcc;
+  --z3-ink: #14784a;
+  --z4-ink: #7f5d00;
+  --z5-ink: #a84c00;
+  --z6-ink: #bd1f2d;
+  --z7-ink: #7631ad;
 
-  /* type */
-  --font-display: 'Barlow Condensed', 'Arial Narrow', 'Roboto Condensed', system-ui, sans-serif;
-  --font-ui: 'Barlow', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  --fs-hud: 104px; /* ride power; 88–148 */
-  --fs-display-1: 48px;
-  --fs-display-2: 32px;
-  --fs-title: 30px; /* page h1, condensed upper */
-  --fs-section: 17px;
-  --fs-kpi: 30px;
-  --fs-body: 15px;
-  --fs-small: 13px;
-  --fs-label: 12px; /* upper, +0.08em */
-
-  /* space (density 7 → 4–48) */
+  /* space and shape: small radii like sheet-metal signs */
   --s1: 4px;
   --s2: 8px;
   --s3: 12px;
@@ -70,15 +73,31 @@
   --s5: 24px;
   --s6: 32px;
   --s7: 48px;
-  --control-height: 40px;
+  --radius: 8px;
+  --radius-inner: 6px;
+  --radius-control: 6px;
+  --gap: 16px;
+  --pad: 22px;
+  --control-height: 44px;
   --hud-target: 44px;
+  --wrap: 1240px;
+  --gutter: clamp(16px, 4vw, 40px);
 
-  /* shape */
-  --r-sm: 8px;
-  --r-md: 14px;
-  --r-pill: 999px;
+  /* type: one humanist family with the voice of road signs; Barlow only on the ride screen */
+  --font-display: 'Commissioner Variable', 'Commissioner', system-ui, sans-serif;
+  --font: 'Commissioner Variable', 'Commissioner', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --title-case: none;
+  --label-case: none;
+  --label-space: 0;
+  --fs-title: 40px;
+  --fs-section: 21px;
+  --fs-kpi: 34px;
+  --fs-body: 16px;
+  --fs-small: 14px;
+  --fs-label: 14px;
 
-  /* motion (motion 6 → standard; spring only for celebrations and toggles) */
+  /* motion */
   --dur-press: 80ms;
   --dur-quick: 140ms;
   --dur-base: 220ms;
@@ -87,4 +106,142 @@
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-in: cubic-bezier(0.4, 0, 1, 1);
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  /* names still referenced by components */
+  --bg: var(--ground);
+  --bg-elev: var(--surface);
+  --bg-elev2: var(--raised);
+  --border: var(--rule);
+  --text-dim: var(--muted);
+  --accent-2: var(--warning);
+  --ok: var(--positive);
+  --warn: var(--warning);
+  --err: var(--negative);
+  --info: #1b5fcc;
+}
+
+/*
+ * The ride screen keeps its own dark look: an asphalt HUD over the 3D world, readable from 2–3 m. Everything inside
+ * it takes these values instead of the light ones above.
+ */
+.ride-screen {
+  color-scheme: dark;
+  /* ground & surfaces (lightness steps) */
+  --ground: #0e0d0c;
+  --sunken: #0a0908;
+  --surface: #181716;
+  --raised: #242221;
+  --active: #2c2a28;
+  --rule: #2e2b29;
+  --control: #4a4643;
+  /* text (warm white from the mark's cream) */
+  --text: #f7f2ea;
+  --muted: #b5ada4;
+  --faint: #8c847c;
+  /* brand (velo-stube-icon.jpg) */
+  --red: #e2372a;
+  --red-ink: #ff6a5c;
+  --red-wash: #2c1614;
+  --cream: #fff4e6;
+  --asphalt: #2a2a2e;
+  --asphalt-deep: #1c1c1f;
+  --hud-bg: rgba(28, 28, 31, 0.86);
+  --roadline: #f7f2ea;
+  /* status (separate from brand) */
+  --positive: #3fc07a;
+  --pill-positive-bg: #172a1d;
+  --negative: #ff6b6b;
+  --pill-negative-bg: #2c1a1a;
+  --warning: #f2b33d;
+  --pill-warning-bg: #2b2414;
+  --strava: #fc4c02;
+  /* roles */
+  --accent: var(--red);
+  --accent-ink: var(--red-ink);
+  --primary: var(--cream);
+  --primary-ink: var(--asphalt);
+  /* Coggan power zones (mirrors ui/zones.ts) */
+  --z1: #8a96a3;
+  --z2: #3a86ff;
+  --z3: #2ec27e;
+  --z4: #f6c343;
+  --z5: #f77f00;
+  --z6: #e63946;
+  --z7: #9d4edd;
+
+  /* space (density 7 → 4–48) and shape */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+  --radius: 14px;
+  --radius-inner: 8px;
+  --gap: 16px;
+  --pad: 20px;
+  --control-height: 40px;
+  --hud-target: 44px;
+
+  /* type */
+  --font-display: 'Barlow Condensed', 'Arial Narrow', 'Roboto Condensed', system-ui, sans-serif;
+  --font: 'Barlow', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --fs-title: 30px;
+  --fs-section: 17px;
+  --fs-kpi: 30px;
+  --fs-body: 15px;
+  --fs-small: 13px;
+  --fs-label: 12px;
+
+  /* motion (motion 6: standard; springs only for celebrations and toggles, never for data) */
+  --dur-press: 80ms;
+  --dur-quick: 140ms;
+  --dur-base: 220ms;
+  --dur-slow: 360ms;
+  --dur-party: 600ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  /* legacy names still referenced by components */
+  --bg: var(--ground);
+  --bg-elev: var(--surface);
+  --bg-elev2: var(--raised);
+  --border: var(--rule);
+  --text-dim: var(--muted);
+  --accent-2: var(--warning);
+  --ok: var(--positive);
+  --warn: var(--warning);
+  --err: var(--negative);
+  --info: #6cb4f2;
+  --red-deep: #ee4234;
+  --positive-ink: #d6f5e3;
+  --negative-ink: #ffd3d3;
+  --warning-ink: #f6e2b8;
+  --primary-hover: #ffffff;
+  --focus: var(--cream);
+  --fill: var(--cream);
+  --profile-fill: rgba(255, 255, 255, 0.14);
+  --profile-line: rgba(255, 255, 255, 0.85);
+  --climb-fill: rgba(226, 55, 42, 0.6);
+  --graph-bg: var(--ground);
+  --graph-line: rgba(255, 255, 255, 0.25);
+  --graph-free: #3a3734;
+  --marker: #ffffff;
+  --z1-ink: var(--z1);
+  --z2-ink: var(--z2);
+  --z3-ink: var(--z3);
+  --z4-ink: var(--z4);
+  --z5-ink: var(--z5);
+  --z6-ink: var(--z6);
+  --z7-ink: var(--z7);
+  --radius-control: 999px;
+  --title-case: uppercase;
+  --label-case: uppercase;
+  --label-space: 0.08em;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: var(--fs-body);
 }

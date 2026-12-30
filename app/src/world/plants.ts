@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { CROP, parcelAt, type Crop } from './fields';
 import type { PlantInstance, PlantKind } from './flora';
 import { fbm, rng } from './rng';
-import type { Place } from './place';
+import { PAVED, type Place } from './place';
 import { COVER } from './terrain/data';
 import { ROAD_HALF } from './terrain/sampler';
 
@@ -92,8 +92,10 @@ export function* plantsJob(
     if (!place.drawn(d)) continue;
     const p = place.at(d, side * (ROAD_HALF + beyond));
     if (beyond > 3 && place.roadDist(p.e, p.n) < ROAD_HALF + 0.5) continue;
-    const town = place.town(p.x, p.z);
-    if (town > 0.5 && (beyond < 3 || (beyond < 6 && r1 > 0.2))) continue;
+    // nothing grows out of a pavement (this road's or one that passes close by), and only little right behind it
+    if (beyond < 6 && place.paved(d) && (beyond < PAVED + 0.3 || r1 > 0.2)) continue;
+    if (beyond > 3 && place.town(p.x, p.z) > 0.3 && place.roadDist(p.e, p.n) < ROAD_HALF + PAVED + 0.3)
+      continue;
     const s = place.sampler;
     const cover = s.cover(p.e, p.n);
     if (cover === COVER.water) continue;

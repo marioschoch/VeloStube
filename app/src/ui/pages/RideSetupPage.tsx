@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { launchRide } from '@/ride/launch';
 import { useSettings } from '@/store/settings';
@@ -7,12 +7,16 @@ import { useRide, type StageView } from '@/store/ride';
 import type { RideMode } from '@/store/settingsModel';
 import { listWorkouts } from '@/workouts/repo';
 import { workoutStats } from '@/workouts/stats';
-import { getCourse } from '@/routes/library';
+import { DEFAULT_ROUTE_ID, getCourse, listRoutes } from '@/routes/library';
 import { fmtDuration, useT } from '@/ui/i18n';
 import { useAsync } from '@/ui/useAsync';
 import { WorkoutGraph } from '@/ui/components/WorkoutGraph';
 import { RoutePicker } from '@/ui/components/RoutePicker';
 import { PlayIcon } from '@/ui/components/Icons';
+import { pictureOf } from '@/ui/site/pictures';
+import { factsOf } from '@/ui/site/profile';
+import { ProfileEdge } from '@/ui/site/ProfileEdge';
+import { RouteFactsRow } from '@/ui/site/RouteStage';
 
 export function RideSetupPage() {
   const t = useT();
@@ -23,6 +27,11 @@ export function RideSetupPage() {
   const { data: workouts } = useAsync(() => listWorkouts(), []);
   const [workoutId, setWorkoutId] = useState(params.get('workout') ?? '');
   const [routeId, setRouteId] = useState<string | null>(params.get('route'));
+  const { data: routes } = useAsync(() => listRoutes(), []);
+  const facts = useMemo(() => {
+    const route = routes?.find((r) => r.id === (routeId ?? DEFAULT_ROUTE_ID));
+    return route && factsOf(route);
+  }, [routes, routeId]);
   const planId = params.get('plan') ?? undefined;
   const [mode, setMode] = useState<RideMode>(settings.defaultFreeRideMode);
   const [stage, setStage] = useState<StageView>('3d');
@@ -45,25 +54,38 @@ export function RideSetupPage() {
     <div className="grid">
       <h1>{t('ride.title')}</h1>
       {trainer.state !== 'connected' && <p className="notice warn">{t('ride.noTrainer')}</p>}
-      <div className="grid cols-2">
-        <div className="card grid">
-          <h3>{t('ride.chooseRoute')}</h3>
-          <RoutePicker value={routeId} onChange={setRouteId} />
+      <div className="setup">
+        <div>
+          <div className="setup-picture">
+            {facts && (
+              <>
+                <img src={pictureOf(facts.id).large} alt="" />
+                <ProfileEdge profile={facts.profile} />
+              </>
+            )}
+          </div>
+          {facts && <RouteFactsRow route={facts} />}
         </div>
-        <div className="card grid">
-          <h3>{t('ride.chooseWorkout')}</h3>
-          <select
-            value={workoutId}
-            onChange={(e) => setWorkoutId(e.target.value)}
-            data-testid="setup-workout"
-          >
-            <option value="">{t('ride.noWorkout')}</option>
-            {(workouts ?? []).map((w) => (
-              <option key={w.id} value={w.id}>
-                {w.name} ({fmtDuration(workoutStats(w.steps, settings.ftp).durationSec)})
-              </option>
-            ))}
-          </select>
+        <div className="setup-form">
+          <label className="field">
+            {t('ride.chooseRoute')}
+            <RoutePicker value={routeId} onChange={setRouteId} profile={false} />
+          </label>
+          <label className="field">
+            {t('ride.chooseWorkout')}
+            <select
+              value={workoutId}
+              onChange={(e) => setWorkoutId(e.target.value)}
+              data-testid="setup-workout"
+            >
+              <option value="">{t('ride.noWorkout')}</option>
+              {(workouts ?? []).map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.name} ({fmtDuration(workoutStats(w.steps, settings.ftp).durationSec)})
+                </option>
+              ))}
+            </select>
+          </label>
           {workout && <WorkoutGraph steps={workout.steps} ftp={settings.ftp} height={80} />}
           <label className="field">
             {t('ride.mode')}
@@ -78,7 +100,7 @@ export function RideSetupPage() {
             </select>
           </label>
           <label className="field">
-            Ansicht
+            {t('ride.view')}
             <select
               value={stage}
               onChange={(e) => setStage(e.target.value as StageView)}
@@ -88,12 +110,12 @@ export function RideSetupPage() {
               <option value="workout">{t('ride.viewWorkout')}</option>
             </select>
           </label>
+          <button className="go big" onClick={() => void go()} data-testid="setup-start">
+            <PlayIcon />
+            {t('ride.start')}
+          </button>
         </div>
       </div>
-      <button className="go big" onClick={() => void go()} data-testid="setup-start">
-        <PlayIcon />
-        {t('ride.start')}
-      </button>
     </div>
   );
 }

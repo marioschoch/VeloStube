@@ -33,7 +33,7 @@ export function WorkoutGraph({ steps, segments, ftp, height = 120, elapsedSec, t
     <svg
       viewBox={`0 0 ${W} ${H}`}
       preserveAspectRatio="none"
-      style={{ width: '100%', height, display: 'block', background: 'var(--bg)', borderRadius: 8 }}
+      style={{ width: '100%', height, display: 'block', background: 'var(--graph-bg)', borderRadius: 8 }}
       data-testid={testId}
     >
       <line
@@ -41,7 +41,7 @@ export function WorkoutGraph({ steps, segments, ftp, height = 120, elapsedSec, t
         x2={W}
         y1={y(ftp)}
         y2={y(ftp)}
-        stroke="rgba(255,255,255,0.25)"
+        style={{ stroke: 'var(--graph-line)' }}
         strokeDasharray="6 6"
         vectorEffect="non-scaling-stroke"
       />
@@ -59,7 +59,7 @@ export function WorkoutGraph({ steps, segments, ftp, height = 120, elapsedSec, t
               y={h}
               width={Math.max(0.5, x1 - x0)}
               height={H - h}
-              fill="#3a3734"
+              style={{ fill: 'var(--graph-free)' }}
               opacity={0.8}
             />
           );
@@ -70,7 +70,7 @@ export function WorkoutGraph({ steps, segments, ftp, height = 120, elapsedSec, t
             key={s.index}
             points={`${x0},${H} ${x0},${y(a)} ${x1},${y(b)} ${x1},${H}`}
             fill={zoneColor(zoneOf(avg, ftp))}
-            stroke="rgba(0,0,0,0.35)"
+            style={{ stroke: 'var(--ground)' }}
             strokeWidth={0.5}
             vectorEffect="non-scaling-stroke"
           />
@@ -82,7 +82,7 @@ export function WorkoutGraph({ steps, segments, ftp, height = 120, elapsedSec, t
           x2={x(elapsedSec)}
           y1={0}
           y2={H}
-          stroke="#fff"
+          style={{ stroke: 'var(--marker)' }}
           strokeWidth={2}
           vectorEffect="non-scaling-stroke"
           data-testid="workout-marker"

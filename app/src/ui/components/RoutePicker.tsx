@@ -8,9 +8,12 @@ import { ElevationProfile } from './ElevationProfile';
 export function RoutePicker({
   value,
   onChange,
+  profile = true,
 }: {
   value: string | null;
   onChange: (id: string | null) => void;
+  /** Show the elevation profile below (off where the picture of the route already carries it). */
+  profile?: boolean;
 }) {
   const t = useT();
   const { data: routes } = useAsync(() => listRoutes(), []);
@@ -32,7 +35,7 @@ export function RoutePicker({
           </option>
         ))}
       </select>
-      {selected && <ElevationProfile route={selected} showAhead={false} height={60} />}
+      {profile && selected && <ElevationProfile route={selected} showAhead={false} height={60} />}
     </div>
   );
 }

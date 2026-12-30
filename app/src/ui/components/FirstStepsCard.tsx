@@ -28,20 +28,11 @@ export function FirstStepsCard({ hasRides }: { hasRides: boolean }) {
     { done: trainerKnown, to: '/geraete', label: t('first.trainer') },
     { done: false, to: '/fahren', label: t('first.ride') },
   ];
-  const done = steps.filter((s) => s.done).length;
   return (
-    <section
-      className="card grid"
-      style={{ gap: 14 }}
-      data-testid="first-steps"
-      aria-labelledby="first-title"
-    >
+    <section className="first-steps" data-testid="first-steps" aria-labelledby="first-title">
       <div className="spread">
-        <h2 id="first-title" style={{ margin: 0, fontSize: 16 }}>
-          {t('first.title')}{' '}
-          <span className="dim num">
-            · {done} / {steps.length}
-          </span>
+        <h2 id="first-title" style={{ margin: 0 }}>
+          {t('first.title')}
         </h2>
         <button
           className="ghost small"
@@ -57,10 +48,7 @@ export function FirstStepsCard({ hasRides }: { hasRides: boolean }) {
           {t('first.dismiss')}
         </button>
       </div>
-      <div className="progress" aria-hidden>
-        <span style={{ width: `${(done / steps.length) * 100}%` }} />
-      </div>
-      <ol className="setup-steps">
+      <ol>
         {steps.map((s) => (
           <li key={s.to} className={s.done ? 'done' : ''}>
             <span className="tick" aria-hidden />
@@ -68,8 +56,9 @@ export function FirstStepsCard({ hasRides }: { hasRides: boolean }) {
           </li>
         ))}
       </ol>
-      <p className="dim small" style={{ margin: 0 }}>
-        {t('first.hint')}
+      <p>
+        {/* a real page load: the simulator is switched on by the address */}
+        <a href="/geraete?sim=1">{t('first.hint')}</a>
       </p>
     </section>
   );

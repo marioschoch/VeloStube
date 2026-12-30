@@ -9,7 +9,7 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
   const baseURL = config.projects[0]?.use.baseURL ?? 'http://localhost:5173';
   const browser = await chromium.launch();
   const page = await browser.newPage();
-  await page.goto(`${baseURL}/`);
+  await page.goto(`${baseURL}/start`);
   await page.getByTestId('onboarding-ftp').fill('250');
   await page.getByTestId('onboarding-weight').fill('75');
   await page.getByTestId('onboarding-submit').click();

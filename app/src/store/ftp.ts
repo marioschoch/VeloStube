@@ -2,6 +2,7 @@
  * The only two ways the FTP changes (SPEC §7.5 as amended): entered once at the first start, and
  * afterwards automatically by a completed FTP test. There is deliberately no free "edit FTP" path.
  */
+import { useGuestLanguage } from './guestLanguage';
 import { getSettings, useSettings } from './settings';
 import { isValidFtp, needsFtp } from './settingsModel';
 
@@ -15,6 +16,8 @@ export async function setInitialFtp(ftp: number, riderWeightKg?: number): Promis
   };
   if (riderWeightKg !== undefined && riderWeightKg >= 30 && riderWeightKg <= 200)
     patch.riderWeightKg = riderWeightKg;
+  const language = useGuestLanguage.getState().language;
+  if (language) patch.language = language;
   await useSettings.getState().update(patch);
   return true;
 }

@@ -21,6 +21,8 @@ export interface Spot {
 
 /** Edge of the road mesh (m from the centreline) and how far its verge drops there. */
 const VERGE_OUT = ROAD_HALF + 2.4;
+/** In town that whole strip is pavement: its width beyond the asphalt (m). */
+export const PAVED = VERGE_OUT - ROAD_HALF;
 const VERGE_DROP = 0.19;
 
 export class Place {
@@ -82,5 +84,14 @@ export class Place {
         // prettier-ignore
         if (this.sampler.cover(e + i * r, n + j * r) === COVER.settlement) hits++;
     return Math.max(0, Math.min(1, (hits - 2) / 4));
+  }
+
+  /** Whether the road is drawn with pavements at course distance d (road.ts blends them in from 0.35 on). */
+  paved(d: number): boolean {
+    for (const dd of [d - 2.5, d, d + 2.5]) {
+      const p = this.path.pose(dd, this.pose);
+      if (this.town(p.x, p.z) > 0.3) return true;
+    }
+    return false;
   }
 }

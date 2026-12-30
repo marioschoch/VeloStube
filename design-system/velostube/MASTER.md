@@ -1,88 +1,71 @@
-# VeloStube Design System — "Stube & Strasse"
+# VeloStube Design System — "Wegweiser"
 
-Global source of truth for how VeloStube looks, moves and feels. A page-specific file in `pages/<page>.md`
-overrides this one; otherwise these rules apply everywhere.
+Global source of truth for how VeloStube looks, moves and feels.
 
-- **Tokens:** [`tokens.css`](tokens.css) (mirrored in `app/src/ui/theme.css`)
-- **Live style guide:** [`preview.html`](preview.html) (open in a browser; the ride HUD and playful moments are
-  interactive)
-- **Generated with:** ui-ux-pro-max v2.15 (`--design-system --density 7 --variance 5 --motion 6`). We kept its
-  style (Dark Mode OLED), its type pairing (Sports/Fitness: Barlow Condensed + Barlow), its Standard motion
-  tier and its UX rules. We replaced its colour palette (generic orange/green) with the brand colours from
-  `velo-stube-icon.jpg` and kept the Coggan zone colours.
+- **Tokens:** [`tokens.css`](tokens.css), the same values as at the top of `app/src/ui/theme.css`
+- **Page frame, landing page, hub:** `app/src/ui/site.css` and `app/src/ui/site/`
+- **Ride screen:** keeps its earlier dark look ("Stube & Strasse"); [`preview.html`](preview.html) shows its HUD and
+  playful moments
 
 ## Idea
 
-A warm evening room (the _Stube_) with the road (_Strasse_) running through it. Big condensed numbers you can
-read mid-interval. Swiss red as the rider's colour. The dashed centre line of the "S" in the logo is the
-signature motif. It stays calm while you ride and gets playful once you've finished.
+A signpost at the side of a Swiss road. The page is white and quiet, the pictures of the world you ride in are big,
+and one colour points the way: the red of the Swiss cycle-route signs. The signature: **the real elevation profile of
+a route cuts the lower edge of its picture**.
 
-## Dials
+## The mark
 
-| Dial     | Value | Meaning for VeloStube                                                                      |
-| -------- | ----- | ------------------------------------------------------------------------------------------ |
-| Density  | 7     | Compact app spacing (4–48 px) and 40 px controls. Only the ride HUD numbers are oversized. |
-| Variance | 5     | Calm 12-column grid. One bold element: the asphalt ride HUD.                               |
-| Motion   | 6     | Standard UI motion and springs for celebrations. Nothing decorative moves during a ride.   |
+The gable of a house is the frame of a bicycle, and its chimney is the seat post: _Velo_ and _Stube_ in one drawing.
+
+- `app/src/ui/components/Logo.tsx`: roof in `--red`, wheels in the text colour. Never smaller than 16 px high.
+- `app/public/icons/icon.svg`: white on red, for browser tabs and home screens. The PNG icons are drawn from it;
+  `icon-180.png` and `icon-maskable-512.png` have square corners because the system rounds them.
+- The name beside it is set in Commissioner 800, tracking −0.02em. No flag, no gradient, no outline.
 
 ## Principles
 
-1. **Numbers first.** Live values use Barlow Condensed with tabular figures, with the unit beside them,
-   smaller and muted.
-2. **Colour means something.** The Coggan zone colours are the only rainbow. Swiss red marks the rider, the
-   route, climbs and the start-ride button. Everything else is warm neutral.
-3. **Stay still while riding.** On the ride screen, animation only reports real state: zone changes, the
-   last 3 s of an interval, cadence and heartbeat, and road speed.
-4. **Fun is earned.** Summit flags, cowbells and confetti follow something you did. They never cover data
-   and they are skipped under `prefers-reduced-motion`.
+1. **Show the world.** Pictures come from the app itself (`scripts/build-site-pictures.mjs`), never from stock.
+2. **One accent.** Red marks the way on: the start sign, the chosen route, today, the profile line. Everything else is
+   white, cool grey or asphalt. The Coggan zone colours are data, not decoration.
+3. **One start sign per screen.** The arrow-shaped sign (`.sign`) only ever leads to a ride.
+4. **Say it plainly.** Sentence case, short sentences, no labels above headings.
+5. **Stay still while riding.** On the ride screen, animation only reports real state.
 
 ## Colour
 
-| Token                                     | Value                             | Use                                                   |
-| ----------------------------------------- | --------------------------------- | ----------------------------------------------------- |
-| `--ground`                                | `#0e0d0c`                         | Page background                                       |
-| `--sunken`                                | `#0a0908`                         | Inputs                                                |
-| `--surface`                               | `#181716`                         | Cards                                                 |
-| `--raised` / `--active`                   | `#242221` / `#2c2a28`             | Rows, chips, hover                                    |
-| `--line`                                  | `#2e2b29`                         | Row dividers inside cards only                        |
-| `--control`                               | `#4a4643`                         | Outlines of secondary buttons and inputs              |
-| `--text` / `--muted` / `--faint`          | `#f7f2ea` / `#b5ada4` / `#8c847c` | 17.9 : 1 / 8.6 : 1 / 5.2 : 1 on ground                |
-| `--red`                                   | `#e2372a`                         | Fills only: start ride, rider marker, route, climbs   |
-| `--red-ink`                               | `#ff6a5c`                         | Red text (6.6 : 1). Never use `--red` for small text. |
-| `--cream`                                 | `#fff4e6`                         | Primary button, focus ring, progress fills            |
-| `--asphalt` / `--asphalt-deep`            | `#2a2a2e` / `#1c1c1f`             | Ride HUD, `--hud-bg` over the 3D world                |
-| `--positive` / `--warning` / `--negative` | `#3fc07a` / `#f2b33d` / `#ff6b6b` | Status, each with a `-wash` background                |
-| `--z1` … `--z7`                           | see `zones.ts`                    | Power zones (≤55, 75, 90, 105, 120, 150, >150 % FTP)  |
+| Token                                     | Value                             | Use                                      |
+| ----------------------------------------- | --------------------------------- | ---------------------------------------- |
+| `--ground`                                | `#ffffff`                         | Page                                     |
+| `--surface` / `--raised` / `--active`     | `#f2f4f5` / `#e6eaec` / `#dae0e3` | Panels, chips, hover                     |
+| `--rule` / `--control`                    | `#dde2e5` / `#868f96`             | Dividers, outlines of inputs and buttons |
+| `--text` / `--muted`                      | `#1f2023` / `#535a61`             | Text                                     |
+| `--red` / `--red-deep`                    | `#d52b1e` / `#b32116`             | Accent and its hover; white text on it   |
+| `--red-ink`                               | `#c0251a`                         | Red text                                 |
+| `--positive` / `--warning` / `--negative` | `#17744a` / `#855400` / `#ad1f16` | Status, each with a `--pill-…-bg`        |
+| `--z1` … `--z7`, `--zN-ink`               | see `zones.ts`                    | Power zones as fill and as readable text |
+
+Inside `.ride-screen` the same names carry the dark values.
 
 ## Typography
 
-| Role      | Face                 | Size / line height | Notes                                      |
-| --------- | -------------------- | ------------------ | ------------------------------------------ |
-| HUD       | Barlow Condensed 700 | 88–148 / 0.85      | Power on the ride screen, `tabular-nums`   |
-| Display 1 | Barlow Condensed 700 | 48 / 0.95          | Uppercase. Overlays ("Ziel erreicht!")     |
-| Title     | Barlow Condensed 700 | 30 / 1             | Uppercase. Page `h1`                       |
-| Display 2 | Barlow Condensed 600 | 32 / 1             | Workout names, KPIs                        |
-| Section   | Barlow 600           | 17 / 1.3           | Card `h2`                                  |
-| Body      | Barlow 400           | 15 / 1.5           | UI text                                    |
-| Small     | Barlow 400           | 13 / 1.45          | Meta                                       |
-| Label     | Barlow 600           | 12, +0.08em, upper | Metric labels                              |
-| Mono      | system mono          | 12.5               | Only for BLE UUIDs, hex frames, room codes |
+**Commissioner Variable** everywhere: a humanist sans with the voice of road signs. Weight does the work: 850 for
+headlines, 750–800 for figures and section titles, 450 for text. Figures use `tabular-nums`. The ride screen keeps
+Barlow Condensed for its big numbers.
 
 ## Space & shape
 
-- Spacing scale: 4 · 8 · 12 · 16 · 24 · 32 · 48. Gutter 16, card padding 20–24, gap between sections 24–48.
-- Controls are 40 px high. Ride-screen targets are at least 44 px.
-- Radius: 8 for inputs and inner rows, 14 for cards and panels, pill for buttons and chips.
-- No shadows, gradients or blur on resting cards. Elevation is a lightness step.
+- Spacing scale: 4, 8, 12, 16, 24, 32, 48. Page width 1240 px. Everything is left-aligned.
+- Controls are at least 44 px high. Radius 6 for controls and 8 for panels, like sheet-metal signs; pictures have
+  square corners. No shadows and no decorative gradients (a white veil keeps text on the sky readable).
 
 ## Components
 
-- **Buttons:** `primary` (cream, the main action on a page), `go` (red, **only** starts a ride, at most once
-  per screen), default outline, `ghost`, `danger`. All are pills with an 80 ms press scale.
-- **Badges/pills:** `ok`, `warn`, `err` on their wash colour, plus a neutral style.
-- **Zone badge:** `Z4 Threshold` on the zone colour. Always the number and the name, never colour alone.
-- **Metric:** uppercase label, condensed value, muted unit.
-- **Panels over 3D:** `--hud-bg`, radius 14, no blur.
+- **Sign** (`site/Sign.tsx`): the red arrow with its painted white line. Starts a ride.
+- **Signpost** (`site/RouteStage.tsx`): arms on a pole to choose the route; the chosen arm is red.
+- **Stage** / **route tile**: picture with the profile edge (`site/ProfileEdge.tsx`); the edge changes shape when the
+  route changes.
+- **Buttons:** `primary` (red), default outline, `ghost`, `danger`.
+- **Zone badge:** `Z4 Schwelle` on the zone colour. Always number and name, never colour alone.
 
 ## Motion
 
@@ -100,22 +83,20 @@ the road line, the pulses and the confetti, and celebrations become a plain toas
 
 ## Playful moments
 
-| Moment             | Trigger                                        | Behaviour                                                                       |
-| ------------------ | ---------------------------------------------- | ------------------------------------------------------------------------------- |
-| **Road line**      | Riding                                         | Dashed line under the HUD rolls with virtual speed                              |
-| **Heat pulse**     | Power in Z6/Z7                                 | The zone badge pulses with a soft ring                                          |
-| **Heart & crank**  | HR and cadence present                         | Icons beat and turn at the real bpm and rpm                                     |
-| **Gipfel-Fähnli**  | Reaching the top of a climb, or a higher FTP   | A Swiss flag goes up with a spring and red/white confetti                       |
-| **Hopp Hopp!**     | A friend sends a cowbell in a group ride (`H`) | A toast at the screen edge with a ringing bell, gone after 3 s                  |
-| **Kilometerstein** | Home page                                      | Week as milestone stones: ridden days are cream, today has a dashed red outline |
-| **Final seconds**  | Last 3 s of a workout interval                 | The countdown turns red-ink and blinks                                          |
+| Moment            | Trigger                                        | Behaviour                                                                           |
+| ----------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------- |
+| **Road line**     | Riding                                         | Dashed line under the HUD rolls with virtual speed                                  |
+| **Heat pulse**    | Power in Z6/Z7                                 | The zone badge pulses with a soft ring                                              |
+| **Heart & crank** | HR and cadence present                         | Icons beat and turn at the real bpm and rpm                                         |
+| **Gipfel-Fähnli** | Reaching the top of a climb, or a higher FTP   | A Swiss flag goes up with a spring and red/white confetti                           |
+| **Hopp Hopp!**    | A friend sends a cowbell in a group ride (`H`) | A toast at the screen edge with a ringing bell, gone after 3 s                      |
+| **Wochenbalken**  | Home page                                      | The week as seven bars, one per day, as high as the kilometres ridden; today is red |
+| **Final seconds** | Last 3 s of a workout interval                 | The countdown turns red-ink and blinks                                              |
 
 ## Do / Don't
 
-Do: use tabular numbers wherever digits change · show a zone's colour together with its label · one red
-button per screen · `--red-ink` for red text · aria-live for interval and cheer messages · SVG icons with a
-2 px stroke · honour reduced motion.
+Do: use tabular figures wherever digits change; show a zone's colour together with its label; check every page at
+360 px, 820 px and 1280 px; keep contrast at 4.5 : 1 or more; honour reduced motion.
 
-Don't: tween live values · celebrate in the middle of an interval · use shadows, gradients or blur on
-resting cards · use emoji as icons · use a rainbow outside the zone scale · animate width or height · rely
-on hover-only affordances on the ride screen.
+Don't: add a second accent; put text on a busy part of a picture; tween live values; celebrate in the middle of an
+interval; use emoji as icons; rely on hover on the ride screen.

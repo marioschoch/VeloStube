@@ -37,13 +37,13 @@ export function TrimMap({ points, cum, startM, endM, height = 300 }: Props) {
     const cut = { color: '#8a8680', weight: 4, opacity: 0.9, dashArray: '6 6' };
     const head = L.polyline([], cut).addTo(map);
     const tail = L.polyline([], cut).addTo(map);
-    const kept = L.polyline([], { color: '#e2372a', weight: 4, opacity: 0.95 }).addTo(map);
+    const kept = L.polyline([], { color: '#d52b1e', weight: 4, opacity: 0.95 }).addTo(map);
     const marker = (fill: string) =>
       L.circleMarker(all[0]!, { radius: 7, color: '#fff', weight: 2, fillColor: fill, fillOpacity: 1 }).addTo(
         map,
       );
     const a = marker('#3fc07a');
-    const b = marker('#e2372a');
+    const b = marker('#d52b1e');
     map.fitBounds(L.polyline(all).getBounds(), { padding: [16, 16] });
     layers.current = { map, kept, head, tail, a, b };
     return () => {

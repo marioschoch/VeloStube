@@ -3,6 +3,10 @@ import { setInitialFtp } from '@/store/ftp';
 import { useSettings } from '@/store/settings';
 import { FTP_MAX, FTP_MIN, isValidFtp } from '@/store/settingsModel';
 import { fmtNumber, useT } from '@/ui/i18n';
+import { DEFAULT_ROUTE_ID } from '@/routes/library';
+import { ConnectWithStrava } from '@/ui/components/AccountCard';
+import { Brand } from '@/ui/components/Brand';
+import { pictureOf } from '@/ui/site/pictures';
 
 /** First start: the one and only time the rider types their FTP (afterwards only FTP tests change it). */
 export function OnboardingPage() {
@@ -20,7 +24,7 @@ export function OnboardingPage() {
   return (
     <main className="onboarding" data-testid="onboarding">
       <div className="onboarding-art">
-        <img src="/icons/icon-512.png" alt="VeloStube" width={360} height={360} />
+        <img src={pictureOf(DEFAULT_ROUTE_ID).large} alt="" />
       </div>
       <form
         className="onboarding-form"
@@ -31,6 +35,7 @@ export function OnboardingPage() {
           await setInitialFtp(w, Number.isFinite(m) ? m : undefined);
         }}
       >
+        <Brand />
         <h1>{t('onboarding.title')}</h1>
         <p className="lead">{t('onboarding.lead')}</p>
         <p className="once">{t('onboarding.once')}</p>
@@ -58,15 +63,17 @@ export function OnboardingPage() {
           </label>
         </div>
         <p className="hint">
-          {wkg !== null ? (
-            <span className="wkg">{t('onboarding.wkg', { wkg: fmtNumber(wkg, 2) })} · </span>
-          ) : null}
+          {wkg !== null ? <b className="wkg">{t('onboarding.wkg', { wkg: fmtNumber(wkg, 2) })}. </b> : null}
           {touched && !valid ? t('onboarding.invalid', { min: FTP_MIN, max: FTP_MAX }) : t('onboarding.hint')}
         </p>
         <div>
           <button className="primary big" type="submit" data-testid="onboarding-submit">
             {t('onboarding.submit')}
           </button>
+        </div>
+        <div className="onboarding-login">
+          <p>{t('onboarding.login')}</p>
+          <ConnectWithStrava />
         </div>
       </form>
     </main>

@@ -1,3 +1,4 @@
+import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { db } from '@/db/db';
 import { discardRecovered, getRecoverable, saveRecovered } from '@/ride/manager';
@@ -7,11 +8,14 @@ import { useSettings } from '@/store/settings';
 import { useAccount } from '@/store/account';
 import { resolveDisplayName } from '@/store/settingsModel';
 import type { RideRecord } from '@/ride/model';
-import { fmtDuration, fmtNumber, useT } from '@/ui/i18n';
+import { fmtDuration, fmtNumber, useLanguage, useT } from '@/ui/i18n';
 import { useAsync } from '@/ui/useAsync';
 import { TodayCard } from '@/ui/components/TodayCard';
 import { FirstStepsCard } from '@/ui/components/FirstStepsCard';
-import { ElevationProfile } from '@/ui/components/ElevationProfile';
+import { factsOf } from '@/ui/site/profile';
+import { RouteFactsRow, RouteStage } from '@/ui/site/RouteStage';
+import { RouteTile } from '@/ui/site/RouteTile';
+import { SignLink } from '@/ui/site/Sign';
 
 /** Monday 00:00 of the current week (local time). */
 function weekStart(now = new Date()): number {
@@ -43,15 +47,16 @@ function weekTotals(rides: RideRecord[]): Week {
   return w;
 }
 
-/** Weekdays (0 = Monday) with at least one ride since Monday — the "Kilometerstein" stones. */
-function riddenDays(rides: RideRecord[]): Set<number> {
+/** Kilometres per weekday (0 = Monday) since Monday; 0 = not ridden. */
+function kmPerDay(rides: RideRecord[]): number[] {
   const from = weekStart();
-  const days = new Set<number>();
+  const km = new Array<number>(7).fill(0);
   for (const r of rides) {
     if (r.deleted || r.startedAt < from) continue;
-    days.add((new Date(r.startedAt).getDay() + 6) % 7);
+    // a very short ride still counts as a day on the bike
+    km[(new Date(r.startedAt).getDay() + 6) % 7]! += Math.max(0.1, r.summary.distanceM / 1000);
   }
-  return days;
+  return km;
 }
 
 /** Two-letter weekday labels, Monday first (2024-01-01 was a Monday). */
@@ -69,9 +74,22 @@ function fmtHours(sec: number): string {
   return `${h}:${String(m).padStart(2, '0')}`;
 }
 
+const SIGNS = 4;
+const LAST_ROUTE_KEY = 'velostube.stageRoute';
+
+function lastRoute(): string | null {
+  try {
+    return localStorage.getItem(LAST_ROUTE_KEY);
+  } catch {
+    return null;
+  }
+}
+
 export function HomePage() {
   const t = useT();
   const nav = useNavigate();
+  const lang = useLanguage();
+  const locale = lang === 'en' ? 'en-GB' : 'de-CH';
   const localName = useSettings((s) => s.settings.displayName);
   const accountName = useAccount((s) => s.me?.name);
   const name = resolveDisplayName(localName, accountName);
@@ -80,210 +98,180 @@ export function HomePage() {
     async () => (await db.rides.orderBy('startedAt').reverse().limit(60).toArray()).filter((r) => !r.deleted),
     [],
   );
-  const { data: featured } = useAsync(async () => {
-    const all = await listRoutes();
-    return all.find((r) => r.meta.builtin) ?? all[0] ?? null;
-  }, []);
+  const { data: routes } = useAsync(() => listRoutes(), []);
+  const facts = useMemo(() => (routes ?? []).slice(0, SIGNS).map(factsOf), [routes]);
+  const [chosen, setChosen] = useState(lastRoute);
+  const selected = facts.find((f) => f.id === chosen) ?? facts[0];
   const week = weekTotals(rides ?? []);
-  const ridden = riddenDays(rides ?? []);
+  const days = kmPerDay(rides ?? []);
+  const longestDay = Math.max(20, ...days);
   const todayIdx = (new Date().getDay() + 6) % 7;
-  const lang = useSettings((s) => s.settings.language);
-  const longest = featured?.climbs.reduce<(typeof featured.climbs)[number] | null>(
-    (best, c) => (!best || c.lengthM > best.lengthM ? c : best),
-    null,
-  );
-  const today = new Date().toLocaleDateString('de-CH', { weekday: 'long', day: 'numeric', month: 'long' });
+  const today = new Date().toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
+
+  function choose(id: string) {
+    setChosen(id);
+    try {
+      localStorage.setItem(LAST_ROUTE_KEY, id);
+    } catch {
+      /* ignore */
+    }
+  }
 
   return (
-    <div className="grid" style={{ gap: 24 }}>
-      <div className="title-row">
-        <div>
-          <h1>{t('home.title', { name: name ? ` ${name}` : '' })}</h1>
-          <p className="sub">
-            {today} ·{' '}
-            {week.rides === 0
-              ? t('home.weekNone')
-              : t('home.weekSome', { n: week.rides, time: fmtHours(week.sec) })}
-          </p>
+    <div className="hub">
+      {selected ? (
+        <>
+          <RouteStage routes={facts} selected={selected} onSelect={choose}>
+            <h1>{t('home.title', { name: name ? ` ${name}` : '' })}</h1>
+            <p>{today}</p>
+          </RouteStage>
+          <div className="wrap" data-testid="featured-route">
+            <RouteFactsRow route={selected}>
+              <div className="route-facts-go">
+                <Link to="/fahren" data-testid="quick-free">
+                  {t('home.chooseAll')}
+                </Link>
+                <SignLink to={`/fahren?route=${encodeURIComponent(selected.id)}`} testId="featured-ride">
+                  {t('home.go')}
+                </SignLink>
+              </div>
+            </RouteFactsRow>
+          </div>
+        </>
+      ) : (
+        <div className="stage" />
+      )}
+
+      <div className="wrap hub-body">
+        {recoverable && (
+          <div className="notice warn spread" data-testid="recovery-banner">
+            <span>
+              {t('home.recover')} ({fmtDuration(recoverable.samples.length)},{' '}
+              {new Date(recoverable.startedAt).toLocaleString(locale)})
+            </span>
+            <div className="row">
+              <button
+                className="primary"
+                onClick={async () => {
+                  await resumeRide(recoverable, await getCourse(recoverable.routeId));
+                  nav('/fahren/live');
+                }}
+                data-testid="recovery-resume"
+              >
+                {t('home.recoverResume')}
+              </button>
+              <button
+                onClick={async () => {
+                  const r = await saveRecovered(recoverable);
+                  nav(`/fahrten/${r.id}`);
+                }}
+                data-testid="recovery-save"
+              >
+                {t('home.recoverSave')}
+              </button>
+              <button
+                className="ghost"
+                onClick={async () => {
+                  await discardRecovered();
+                  reload();
+                }}
+              >
+                {t('home.recoverDiscard')}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {rides && <FirstStepsCard hasRides={rides.length > 0} />}
+
+        <section className="week-summary" aria-labelledby="week-title" data-testid="week-kpis">
+          <div>
+            <h2 id="week-title">{t('home.weekLabel')}</h2>
+            {week.rides === 0 ? (
+              <p className="dim">{t('home.weekEmpty')}</p>
+            ) : (
+              <dl>
+                <div>
+                  <dt>{t('home.kpiTime')}</dt>
+                  <dd>{fmtHours(week.sec)} h</dd>
+                </div>
+                <div>
+                  <dt>{t('home.kpiDistance')}</dt>
+                  <dd>{fmtNumber(week.km, 1)} km</dd>
+                </div>
+                <div>
+                  <dt>{t('home.kpiClimb')}</dt>
+                  <dd>{fmtNumber(week.climb)} m</dd>
+                </div>
+                <div>
+                  <dt>{t('home.kpiTss')}</dt>
+                  <dd>{fmtNumber(week.tss)}</dd>
+                </div>
+              </dl>
+            )}
+          </div>
           <div
-            className="streak"
+            className={`week-days${week.rides > 0 ? ' ridden' : ''}`}
             role="img"
-            aria-label={t('fun.weekStones', { n: ridden.size })}
+            aria-label={t('fun.weekStones', { n: days.filter((k) => k > 0).length })}
             data-testid="week-stones"
           >
             {stoneLabels(lang).map((d, i) => (
-              <span
-                key={i}
-                className={`${ridden.has(i) ? 'on' : ''}${i === todayIdx ? ' today' : ''}`}
-                aria-hidden="true"
-              >
+              <span key={i} className={i === todayIdx ? 'today' : ''} aria-hidden="true">
+                <small>{days[i]! > 0 ? fmtNumber(days[i]!) : ''}</small>
+                <i
+                  className={days[i]! > 0 ? 'on' : ''}
+                  style={{ height: days[i]! > 0 ? Math.round(8 + (days[i]! / longestDay) * 92) : 3 }}
+                />
                 {d}
               </span>
             ))}
           </div>
-        </div>
-        <div className="row">
-          <Link className="btn ghost" to="/workouts">
-            {t('home.workout')}
-          </Link>
-          <Link className="btn ghost" to="/gruppenfahrt">
-            {t('home.group')}
-          </Link>
-          <Link className="btn primary" to="/fahren" data-testid="quick-free">
-            {t('home.freeRide')}
-          </Link>
-        </div>
-      </div>
-
-      {recoverable && (
-        <div className="notice warn spread" data-testid="recovery-banner">
-          <span>
-            {t('home.recover')} ({fmtDuration(recoverable.samples.length)},{' '}
-            {new Date(recoverable.startedAt).toLocaleString('de-CH')})
-          </span>
-          <div className="row">
-            <button
-              className="primary"
-              onClick={async () => {
-                await resumeRide(recoverable, await getCourse(recoverable.routeId));
-                nav('/fahren/live');
-              }}
-              data-testid="recovery-resume"
-            >
-              {t('home.recoverResume')}
-            </button>
-            <button
-              onClick={async () => {
-                const r = await saveRecovered(recoverable);
-                nav(`/fahrten/${r.id}`);
-              }}
-              data-testid="recovery-save"
-            >
-              {t('home.recoverSave')}
-            </button>
-            <button
-              className="ghost"
-              onClick={async () => {
-                await discardRecovered();
-                reload();
-              }}
-            >
-              {t('home.recoverDiscard')}
-            </button>
-          </div>
-        </div>
-      )}
-
-      <section className="kpis" aria-label={t('home.weekLabel')} data-testid="week-kpis">
-        <div>
-          <div className="k-label">{t('home.kpiTime')}</div>
-          <div className="k-value">
-            {fmtHours(week.sec)}
-            <small>h</small>
-          </div>
-          <div className="k-note">{t('home.sinceMonday')}</div>
-        </div>
-        <div>
-          <div className="k-label">{t('home.kpiDistance')}</div>
-          <div className="k-value">
-            {fmtNumber(week.km, 1)}
-            <small>km</small>
-          </div>
-          <div className="k-note">{t('home.kpiRides', { n: week.rides })}</div>
-        </div>
-        <div>
-          <div className="k-label">{t('home.kpiClimb')}</div>
-          <div className="k-value">
-            {fmtNumber(week.climb)}
-            <small>m</small>
-          </div>
-          <div className="k-note">{t('home.sinceMonday')}</div>
-        </div>
-        <div>
-          <div className="k-label">{t('home.kpiTss')}</div>
-          <div className="k-value">{fmtNumber(week.tss)}</div>
-          <div className="k-note">{t('home.sinceMonday')}</div>
-        </div>
-      </section>
-
-      {rides && <FirstStepsCard hasRides={rides.length > 0} />}
-
-      <div className="home-grid" style={{ alignItems: 'start' }}>
-        <div className="span-7">
-          <TodayCard />
-        </div>
-        <section className="card span-5" aria-labelledby="last-rides">
-          <div className="panel-head">
-            <h2 id="last-rides">{t('home.lastRides')}</h2>
-            <Link to="/fahrten">{t('home.viewAll')}</Link>
-          </div>
-          {!rides || rides.length === 0 ? (
-            <p className="empty-line">{t('home.noRides')}</p>
-          ) : (
-            <div className="row-cards">
-              {rides.slice(0, 4).map((r) => (
-                <Link key={r.id} className="row-card" to={`/fahrten/${r.id}`}>
-                  <div style={{ minWidth: 0 }}>
-                    <div className="t">{r.name}</div>
-                    <div className="s">
-                      {new Date(r.startedAt).toLocaleDateString('de-CH')} ·{' '}
-                      {fmtDuration(r.summary.durationSec)}
-                    </div>
-                  </div>
-                  <div className="v">
-                    <div>{fmtNumber(r.summary.distanceM / 1000, 1)} km</div>
-                    <div className="s">{fmtNumber(r.summary.tss)} TSS</div>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          )}
         </section>
 
-        {featured && (
-          <section
-            className="card span-12 route-feature"
-            aria-labelledby="featured-route"
-            data-testid="featured-route"
-          >
-            <div className="panel-head" style={{ marginBottom: 0 }}>
-              <h2 id="featured-route">{featured.meta.name}</h2>
-              <Link to={`/routen?route=${encodeURIComponent(featured.id)}`}>{t('home.routeDetails')}</Link>
+        <div className="hub-columns">
+          <TodayCard />
+          <section aria-labelledby="last-rides">
+            <div className="panel-head">
+              <h2 id="last-rides">{t('home.lastRides')}</h2>
+              {!!rides?.length && <Link to="/fahrten">{t('home.viewAll')}</Link>}
             </div>
-            <div className="spread" style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>
-              <div className="facts">
-                <div>
-                  <b>{fmtNumber(featured.meta.distanceM / 1000, 1)} km</b>
-                  <small>{t('home.routeDistance')}</small>
-                </div>
-                <div>
-                  <b>{fmtNumber(featured.meta.ascentM)} m</b>
-                  <small>{t('home.routeAscent')}</small>
-                </div>
-                <div>
-                  <b>{fmtNumber(Math.max(...featured.points.map((p) => p.y)))} m ü. M.</b>
-                  <small>{t('home.routeTop')}</small>
-                </div>
-                {longest && (
-                  <div>
-                    <b>
-                      {fmtNumber(longest.lengthM / 1000, 1)} km · Ø {fmtNumber(longest.avgGradePct, 1)} %
-                    </b>
-                    <small>{t('home.routeClimb')}</small>
-                  </div>
-                )}
-              </div>
-              <Link
-                className="btn"
-                to={`/fahren?route=${encodeURIComponent(featured.id)}`}
-                data-testid="featured-ride"
-              >
-                {t('home.featuredCta')}
-              </Link>
-            </div>
-            <ElevationProfile route={featured} showAhead={false} height={120} />
+            {!rides || rides.length === 0 ? (
+              <p className="empty-line">{t('home.noRides')}</p>
+            ) : (
+              <ul className="ride-list">
+                {rides.slice(0, 4).map((r) => (
+                  <li key={r.id}>
+                    <Link to={`/fahrten/${r.id}`}>
+                      <strong>{r.name}</strong>
+                      <span>{fmtNumber(r.summary.distanceM / 1000, 1)} km</span>
+                      <small>
+                        {new Date(r.startedAt).toLocaleDateString(locale, {
+                          weekday: 'short',
+                          day: 'numeric',
+                          month: 'long',
+                        })}
+                      </small>
+                      <small>{fmtDuration(r.summary.durationSec)}</small>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
-        )}
+        </div>
+
+        <section aria-labelledby="hub-routes">
+          <div className="panel-head">
+            <h2 id="hub-routes">{t('home.routes')}</h2>
+            <Link to="/routen">{t('home.importGpx')}</Link>
+          </div>
+          <div className="route-tiles">
+            {(routes ?? []).slice(0, 6).map((r) => (
+              <RouteTile key={r.id} route={r} />
+            ))}
+          </div>
+        </section>
       </div>
     </div>
   );

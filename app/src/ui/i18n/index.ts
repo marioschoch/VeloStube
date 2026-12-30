@@ -1,6 +1,8 @@
 import { de, type MessageKey } from './de';
 import { en } from './en';
 import { useSettings } from '@/store/settings';
+import { needsFtp } from '@/store/settingsModel';
+import { useGuestLanguage } from '@/store/guestLanguage';
 
 export type Language = 'de' | 'en';
 export type { MessageKey };
@@ -15,9 +17,17 @@ export function translate(lang: Language, key: MessageKey, params?: Record<strin
   );
 }
 
+/** Current UI language: the rider's setting, or a visitor's choice as long as there is no profile yet. */
+export function useLanguage(): Language {
+  const guest = useGuestLanguage((s) => s.language);
+  const isGuest = useSettings((s) => needsFtp(s.settings));
+  const own = useSettings((s) => s.settings.language);
+  return isGuest ? (guest ?? own) : own;
+}
+
 /** Hook: returns a translate function bound to the current UI language. */
 export function useT(): (key: MessageKey, params?: Record<string, string | number>) => string {
-  const lang = useSettings((s) => s.settings.language);
+  const lang = useLanguage();
   return (key, params) => translate(lang, key, params);
 }
 

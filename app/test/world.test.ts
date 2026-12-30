@@ -1,15 +1,22 @@
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { loadBuiltinRoute } from '@/routes/builtin/load';
+import { RouteCourse } from '@/routes/course';
 import { buildRoute } from '@/routes/pipeline';
 import type { ProcessedRoute } from '@/routes/model';
 import { FpsMeter } from '@/world/fps';
+import { Obstacles } from '@/world/obstacles';
+import { CoursePath } from '@/world/path';
+import { PAVED, Place } from '@/world/place';
+import { plantsJob } from '@/world/plants';
 import { coarseIndex } from '@/world/propkit';
 import { KEEP_BEHIND_M } from '@/world/quality';
 import { analyseCourse, wantedChunks } from '@/world/retrace';
 import { JobQueue } from '@/world/stream';
 import { syntheticTerrain } from '@/world/synth';
-import { COVER } from '@/world/terrain/data';
-import { TerrainSampler } from '@/world/terrain/sampler';
+import { COVER, inflateTerrain } from '@/world/terrain/data';
+import { ROAD_HALF, TerrainSampler } from '@/world/terrain/sampler';
 import { autoWeather } from '@/world/weather';
 
 /** Somewhere outside Switzerland: hilly, winding, 12 km. */
@@ -71,6 +78,50 @@ describe('landscape for imported routes', () => {
     expect(seen.has(COVER.forest)).toBe(true);
     expect(seen.size).toBeGreaterThanOrEqual(3);
     expect(t.buildings.length).toBeGreaterThan(20);
+  });
+});
+
+describe('plants beside the road', () => {
+  it('leave the pavement free wherever the road is drawn with one', async () => {
+    const route = await loadBuiltinRoute('builtin-zugersee')!;
+    const file = new URL('../src/routes/builtin/zugersee.terrain.bin', import.meta.url);
+    const data = await inflateTerrain(new Uint8Array(readFileSync(file)));
+    const sampler = new TerrainSampler(data, route);
+    const layout = analyseCourse(route);
+    const path = new CoursePath(new RouteCourse(route), layout);
+    const { originE, originN } = route.meta;
+    const place = new Place(
+      path,
+      layout,
+      sampler,
+      new Obstacles(data.buildings),
+      (e, n) => sampler.height(e, n),
+      originE,
+      originN,
+      7,
+    );
+    let inTown = 0;
+    let onPavement = 0;
+    for (let d = 0; d < 9000; d += 50) {
+      const job = plantsJob(place, d, d + 50, 20, 12);
+      let r = job.next();
+      while (!r.done) r = job.next();
+      for (const plant of r.value) {
+        // the road where the plant stands
+        let best = Infinity;
+        let town = 0;
+        for (let k = d - 5; k <= d + 55; k += 0.5) {
+          const c = path.pose(k);
+          const dist = Math.hypot(c.x - plant.x, c.z - plant.z);
+          if (dist < best) [best, town] = [dist, place.town(c.x, c.z)];
+        }
+        if (town <= 0.35) continue;
+        inTown++;
+        if (best < ROAD_HALF + PAVED) onPavement++;
+      }
+    }
+    expect(inTown).toBeGreaterThan(50);
+    expect(onPavement).toBe(0);
   });
 });
 

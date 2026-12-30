@@ -34,12 +34,12 @@ export function Chart({ x, series, height = 200, xIsSeconds = true, yLabel, test
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    // Stube & Strasse tokens (--muted, --rule); uPlot draws on canvas, so CSS variables can't be used directly.
+    // The light theme's --muted and --rule; uPlot draws on canvas, so CSS variables can't be used directly.
     const axisStyle = {
-      stroke: '#b5ada4',
-      font: '12px Barlow, system-ui, sans-serif',
-      grid: { stroke: '#2e2b29', width: 1 },
-      ticks: { stroke: '#2e2b29' },
+      stroke: '#535a61',
+      font: '13px "Commissioner Variable", system-ui, sans-serif',
+      grid: { stroke: '#dde2e5', width: 1 },
+      ticks: { stroke: '#dde2e5' },
     };
     const opts: uPlot.Options = {
       width: el.clientWidth || 600,

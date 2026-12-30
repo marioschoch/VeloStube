@@ -43,25 +43,18 @@ export const de = {
   'common.simulator': 'Simulator',
 
   'home.title': 'Grüezi{name}!',
-  'home.weekNone': 'diese Woche noch keine Fahrt',
-  'home.weekSome': 'diese Woche {n}× gefahren, {time} h',
   'home.weekLabel': 'Diese Woche',
   'home.kpiTime': 'Fahrzeit',
   'home.kpiDistance': 'Distanz',
   'home.kpiClimb': 'Höhenmeter',
   'home.kpiTss': 'Trainingsbelastung (TSS)',
-  'home.kpiRides': '{n} Fahrten seit Montag',
-  'home.sinceMonday': 'seit Montag',
   'home.viewAll': 'Alle anzeigen',
   'home.plan': 'Planen',
-  'home.routeDetails': 'Karte und Profil',
   'home.routeDistance': 'Distanz',
   'home.routeAscent': 'Aufstieg',
   'home.routeTop': 'höchster Punkt',
-  'home.routeClimb': 'längster Anstieg',
-  'home.featuredCta': 'Route fahren',
 
-  'onboarding.title': 'Willkommen – wie hoch ist deine FTP?',
+  'onboarding.title': 'Wie hoch ist deine FTP?',
   'onboarding.lead':
     'Die FTP (Functional Threshold Power) ist die Leistung, die du rund eine Stunde halten kannst. Workouts, Zonen und TSS richten sich danach.',
   'onboarding.once':
@@ -77,10 +70,7 @@ export const de = {
   'home.today': 'Heutiges Workout',
   'home.noToday': 'Für heute ist nichts geplant.',
   'home.startToday': 'Jetzt starten',
-  'home.quick': 'Schnellstart',
-  'home.freeRide': 'Freie Fahrt',
   'home.workout': 'Workout fahren',
-  'home.group': 'Gruppenfahrt',
   'home.lastRides': 'Letzte Fahrten',
   'home.noRides': 'Noch keine Fahrten.',
   'home.recover': 'Eine unterbrochene Fahrt wurde gefunden.',
@@ -90,9 +80,9 @@ export const de = {
 
   'first.title': 'Erste Schritte',
   'first.settings': 'FTP und Gewicht eingetragen',
-  'first.trainer': 'Trainer koppeln (Geräte)',
-  'first.ride': 'Erste Fahrt starten – Zugersee, Chasseral oder eigene GPX-Route',
-  'first.hint': 'Ohne Trainer zum Ausprobieren: Adresse mit ?sim=1 öffnen (Simulator).',
+  'first.trainer': 'Trainer koppeln',
+  'first.ride': 'Erste Fahrt starten',
+  'first.hint': 'Noch keinen Trainer? Probier es mit dem Simulator aus.',
   'first.dismiss': 'Ausblenden',
 
   'error.title': 'Da ist etwas schiefgelaufen.',
@@ -451,6 +441,56 @@ export const de = {
   'fun.cheerSend': 'Kuhglocke (H)',
   'fun.cheerYou': 'Du hast geläutet',
   'fun.weekStones': 'Diese Woche: {n} von 7 Tagen gefahren',
+
+  // landing page and hub
+  'nav.main': 'Hauptnavigation',
+  'nav.about': 'Über VeloStube',
+  'footer.sources':
+    'Landschaft und Karten: swisstopo. Fotos für Böden und Himmel: Poly Haven (CC0). VeloStube ist kostenlos und Open Source.',
+  'stage.choose': 'Strecke wählen',
+  'landing.title': 'Die Strasse kommt in die Stube.',
+  'landing.lead':
+    'Stell dein Velo auf den Smarttrainer und fahr um den Zugersee oder auf den Chasseral. Jede Steigung spürst du in den Beinen.',
+  'landing.start': 'Losfahren',
+  'landing.toHub': 'Zur Startseite',
+  'landing.ride.title': 'Du trittst, die Landschaft zieht vorbei.',
+  'landing.ride.text':
+    'Leistung, Kadenz und Puls stehen gross am Rand, damit du sie auch ausser Atem noch lesen kannst. Mit virtuellen Gängen schaltest du wie draussen.',
+  'landing.ride.alt': 'Fahrt am Zugersee mit Leistung, Kadenz, Tempo, Karte und Höhenprofil im Bild',
+  'landing.weather.title': 'Wie ist das Wetter heute?',
+  'landing.weather.text':
+    'Such es dir aus. Gegenwind bremst dich wie draussen, und auf nasser Strasse nimmst du die Kurven langsamer.',
+  'landing.weather.alt': 'Uferstrasse am Zugersee: {weather}',
+  'landing.own.title': 'Fahr deine eigene Runde.',
+  'landing.own.text':
+    'Lade die GPX-Datei deiner Hausstrecke hoch, und VeloStube baut daraus eine Welt mit Häusern, Wäldern, Feldern und Seen.',
+  'landing.own.data':
+    'In der Schweiz entsteht sie aus den Geländedaten von swisstopo. Im Ausland passt sich eine erfundene Landschaft deiner Strecke an.',
+  'landing.own.alt': 'Die Strecke rund um den Zugersee, von oben gezeichnet',
+  'landing.training.title': 'Trainiere mit Plan.',
+  'landing.training.text':
+    'Fertige Workouts rechnen mit deiner Schwellenleistung (FTP), und der Trainer hält die Wattzahl für dich. Eigene Workouts baust du im Editor oder lädst sie als ZWO-Datei.',
+  'landing.group.title': 'Hol deine Freunde dazu.',
+  'landing.group.text':
+    'Teile einen Link, und bis zu zehn Leute starten zusammen. Im Windschatten sparst du Kraft, und wer leidet, bekommt die Kuhglocke zu hören.',
+  'landing.need.title': 'Das brauchst du',
+  'landing.need.trainer': 'Einen Smarttrainer',
+  'landing.need.trainer.text': 'Wahoo KICKR, Tacx oder ein anderer mit FTMS über Bluetooth.',
+  'landing.need.computer': 'Einen Computer mit Chrome',
+  'landing.need.computer.text': 'VeloStube läuft im Browser. Du musst nichts installieren.',
+  'landing.need.extra': 'Wenn du willst: Pulsgurt und Zwift Cog',
+  'landing.need.extra.text':
+    'Der Pulsgurt zeigt deine Herzfrequenz. Mit dem Cog schaltest du virtuell durch alle Gänge.',
+  'landing.end.title': 'Dein Velo steht schon bereit?',
+  'landing.end.login':
+    'Du fährst schon mit? Melde dich an, dann sind deine Fahrten und Einstellungen wieder da.',
+  'ride.view': 'Ansicht',
+  'home.go': 'Losfahren',
+  'home.chooseAll': 'Strecke und Workout wählen',
+  'home.routes': 'Deine Strecken',
+  'home.importGpx': 'Eigene GPX-Strecke laden',
+  'home.weekEmpty': 'Diese Woche bist du noch nicht gefahren.',
+  'onboarding.login': 'Du fährst schon mit? Dann holt die Anmeldung deine FTP und deine Fahrten zurück.',
 } as const;
 
 export type MessageKey = keyof typeof de;

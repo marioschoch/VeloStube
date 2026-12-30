@@ -613,7 +613,8 @@ Computed locally from the interpolated positions (§9.4). Riders count only on t
 
 ### 14.2 Design and shortcuts
 
-- Dark theme. **Huge numbers** readable from 2–3 m on the bike. Large click targets.
+- Light theme with one accent (red); the ride screen is dark. **Huge numbers** readable from 2–3 m on the bike.
+  Large click targets.
 - Shortcuts:
   - Space: pause
   - ←/→: shift

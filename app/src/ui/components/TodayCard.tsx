@@ -27,7 +27,7 @@ export function TodayCard() {
   }, []);
 
   return (
-    <section className="card" data-testid="today-card" aria-labelledby="today-title">
+    <section data-testid="today-card" aria-labelledby="today-title">
       <div className="panel-head">
         <h2 id="today-title">{t('home.today')}</h2>
         <Link to="/kalender">{t('home.plan')}</Link>
@@ -38,11 +38,11 @@ export function TodayCard() {
             {t('home.noToday')}
           </p>
           <div className="row">
-            <Link className="btn" to="/fahren?workout=tpl-ramp-test">
-              {t('settings.rampTest')}
-            </Link>
-            <Link className="btn ghost" to="/workouts">
+            <Link className="btn" to="/workouts">
               {t('home.workout')}
+            </Link>
+            <Link className="btn ghost" to="/fahren?workout=tpl-ramp-test">
+              {t('settings.rampTest')}
             </Link>
           </div>
         </div>
@@ -50,7 +50,7 @@ export function TodayCard() {
         data.map(({ plan, workout }) => (
           <div key={plan.id} className="grid" style={{ gap: 12 }}>
             <div className="spread">
-              <strong style={{ fontSize: 18, fontWeight: 600 }}>{workout.name}</strong>
+              <strong>{workout.name}</strong>
               <span className="dim num">{fmtDuration(workoutStats(workout.steps, ftp).durationSec)}</span>
             </div>
             <WorkoutGraph steps={workout.steps} ftp={ftp} height={96} />
