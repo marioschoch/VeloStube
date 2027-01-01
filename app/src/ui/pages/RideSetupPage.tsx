@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { launchRide } from '@/ride/launch';
-import { usableMode } from '@/ride/mode';
 import { useSettings } from '@/store/settings';
 import { useDevices } from '@/store/devices';
 import { useRide, type StageView } from '@/store/ride';
@@ -25,7 +24,6 @@ export function RideSetupPage() {
   const [params] = useSearchParams();
   const settings = useSettings((s) => s.settings);
   const trainer = useDevices((s) => s.trainer);
-  const click = useDevices((s) => s.click);
   const { data: workouts } = useAsync(() => listWorkouts(), []);
   const [workoutId, setWorkoutId] = useState(params.get('workout') ?? '');
   const [routeId, setRouteId] = useState<string | null>(params.get('route'));
@@ -40,7 +38,7 @@ export function RideSetupPage() {
   const [stage, setStage] = useState<StageView>('3d');
   const workout = (workouts ?? []).find((w) => w.id === workoutId) ?? null;
 
-  const mode = usableMode(picked ?? (workout ? 'erg' : settings.freeRideMode), click);
+  const mode = picked ?? (workout ? 'erg' : settings.freeRideMode);
 
   async function go() {
     const course = await getCourse(routeId);
@@ -99,9 +97,7 @@ export function RideSetupPage() {
               data-testid="setup-mode"
             >
               <option value="sim">{t('mode.sim')}</option>
-              <option value="vs" disabled={click.state !== 'connected'}>
-                {t(click.state === 'connected' ? 'mode.vs' : 'mode.vsClick')}
-              </option>
+              <option value="vs">{t('mode.vs')}</option>
               <option value="erg">{t('mode.erg')}</option>
             </select>
           </label>

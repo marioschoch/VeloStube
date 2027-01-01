@@ -9,8 +9,9 @@ This file is the single source of truth. Claude Code: read all of it before writ
 ## 0. Goals and scope
 
 ### In scope
-- Control smart trainers over **Web Bluetooth** in **desktop Chrome**: Wahoo KICKR CORE (primary), Tacx (friends), any FTMS trainer.
-- **Zwift Click controllers** (the buttons bundled with the Zwift Cog) for **virtual shifting**, implemented in-app.
+- Control smart trainers over **Web Bluetooth**: every Wahoo and Tacx that speaks Bluetooth, any FTMS trainer or bike, and as many older brand protocols as possible (§4.1).
+- **Every device with a browser that can reach Bluetooth**: iPhone and iPad (Safari with the beacio extension, or Bluefy), Android, Windows, Mac, Linux (§4.7).
+- **Virtual shifting**, implemented in-app, for everyone: with a controller, the keyboard or on the screen (§5).
 - **Structured workouts**: editor, planner/calendar, ERG mode, fixed-watt or %FTP targets, built-in FTP tests, .zwo import/export.
 - **Free ride** on routes: imported **Swiss GPX** routes with swisstopo elevation, plus built-in real routes (Zugersee, Chasseral). Trainer resistance follows terrain.
 - **Simple 3D worlds** (Three.js) with a few procedural Swiss-style landmarks.
@@ -19,7 +20,7 @@ This file is the single source of truth. Claude Code: read all of it before writ
 
 ### Out of scope (do not build)
 - Garmin Connect integration. Mario records in parallel on his Garmin Edge.
-- Safari/iOS support, ANT+ USB sticks, native apps.
+- ANT+, native apps, trainers that only speak ANT+ or need a cable.
 - Public sign-up, payments, more than ~10 users.
 - Photorealistic terrain or aerial imagery.
 
@@ -35,6 +36,7 @@ This file is the single source of truth. Claude Code: read all of it before writ
 | Tacx (friends) | Current models: FTMS. Older models: FE-C over BLE. |
 | BLE HR strap | Optional, standard Heart Rate service. |
 | Garmin Edge | Records in parallel as a passive power/HR display only, never as trainer controller. The app must not assume it is the only BLE client. |
+| Phones and tablets | iPhone/iPad (iOS 18+ for beacio) and Android; the whole ride can be controlled by touch. |
 | Dev machine | **Intel Mac**, Chrome. The app must hold ~60 fps at 1080p on Intel integrated graphics with the "low" preset. |
 
 Web Bluetooth requires a secure context: `localhost` in dev, HTTPS in production.
@@ -101,7 +103,7 @@ type TrainerData = {
 type SimParams = { gradePct: number; crr: number; cwKgPerM: number; windMps: number };
 
 interface Trainer {
-  readonly kind: 'ftms' | 'fec' | 'wahoo-legacy' | 'sim';
+  readonly kind: 'ftms' | 'fec' | 'wahoo-legacy' | 'elite' | 'kinetic' | 'cycleops' | 'bkool' | 'echelon' | 'readonly' | 'sim';
   readonly name: string;
   connect(): Promise<void>;
   disconnect(): Promise<void>;
@@ -109,11 +111,15 @@ interface Trainer {
   onConnectionChange(cb: (connected: boolean) => void): () => void;
   setErg(watts: number): Promise<void>;
   setSim(p: SimParams): Promise<void>;
-  readonly caps: { erg: boolean; sim: boolean; powerRange?: [number, number] };
+  setLevel?(fraction: number): Promise<void>; // resistance 0…1
+  readonly caps: { erg: boolean; sim: boolean; level?: boolean; powerRange?: [number, number] };
 }
 ```
 
-- **Detection order** after pairing: FTMS service `0x1826` → FTMS. Otherwise the FE-C service → FE-C. Otherwise the Wahoo legacy characteristic → Wahoo legacy.
+- **Detection order** after pairing: FTMS service `0x1826` → FE-C service → Wahoo legacy characteristic → brand protocols (Bkool, Elite, Kinetic, CycleOps, Echelon) → read-only (power or speed/cadence service, no brake). If setting one up fails, or it can't control the brake, the next one is tried. Brand protocols are marked as unconfirmed in the UI until someone rode with one.
+- **Conversion** (`trainer/controller.ts`, `trainer/translate.ts`): a brake knows some of power, slope and level. What it lacks is converted from what it knows, adjusted once a second from the measured power and cadence. So every workout, hill and virtual gear works on every controllable trainer. Setting *trainer control* restricts this to one way, for trainers that claim more than they can do. A command a trainer refuses as unsupported is not sent again.
+- **Live values**: power from the trainer or the power meter (setting); cadence from a cadence sensor, else trainer, else power meter; speed from the trainer, else a speed sensor. Without any power measurement the power is estimated from the speed and shown as an estimate.
+- **GATT operations** run one at a time per device (browsers reject overlapping ones). Connecting is tried three times.
 - **Write queue**: at most one outstanding control-point write. Wait for the response/indication, then send. Coalesce, so only the latest pending command of each type is kept. Rate limits: sim/grade updates max 4 Hz, ERG target on change, max 2 Hz.
 - **Reconnect**: on `gattserverdisconnected`, retry with backoff (1, 2, 4, 8 s, then every 10 s). The ride keeps running. After reconnect, re-request control and re-apply the last mode and target. Use `navigator.bluetooth.getDevices()` for remembered devices when available (it may need a Chrome flag; document this). Otherwise show a one-click "reconnect" button.
 - **Cadence fallback**: if the trainer data has no cadence, derive it from Cycling Power crank revolution data.
@@ -173,11 +179,20 @@ Use Wahoo's proprietary trainer characteristic (`a026e005-0a7d-4ab3-97fa-f1500f9
 - Write arbitrary hex to any characteristic.
 - This is the main tool for verifying protocols on real hardware and for the Zwift Click work.
 
+### 4.7 Browsers and devices
+
+- Windows, Mac, Linux, Android: Chrome or Edge. Linux needs a Chrome flag.
+- iPhone and iPad have no Web Bluetooth of their own: Safari with the free **beacio** extension (iOS 18+), or the free browser **Bluefy**. Neither works in a Home Screen web app, so the app must not ask to be added there (no `apple-mobile-web-app-capable`).
+- The Devices page shows the steps for the platform it runs on, and notices when Bluetooth becomes available.
+
 ---
 
-## 5. Zwift Click and virtual shifting
+## 5. Controllers and virtual shifting
 
-### 5.1 Click input
+### 5.1 Controller input
+
+- Supported: Zwift Click, Click V2, Play and Ride, Elite Square, Cycplus BC2, ThinkRider VS200, OpenBikeControl, the buttons of the Wahoo KICKR BIKE, and gamepads (Gamepad API). Two can be paired at once (Play and Click V2 are two devices). Each has a default mapping.
+- **On screen**: + and − at the gear number, and on touch screens also pause, lap, camera, skip and ±5 W.
 
 - The Click uses Zwift's proprietary BLE protocol. Do not rely on Zwift's trainer-firmware virtual shifting. Our shifting runs in-app over FTMS/FE-C (§6.3), so it works on Tacx too.
 - References: `ajchellew/zwiftplay` (protocol notes), `jonasbark/swiftcontrol` (BikeControl), `pymmog/virtual-cog` (Click handshake including ECDH + AES-CCM), `cagnulein/qdomyos-zwift`. Treat these as protocol documentation. **Write our own implementation**; don't copy GPL/AGPL code.
@@ -197,7 +212,6 @@ Use Wahoo's proprietary trainer characteristic (`a026e005-0a7d-4ab3-97fa-f1500f9
   - Skip interval, pause, lap, camera
 - **Keyboard fallback is always on**: `←`/`→` shift, `↑`/`↓` ERG ±5 W. The app must be fully usable before the Click works.
 - Debounce buttons (~30 ms). Auto-repeat while held (first repeat after 400 ms, then every 150 ms).
-- This is the **highest-risk feature**. If the handshake can't be completed blind, build everything else, leave the Click module behind a flag, and write precise sniffing steps into `HARDWARE_TESTS.md`.
 
 ### 5.2 Virtual gears
 
@@ -241,9 +255,9 @@ Integrate at 20 Hz:
 
 Send grade = road grade × **trainer difficulty** (default 50 %, configurable 0–100 %). For negative grades, apply the difficulty as well. Also send crr and cw (cw ≈ ½·ρ·CdA).
 
-### 6.3 Virtual shifting (VS) mode — for riders with Cog + Click
+### 6.3 Virtual shifting (VS) mode
 
-The default mode is SIM. VS can only be chosen while a Zwift Click is connected.
+The default mode is SIM. VS can always be chosen; on trainers without a slope mode strategy B is used.
 
 Goal: at a given cadence, the pedal resistance should feel like riding in virtual gear `r_v` on the current road.
 
@@ -605,7 +619,7 @@ Computed locally from the interpolated positions (§9.4). Riders count only on t
 ### 14.1 Pages
 
 - **Start**: today's planned workout, quick actions (free ride, workout, group ride), last rides
-- **Geräte**: pairing for trainer, HR, Click; status and battery where available; button mapping
+- **Geräte**: pairing for trainer, power meter, cadence, speed, HR and two controllers; status and battery where available; button mapping
 - **Fahren**: route or workout selection, then the ride screen
 - **Ride screen / HUD**:
   - Power (3 s average), cadence, HR, speed, distance, elevation, time, gear (VS)

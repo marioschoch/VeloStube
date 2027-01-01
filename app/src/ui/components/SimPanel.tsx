@@ -144,6 +144,10 @@ export function SimPanel({ compact = false }: { compact?: boolean }) {
             >
               <option value="ftms">KICKR CORE (FTMS)</option>
               <option value="fec">{t('sim.fec')}</option>
+              <option value="ftms-erg">{t('sim.ergOnly')}</option>
+              <option value="ftms-sim">{t('sim.simOnly')}</option>
+              <option value="ftms-level">{t('sim.levelOnly')}</option>
+              <option value="ftms-none">{t('sim.noBrake')}</option>
             </select>
           </label>
         )}

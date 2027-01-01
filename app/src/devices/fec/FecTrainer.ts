@@ -1,18 +1,22 @@
 import type { GattCharacteristic, GattServer } from '@/ble/types';
-import { subscribe, writeChar } from '@/ble/gatt';
+import { getChar, getService, subscribe, writeChar } from '@/ble/gatt';
 import { UUID } from '@/ble/uuids';
 import { asBytes, toHex } from '@/ble/bytes';
 import { WriteQueue } from '@/ble/writeQueue';
-import type { AnyTrainer, SimParams } from '@/trainer/types';
+import type { AnyTrainer, SimParams, TrainerCaps } from '@/trainer/types';
 import { BleTrainerBase } from '../bleTrainerBase';
 import { ERG_MIN_INTERVAL_MS, SIM_MIN_INTERVAL_MS } from '../ftms/FtmsTrainer';
 import {
+  encodeBasicResistance,
+  encodePageRequest,
   encodeTargetPower,
   encodeTrackResistance,
   encodeUserConfig,
   encodeWindResistance,
   FEC_PAGE,
   frame,
+  FEC_COMMAND_STATUS,
+  type FecCapabilities,
   parsePage,
   unframe,
 } from './protocol';
@@ -24,15 +28,16 @@ import {
  */
 export class FecTrainer extends BleTrainerBase implements AnyTrainer {
   readonly kind = 'fec' as const;
+  override caps: TrainerCaps = { erg: true, sim: true, level: true };
   private tx: GattCharacteristic | null = null;
   private queue: WriteQueue | null = null;
   private user = { riderKg: 75, bikeKg: 9, wheelCircumferenceM: 2.105 };
   private lastCw: number | null = null;
 
   protected async setup(server: GattServer): Promise<void> {
-    const svc = await server.getPrimaryService(UUID.FEC);
-    const rx = await svc.getCharacteristic(UUID.FEC_NOTIFY);
-    this.tx = await svc.getCharacteristic(UUID.FEC_WRITE);
+    const svc = await getService(server, UUID.FEC);
+    const rx = await getChar(svc, UUID.FEC_NOTIFY);
+    this.tx = await getChar(svc, UUID.FEC_WRITE);
     const tx = this.tx;
     this.queue = new WriteQueue({
       awaitResponse: true,
@@ -46,6 +51,8 @@ export class FecTrainer extends BleTrainerBase implements AnyTrainer {
     this.unsubs.push(await subscribe(rx, (dv) => this.onMessage(dv)));
     this.lastCw = null;
     void this.sendUserConfig();
+    // Answered with page 54 by trainers that know it; the others keep the full set.
+    void this.queue.enqueue('caps', frame(encodePageRequest(FEC_PAGE.CAPABILITIES)), { noResponse: true });
   }
 
   protected onTransportLost(): void {
@@ -71,10 +78,19 @@ export class FecTrainer extends BleTrainerBase implements AnyTrainer {
   }
 
   async setErg(watts: number): Promise<void> {
-    await this.queue?.enqueue('erg', frame(encodeTargetPower(watts)), {
+    const r = await this.queue?.enqueue('erg', frame(encodeTargetPower(watts)), {
       responseKey: FEC_PAGE.TARGET_POWER,
       minIntervalMs: ERG_MIN_INTERVAL_MS,
     });
+    if (r && !r.ok && r.code === FEC_COMMAND_STATUS.NOT_SUPPORTED) this.dropCap('erg');
+  }
+
+  async setLevel(fraction: number): Promise<void> {
+    const r = await this.queue?.enqueue('level', frame(encodeBasicResistance(fraction)), {
+      responseKey: FEC_PAGE.BASIC_RESISTANCE,
+      minIntervalMs: ERG_MIN_INTERVAL_MS,
+    });
+    if (r && !r.ok && r.code === FEC_COMMAND_STATUS.NOT_SUPPORTED) this.dropCap('level');
   }
 
   async setSim(p: SimParams): Promise<void> {
@@ -86,10 +102,11 @@ export class FecTrainer extends BleTrainerBase implements AnyTrainer {
         responseKey: FEC_PAGE.WIND_RESISTANCE,
       });
     }
-    await q.enqueue('track', frame(encodeTrackResistance(p.gradePct, p.crr)), {
+    const r = await q.enqueue('track', frame(encodeTrackResistance(p.gradePct, p.crr)), {
       responseKey: FEC_PAGE.TRACK_RESISTANCE,
       minIntervalMs: SIM_MIN_INTERVAL_MS,
     });
+    if (!r.ok && r.code === FEC_COMMAND_STATUS.NOT_SUPPORTED) this.dropCap('sim');
   }
 
   private onMessage(dv: DataView): void {
@@ -112,7 +129,16 @@ export class FecTrainer extends BleTrainerBase implements AnyTrainer {
     } else if (data.page === 71) {
       const d = data as { lastCommandPage: number; status: number };
       this.log('rx', dv, `command status page ${d.lastCommandPage} status ${d.status}`);
-      this.queue?.handleResponse(d.lastCommandPage, d.status === 0 || d.status === 0xff);
+      const ok = d.status !== FEC_COMMAND_STATUS.NOT_SUPPORTED && d.status !== FEC_COMMAND_STATUS.REJECTED;
+      this.queue?.handleResponse(d.lastCommandPage, ok, d.status);
+    } else if (data.page === 54) {
+      const c = data as FecCapabilities;
+      this.log('rx', dv, 'capabilities');
+      if (c.targetPower || c.simulation || c.basicResistance) {
+        if (!c.targetPower) this.dropCap('erg');
+        if (!c.simulation) this.dropCap('sim');
+        if (!c.basicResistance) this.dropCap('level');
+      }
     } else if (this.logEmitter.size > 0) {
       this.log('rx', dv, `page ${data.page} ${toHex(msg.page)}`);
     }

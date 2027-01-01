@@ -2,6 +2,7 @@ import { useRide } from '@/store/ride';
 import { useSettings } from '@/store/settings';
 import { getSession } from '@/ride/manager';
 import { fmtNumber, useT } from '@/ui/i18n';
+import { ActionButton } from './TouchControls';
 import type { VirtualShifter } from '@/trainer/virtualShifting';
 
 /** Big gear number + ratio with a small shift animation (SPEC §5.2), and the VS debug overlay (SPEC §6.3). */
@@ -13,6 +14,9 @@ export function GearHud() {
   const vs = getSession()?.vs as VirtualShifter | null | undefined;
   return (
     <div className="gear-hud panel" data-testid="gear-hud">
+      <ActionButton action="shiftDown" className="gear-btn">
+        −
+      </ActionButton>
       <div className="metric">
         <span className="label">{t('ride.gear')}</span>
         <span key={v.gear} className="value gear-value" data-testid="gear-value">
@@ -22,6 +26,9 @@ export function GearHud() {
           {fmtNumber(v.ratio, 2)}
         </span>
       </div>
+      <ActionButton action="shiftUp" className="gear-btn">
+        +
+      </ActionButton>
       {debug && (
         <div className="mono small vs-debug" data-testid="vs-debug">
           <div>cad {Math.round(v.cadenceRpm)} rpm</div>

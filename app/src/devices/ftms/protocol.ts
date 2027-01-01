@@ -311,6 +311,20 @@ export function encodeSetTargetPower(watts: number): Uint8Array {
 }
 
 /**
+ * Set Target Resistance Level (0x04), `raw` in the trainer's own steps of 0.1. The current specification uses
+ * sint16; older trainers and many spin bikes take a single byte.
+ */
+export function encodeSetTargetResistance(raw: number, bytes: 1 | 2 = 2): Uint8Array {
+  const v = Math.round(raw);
+  if (bytes === 1) return Uint8Array.of(FTMS_OP.SET_TARGET_RESISTANCE, clamp(v, 0, 255));
+  const out = new Uint8Array(3);
+  const dv = new DataView(out.buffer);
+  dv.setUint8(0, FTMS_OP.SET_TARGET_RESISTANCE);
+  dv.setInt16(1, clamp(v, -32768, 32767), true);
+  return out;
+}
+
+/**
  * Set Indoor Bike Simulation Parameters (0x11):
  * wind sint16 (0.001 m/s), grade sint16 (0.01 %), crr uint8 (0.0001), cw uint8 (0.01 kg/m).
  */
@@ -342,6 +356,7 @@ export type ControlCommand =
   | { op: 'stopPause'; kind: number }
   | { op: 'setTargetPower'; watts: number }
   | { op: 'setSim'; params: SimParams }
+  | { op: 'setLevel'; raw: number; bytes: number }
   | { op: 'setWheelCircumference'; meters: number }
   | { op: 'unknown'; opcode: number };
 
@@ -358,6 +373,10 @@ export function decodeControlCommand(dv: DataView): ControlCommand {
       return { op: 'stopPause', kind: dv.byteLength > 1 ? dv.getUint8(1) : 0 };
     case FTMS_OP.SET_TARGET_POWER:
       return { op: 'setTargetPower', watts: dv.getInt16(1, true) };
+    case FTMS_OP.SET_TARGET_RESISTANCE:
+      return dv.byteLength >= 3
+        ? { op: 'setLevel', raw: dv.getInt16(1, true), bytes: 2 }
+        : { op: 'setLevel', raw: dv.getUint8(1), bytes: 1 };
     case FTMS_OP.SET_SIM_PARAMS:
       return {
         op: 'setSim',
@@ -431,6 +450,8 @@ export function describeControlCommand(dv: DataView): string {
       return `Set Target Power ${c.watts} W`;
     case 'setSim':
       return `Set Sim grade ${c.params.gradePct.toFixed(2)} % crr ${c.params.crr.toFixed(4)} cw ${c.params.cwKgPerM.toFixed(2)} wind ${c.params.windMps.toFixed(3)}`;
+    case 'setLevel':
+      return `Set Resistance ${(c.raw / 10).toFixed(1)}`;
     case 'stopPause':
       return `Stop/Pause (${c.kind})`;
     case 'setWheelCircumference':

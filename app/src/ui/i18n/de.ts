@@ -93,18 +93,11 @@ export const de = {
   'devices.title': 'Geräte',
   'devices.trainer': 'Smart-Trainer',
   'devices.hr': 'Herzfrequenz',
-  'devices.power': 'Leistungsmesser (CPS)',
-  'devices.click': 'Zwift Click',
   'devices.pair': 'Koppeln',
   'devices.pairSim': 'Simulator koppeln',
   'devices.battery': 'Batterie',
   'devices.mode': 'Protokoll',
-  'devices.noBluetooth':
-    'Web Bluetooth ist in diesem Browser nicht verfügbar. Bitte Chrome auf dem Desktop verwenden (localhost oder HTTPS).',
-  'devices.clickFlagOff':
-    'Zwift Click ist experimentell. Aktiviere es unter Einstellungen → Experimentell. Die Tastatur (←/→) funktioniert immer.',
   'devices.mapping': 'Tastenbelegung',
-  'devices.mappingHint': 'Klicke auf «Zuweisen» und drücke dann eine Taste am Controller.',
   'devices.assign': 'Zuweisen',
   'devices.pressButton': 'Taste drücken …',
   'devices.reconnecting': 'Verbindung verloren – verbinde neu …',
@@ -167,7 +160,6 @@ export const de = {
   'mode.erg': 'ERG',
   'mode.sim': 'SIM',
   'mode.vs': 'Virtuelles Schalten',
-  'mode.vsClick': 'Virtuelles Schalten (mit Zwift Click)',
 
   'workouts.title': 'Workouts',
   'workouts.new': 'Neues Workout',
@@ -408,7 +400,6 @@ export const de = {
   'settings.weather.snow': 'Schnee',
   'settings.language': 'Sprache',
   'settings.experimental': 'Experimentell',
-  'settings.clickFlag': 'Zwift Click aktivieren (experimentell)',
   'settings.clickEncrypted': 'Click: verschlüsselten Handshake verwenden (ältere Firmware)',
   'settings.vsDebug': 'VS-Debug-Overlay anzeigen',
   'settings.account': 'Konto',
@@ -484,12 +475,6 @@ export const de = {
     'Teile einen Link, und bis zu zehn Leute starten zusammen. Im Windschatten sparst du Kraft, und wer leidet, bekommt die Kuhglocke zu hören.',
   'landing.need.title': 'Das brauchst du',
   'landing.need.trainer': 'Einen Smarttrainer',
-  'landing.need.trainer.text': 'Wahoo KICKR, Tacx oder ein anderer mit FTMS über Bluetooth.',
-  'landing.need.computer': 'Einen Computer mit Chrome',
-  'landing.need.computer.text': 'VeloStube läuft im Browser. Du musst nichts installieren.',
-  'landing.need.extra': 'Wenn du willst: Pulsgurt und Zwift Cog',
-  'landing.need.extra.text':
-    'Der Pulsgurt zeigt deine Herzfrequenz. Mit dem Cog schaltest du virtuell durch alle Gänge.',
   'landing.end.title': 'Dein Velo steht schon bereit?',
   'landing.end.login':
     'Du fährst schon mit? Melde dich an, dann sind deine Fahrten und Einstellungen wieder da.',
@@ -550,8 +535,6 @@ export const de = {
   'devices.simGrade': 'SIM Steigung {pct} %',
   'devices.setGrade': 'Steigung {pct} % setzen',
   'devices.unnamed': 'Gerät',
-  'devices.error.powerOnly': 'Kein steuerbarer Trainer gefunden – als Leistungsmesser koppeln.',
-  'devices.error.noTrainer': 'Kein unterstützter Trainer (FTMS, FE-C oder Wahoo) gefunden.',
   'click.locked': 'gesperrt',
   'click.encrypted': 'verschlüsselt',
   'click.plain': 'unverschlüsselt',
@@ -591,6 +574,88 @@ export const de = {
   'debug.noName': '(ohne Name)',
   'debug.actions': 'Aktionen',
   'debug.hexExample': 'hex, z. B. 00 oder 05 c8 00',
+  // devices: every trainer, sensor and controller
+  'devices.power': 'Leistungsmesser',
+  'devices.cadence': 'Trittfrequenzsensor',
+  'devices.speed': 'Geschwindigkeitssensor',
+  'devices.speedHint':
+    'Mit einem Sensor am Hinterrad funktioniert auch eine klassische Rolle ohne Elektronik. Die Leistung ist dann geschätzt.',
+  'devices.click': 'Schaltung und Controller',
+  'devices.clickHint':
+    'Zwift Click, Play und Ride, Elite Square, Cycplus BC2, ThinkRider VS200 und OpenBikeControl. Gamepads und Tastatur funktionieren ohne Koppeln. Schalten kannst du auch ohne Controller.',
+  'devices.click2': 'Zweiter Controller',
+  'devices.click2Hint':
+    'Zwift Play und Zwift Click V2 bestehen aus zwei Geräten. Kopple hier die andere Seite.',
+  'devices.pairAll': 'Alle Geräte zeigen',
+  'devices.pairAllHint': 'Listet alles auf, was Bluetooth sendet, falls dein Gerät sonst nicht erscheint.',
+  'devices.kind.readonly': 'nur Messwerte',
+  'devices.control': 'Steuerbar über: {list}.',
+  'devices.can.erg': 'Leistung (ERG)',
+  'devices.can.sim': 'Steigung (SIM)',
+  'devices.can.level': 'Widerstandsstufe',
+  'devices.readonly':
+    'Dieses Gerät sendet Messwerte, seine Bremse lässt sich aber nicht steuern. Fahren kannst du trotzdem.',
+  'devices.experimental': 'Dieses Protokoll ist noch nicht an einem echten Gerät geprüft.',
+  'devices.mappingHint': 'Wähle bei «Zuweisen» eine Aktion und drücke dann eine Taste am Controller.',
+  'devices.error.noTrainer': 'Auf diesem Gerät wurde kein Trainer gefunden, den VeloStube kennt.',
+  'devices.error.noCsc': 'Dieses Gerät misst weder Trittfrequenz noch Geschwindigkeit.',
+  'devices.error.noController': 'Diesen Controller kennt VeloStube nicht.',
+  'devices.error.timeout':
+    'Das Gerät antwortet nicht. Ist es wach und nicht mit einer anderen App oder einem Velocomputer verbunden?',
+  'devices.error.network':
+    'Verbindung fehlgeschlagen. Schliesse andere Apps, die mit dem Gerät verbunden sind, und versuche es noch einmal.',
+  'devices.error.lost': 'Die Verbindung ist gleich wieder abgebrochen. Versuche es noch einmal.',
+  'devices.error.siteBlocked':
+    'Die Erweiterung beacio ist für diese Seite nicht freigegeben. Tippe neben der Adresse auf das Seitenmenü, dann auf beacio und «Enable Web Bluetooth», und kopple noch einmal.',
+  'devices.error.reload':
+    'Die Erweiterung beacio antwortet nicht. Lade die Seite neu und versuche es noch einmal.',
+  'devices.noBluetooth.android':
+    'Dieser Browser kann kein Bluetooth. Öffne VeloStube in Chrome, Edge oder Samsung Internet.',
+  'devices.noBluetooth.linux':
+    'Dieser Browser kann kein Bluetooth. Öffne VeloStube in Chrome oder Chromium und schalte dort chrome://flags/#enable-experimental-web-platform-features ein.',
+  'devices.noBluetooth.desktop':
+    'Dieser Browser kann kein Bluetooth. Öffne VeloStube in Chrome oder Edge. Firefox geht nicht, Safari nicht ohne Erweiterung.',
+  'ios.title': 'Bluetooth auf iPhone und iPad einrichten',
+  'ios.intro':
+    'Safari und Chrome haben auf iPhone und iPad von sich aus kein Bluetooth für Webseiten. Mit einem dieser zwei Wege klappt es. Beide sind gratis.',
+  'ios.homeScreen':
+    'Du hast VeloStube vom Home-Bildschirm geöffnet. Dort gibt es kein Bluetooth. Öffne die Seite in Safari.',
+  'ios.beacio.title': 'In Safari, mit der Erweiterung beacio (ab iOS 18)',
+  'ios.beacio.install': 'beacio aus dem App Store laden',
+  'ios.beacio.allow':
+    'Einstellungen → Apps → Safari → Erweiterungen → beacio: «Erweiterung erlauben» einschalten.',
+  'ios.beacio.sites': 'Dort bei «Andere Websites» auf «Erlauben» stellen.',
+  'ios.beacio.reload': 'Hierher zurückkommen und die Seite neu laden.',
+  'ios.reload': 'Seite neu laden',
+  'ios.bluefy.title': 'Mit dem Browser Bluefy',
+  'ios.bluefy.install': 'Bluefy aus dem App Store laden',
+  'ios.bluefy.open': 'In Bluefy {url} öffnen und dort fahren.',
+  'ios.bluefy.note':
+    'Bluefy hat eigene Daten. Melde dich dort an, damit deine Fahrten und Einstellungen da sind.',
+  'ride.touch.skip': 'Nächstes',
+  'ride.estimated': 'geschätzt',
+  'settings.powerSource': 'Leistung kommt von',
+  'settings.powerSource.trainer': 'Trainer',
+  'settings.powerSource.meter': 'Leistungsmesser',
+  'settings.powerSourceHint': 'Gilt, wenn beide gekoppelt sind.',
+  'settings.trainerControl': 'Steuerung des Trainers',
+  'settings.trainerControl.auto': 'Automatisch',
+  'settings.trainerControl.erg': 'Nur über Leistung',
+  'settings.trainerControl.sim': 'Nur über Steigung',
+  'settings.trainerControl.level': 'Nur über Widerstandsstufe',
+  'settings.trainerControlHint': 'Ändere das nur, wenn dein Trainer nicht richtig bremst.',
+  'sim.ergOnly': 'Nur Leistung (FTMS)',
+  'sim.simOnly': 'Nur Steigung (FTMS)',
+  'sim.levelOnly': 'Spinbike, nur Stufe (FTMS)',
+  'sim.noBrake': 'Ohne steuerbare Bremse (FTMS)',
+  'landing.need.trainer.text':
+    'Alle von Wahoo und Tacx, dazu Elite, Saris, Zwift, JetBlack und viele mehr über Bluetooth.',
+  'landing.need.computer': 'Computer, Tablet oder Handy',
+  'landing.need.computer.text':
+    'VeloStube läuft im Browser: Chrome oder Edge auf Computer und Android. Auf iPhone und iPad brauchst du dazu eine Gratis-Erweiterung für Safari.',
+  'landing.need.extra': 'Wenn du willst: Pulsgurt und Controller',
+  'landing.need.extra.text':
+    'Der Pulsgurt zeigt deine Herzfrequenz. Virtuell schalten kannst du mit einem Controller, der Tastatur oder auf dem Bildschirm.',
 } as const;
 
 export type MessageKey = keyof typeof de;

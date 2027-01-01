@@ -1,5 +1,5 @@
 /**
- * Device hub: owns the paired devices (trainer, HR, power meter, Click), merges their data,
+ * Device hub: owns the paired devices (trainer, sensors, controllers), merges their data,
  * keeps reconnecting on link loss (the ride keeps running), and publishes status to the UI store.
  */
 import { tr } from '@/ui/i18n';
@@ -16,64 +16,114 @@ import { TrainerController } from '@/trainer/controller';
 import { Emitter, type AnyTrainer, type TrainerData } from '@/trainer/types';
 import { CpsSensor } from './cps/CpsSensor';
 import { HrSensor } from './hr/HrSensor';
-import { createTrainer, NoControllableTrainerError } from './detect';
+import { createController } from './controllers/createController';
+import { CscSensor } from './csc/CscSensor';
+import { connectTrainer, NotATrainerError } from './detect';
+import { estimatePowerW } from './virtualPower';
 import { findSimDevice, getSimDevice } from './sim/simDevices';
 import type { ButtonEvent, ConnectableController } from './click/types';
+import type { RequestExtras } from '@/ble/transport';
 
-type Sensor = HrSensor | CpsSensor;
+type Sensor = HrSensor | CpsSensor | CscSensor;
+type ControllerRole = 'click' | 'click2';
+type SensorRole = Exclude<HubRole, 'trainer' | ControllerRole>;
+const isController = (r: HubRole): r is ControllerRole => r === 'click' || r === 'click2';
+
+const SENSORS: Record<SensorRole, new (device: BleDevice) => Sensor> = {
+  hr: HrSensor,
+  power: CpsSensor,
+  cadence: CscSensor,
+  speed: CscSensor,
+};
+
+export const HUB_ROLES: HubRole[] = ['trainer', 'power', 'cadence', 'speed', 'hr', 'click', 'click2'];
 
 type UserConfig = { riderKg: number; bikeKg: number; wheelCircumferenceM: number };
 
 function userConfigOf(s: Settings): UserConfig {
   return { riderKg: s.riderWeightKg, bikeKg: BIKE.massKg, wheelCircumferenceM: BIKE.wheelCircumferenceM };
 }
-type ClickFactory = (device: BleDevice) => ConnectableController;
 
 const STALE_MS = 3000;
 
+function errorText(err: unknown): string {
+  if (err instanceof NotATrainerError) return tr('devices.error.noTrainer');
+  if (!(err instanceof Error)) return String(err);
+  if (err.message === 'connect-timeout') return tr('devices.error.timeout');
+  if (err.message === 'no-csc') return tr('devices.error.noCsc');
+  if (err.message === 'no-controller') return tr('devices.error.noController');
+  if (/not enabled Web Bluetooth/i.test(err.message)) return tr('devices.error.siteBlocked');
+  if (/activation timed out|Reload this page/i.test(err.message)) return tr('devices.error.reload');
+  if (err.name === 'NetworkError') return tr('devices.error.network');
+  return err.message;
+}
+
 export class DeviceHub {
   trainer: AnyTrainer | null = null;
-  hr: HrSensor | null = null;
-  power: CpsSensor | null = null;
-  click: ConnectableController | null = null;
+  readonly sensors: Partial<Record<SensorRole, Sensor>> = {};
+  readonly controllers: Partial<Record<ControllerRole, ConnectableController>> = {};
   readonly controller = new TrainerController();
   readonly buttons = new Emitter<ButtonEvent>();
   readonly trainerLog = new Emitter<string>();
-  private clickFactory: ClickFactory | null = null;
   private readonly reconnectors: Partial<Record<HubRole, Reconnector>> = {};
   private readonly cleanups: Partial<Record<HubRole, (() => void)[]>> = {};
   private trainerData: TrainerData = { t: 0 };
-  private hrData: TrainerData = { t: 0 };
-  private powerData: TrainerData = { t: 0 };
+  private sensorData: Partial<Record<SensorRole, TrainerData>> = {};
   private liveTimer: ReturnType<typeof setInterval> | null = null;
 
-  setClickFactory(f: ClickFactory | null): void {
-    this.clickFactory = f;
-  }
-
-  get clickAvailable(): boolean {
-    return this.clickFactory !== null;
-  }
-
-  /** Merged live values. Power/cadence: trainer → power meter. HR: strap → trainer. */
-  live(now = Date.now()): LiveData {
-    const fresh = (d: TrainerData) => now - d.t < STALE_MS;
-    const tr = fresh(this.trainerData) ? this.trainerData : null;
-    const pm = fresh(this.powerData) ? this.powerData : null;
-    const hr = fresh(this.hrData) ? this.hrData : null;
-    return {
-      t: now,
-      powerW: tr?.powerW ?? pm?.powerW ?? 0,
-      cadenceRpm: tr?.cadenceRpm ?? pm?.cadenceRpm ?? 0,
-      hrBpm: hr?.hrBpm ?? tr?.hrBpm ?? 0,
-      speedKmh: tr?.speedKmh ?? 0,
+  constructor() {
+    this.controller.feedback = () => {
+      const l = this.live();
+      // An estimate must not steer the brake: the controller would learn from its own guess.
+      return l.powerEstimated ? { ...l, powerW: 0 } : l;
     };
+    this.controller.preference = () => getSettings().trainerControl;
+  }
+
+  /**
+   * Merged live values. Power: trainer or power meter, as chosen in the settings (the other one fills in).
+   * Cadence: own sensor → trainer → power meter. HR: strap → trainer.
+   */
+  live(now = Date.now()): LiveData {
+    const fresh = (d: TrainerData | undefined) => (d && now - d.t < STALE_MS ? d : null);
+    const tr = fresh(this.trainerData);
+    const pm = fresh(this.sensorData.power);
+    const cad = fresh(this.sensorData.cadence);
+    const spd = fresh(this.sensorData.speed);
+    const hr = fresh(this.sensorData.hr);
+    const sources = getSettings().powerSource === 'meter' ? [pm, tr] : [tr, pm];
+    // A device that only ever says 0 W must not hide the one that measures.
+    const measured =
+      sources.find((d) => d?.powerW)?.powerW ?? sources.find((d) => d?.powerW !== undefined)?.powerW;
+    const speedKmh = tr?.speedKmh || spd?.speedKmh || cad?.speedKmh || 0;
+    const live: LiveData = {
+      t: now,
+      powerW: measured ?? 0,
+      // A combined speed/cadence sensor may be paired in either of the two places.
+      cadenceRpm: cad?.cadenceRpm ?? spd?.cadenceRpm ?? (tr?.cadenceRpm || pm?.cadenceRpm || 0),
+      hrBpm: hr?.hrBpm ?? tr?.hrBpm ?? 0,
+      speedKmh,
+    };
+    if (measured === undefined && speedKmh > 0) {
+      live.powerW = estimatePowerW(speedKmh);
+      live.powerEstimated = true;
+    }
+    return live;
   }
 
   /** Show the chooser (or pick the simulator) and connect. */
-  async pair(role: HubRole, opts: { sim?: boolean } = {}): Promise<void> {
+  async pair(role: HubRole, opts: { sim?: boolean } & RequestExtras = {}): Promise<void> {
     const sim = opts.sim ?? SIM_MODE;
-    const device = sim ? (getSimDevice(role) as BleDevice) : await requestRealDevice(role as DeviceRole);
+    const device = sim
+      ? (getSimDevice(role) as BleDevice)
+      : await requestRealDevice(role as DeviceRole, opts).catch((err: unknown) => {
+          // Closing the chooser is no error; everything else should be visible.
+          const cancelled =
+            err instanceof Error && err.name === 'NotFoundError' && errorText(err) === err.message;
+          if (!cancelled)
+            useDevices.getState().setStatus(role, { state: 'error', error: errorText(err), name: '' });
+          throw err;
+        });
     await this.attach(role, device);
   }
 
@@ -87,68 +137,82 @@ export class DeviceHub {
       id: device.id,
       error: undefined,
     });
+    const cleanups: (() => void)[] = [];
     try {
-      const cleanups: (() => void)[] = [];
+      this.cleanups[role] = cleanups;
       if (role === 'trainer') {
-        const t = await createTrainer(device);
-        this.trainer = t;
-        cleanups.push(t.onData((d) => (this.trainerData = d)));
-        if (t.onLog) cleanups.push(t.onLog((l) => this.trainerLog.emit(l)));
-        if (t.setUserConfig) {
+        const applyUser = () => {
+          const u = userConfigOf(getSettings());
+          this.controller.massKg = u.riderKg + u.bikeKg;
+          return u;
+        };
+        let logOff: (() => void) | undefined;
+        const t = await connectTrainer(device, async (candidate) => {
+          logOff?.();
+          logOff = candidate.onLog?.((l) => this.trainerLog.emit(l));
           // FE-C page 55 / Wahoo sim init take rider + bike weight; sent on every (re)connect by the trainer.
-          await t.setUserConfig(userConfigOf(getSettings()));
-          cleanups.push(
-            useSettings.subscribe((st, prev) => {
-              const a = userConfigOf(st.settings);
-              const b = userConfigOf(prev.settings);
-              if (a.riderKg !== b.riderKg) void t.setUserConfig?.(a);
-            }),
-          );
-        }
-        cleanups.push(this.wireConnection(role, t));
-        await t.connect();
-        this.controller.attach(t);
-        store.setStatus(role, { state: 'connected', kind: t.kind, caps: t.caps, name: t.name });
-      } else if (role === 'hr' || role === 'power') {
-        const s: Sensor = role === 'hr' ? new HrSensor(device) : new CpsSensor(device);
-        if (role === 'hr') this.hr = s as HrSensor;
-        else this.power = s as CpsSensor;
+          await candidate.setUserConfig?.(applyUser());
+        });
+        this.trainer = t;
+        if (logOff) cleanups.push(logOff);
+        cleanups.push(t.onData((d) => (this.trainerData = d)));
         cleanups.push(
-          s.onData((d) => {
-            if (role === 'hr') this.hrData = d;
-            else this.powerData = d;
+          useSettings.subscribe((st, prev) => {
+            if (st.settings.riderWeightKg !== prev.settings.riderWeightKg)
+              void t.setUserConfig?.(applyUser());
+            if (st.settings.trainerControl !== prev.settings.trainerControl) this.controller.reapply();
           }),
         );
+        if (t.onCapsChange)
+          cleanups.push(t.onCapsChange((caps) => useDevices.getState().setStatus(role, { caps })));
+        if (t.onButton) cleanups.push(t.onButton((e) => this.buttons.emit(e)));
+        cleanups.push(this.wireConnection(role, t));
+        this.controller.attach(t);
+        store.setStatus(role, {
+          state: 'connected',
+          kind: t.kind,
+          caps: t.caps,
+          name: t.name,
+          experimental: !!t.experimental,
+        });
+        // Its own buttons are looked for once the connection stands.
+        const buttons = setTimeout(() => {
+          if (t.hasButtons) useDevices.getState().setStatus(role, { buttonPrefixes: ['wahoo'] });
+        }, 2000);
+        cleanups.push(() => clearTimeout(buttons));
+        if (!t.connected) throw new Error(tr('devices.error.lost'));
+      } else if (!isController(role)) {
+        const s: Sensor = new SENSORS[role](device);
+        this.sensors[role] = s;
+        cleanups.push(s.onData((d) => (this.sensorData[role] = d)));
         cleanups.push(this.wireConnection(role, s));
         await s.connect();
         store.setStatus(role, { state: 'connected', kind: role, battery: s.batteryPct });
         setTimeout(() => useDevices.getState().setStatus(role, { battery: s.batteryPct }), 1500);
-      } else if (role === 'click') {
-        if (!this.clickFactory) throw new Error('click-disabled');
-        const c = this.clickFactory(device);
-        this.click = c;
+      } else {
+        const c = await createController(device);
+        this.controllers[role] = c;
         cleanups.push(c.onButton((e) => this.buttons.emit(e)));
         cleanups.push(this.wireConnection(role, c));
         await c.connect();
-        store.setStatus(role, { state: 'connected', kind: c.variant, battery: c.batteryPct });
+        store.setStatus(role, {
+          state: 'connected',
+          kind: c.variant,
+          buttonPrefixes: c.prefixes,
+          battery: c.batteryPct,
+        });
         setTimeout(
           () => useDevices.getState().setStatus(role, { battery: c.batteryPct, kind: c.variant }),
           2000,
         );
       }
-      this.cleanups[role] = cleanups;
       remember(role as DeviceRole, device);
       this.ensureLiveTimer();
     } catch (err) {
-      const msg =
-        err instanceof NoControllableTrainerError
-          ? err.detected === 'power-only'
-            ? tr('devices.error.powerOnly')
-            : tr('devices.error.noTrainer')
-          : err instanceof Error
-            ? err.message
-            : String(err);
+      const msg = errorText(err);
+      for (const c of cleanups.splice(0)) c();
       await this.detach(role, false);
+      if (!HUB_ROLES.some((r) => this.instance(r)?.deviceId === device.id)) device.gatt?.disconnect();
       useDevices.getState().setStatus(role, { state: 'error', error: msg, name: device.name ?? '' });
       throw err;
     }
@@ -181,19 +245,18 @@ export class DeviceHub {
     });
   }
 
+  private instance(role: HubRole): AnyTrainer | Sensor | ConnectableController | null {
+    if (role === 'trainer') return this.trainer;
+    if (isController(role)) return this.controllers[role] ?? null;
+    return this.sensors[role] ?? null;
+  }
+
   async detach(role: HubRole, forgetDevice = true): Promise<void> {
     this.reconnectors[role]?.stop();
     delete this.reconnectors[role];
     for (const c of this.cleanups[role] ?? []) c();
     delete this.cleanups[role];
-    const inst =
-      role === 'trainer'
-        ? this.trainer
-        : role === 'hr'
-          ? this.hr
-          : role === 'power'
-            ? this.power
-            : this.click;
+    const inst = this.instance(role);
     if (inst) {
       try {
         await inst.disconnect();
@@ -206,14 +269,11 @@ export class DeviceHub {
       this.trainer = null;
       this.controller.attach(null);
       this.trainerData = { t: 0 };
-    } else if (role === 'hr') {
-      this.hr = null;
-      this.hrData = { t: 0 };
-    } else if (role === 'power') {
-      this.power = null;
-      this.powerData = { t: 0 };
+    } else if (isController(role)) {
+      delete this.controllers[role];
     } else {
-      this.click = null;
+      delete this.sensors[role];
+      delete this.sensorData[role];
     }
     if (forgetDevice) forget(role as DeviceRole);
     useDevices.getState().setStatus(role, { state: 'none' });
@@ -221,14 +281,7 @@ export class DeviceHub {
 
   /** Manual one-click reconnect (when the link is lost and auto-reconnect gave up / is waiting). */
   async reconnectNow(role: HubRole): Promise<void> {
-    const inst =
-      role === 'trainer'
-        ? this.trainer
-        : role === 'hr'
-          ? this.hr
-          : role === 'power'
-            ? this.power
-            : this.click;
+    const inst = this.instance(role);
     if (inst) {
       this.reconnectors[role]?.stop();
       delete this.reconnectors[role];
@@ -267,10 +320,7 @@ export class DeviceHub {
   }
 
   async autoReconnectAll(): Promise<void> {
-    for (const role of ['trainer', 'hr', 'power', 'click'] as HubRole[]) {
-      if (role === 'click' && !this.clickFactory) continue;
-      await this.autoReconnect(role);
-    }
+    for (const role of HUB_ROLES) await this.autoReconnect(role);
   }
 
   private ensureLiveTimer(): void {

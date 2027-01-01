@@ -19,8 +19,26 @@ function readSimFlag(): boolean {
 
 export const SIM_MODE = readSimFlag();
 
+/** Checked on every call: on iPhone/iPad an extension adds Bluetooth a moment after the page has loaded. */
 export function hasWebBluetooth(): boolean {
-  return typeof navigator !== 'undefined' && 'bluetooth' in navigator;
+  return typeof navigator !== 'undefined' && typeof navigator.bluetooth?.requestDevice === 'function';
+}
+
+export type Platform = 'ios' | 'android' | 'mac' | 'windows' | 'linux' | 'other';
+
+/** Operating system, for the right Bluetooth instructions. An iPad calls itself a Mac but has a touch screen. */
+export function platformOf(nav: Pick<Navigator, 'userAgent' | 'maxTouchPoints'>): Platform {
+  const ua = nav.userAgent;
+  if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && nav.maxTouchPoints > 1)) return 'ios';
+  if (/Android/.test(ua)) return 'android';
+  if (/Macintosh/.test(ua)) return 'mac';
+  if (/Windows/.test(ua)) return 'windows';
+  if (/Linux|CrOS/.test(ua)) return 'linux';
+  return 'other';
+}
+
+export function platform(): Platform {
+  return typeof navigator === 'undefined' ? 'other' : platformOf(navigator);
 }
 
 export const API_BASE = '';

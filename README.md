@@ -1,8 +1,8 @@
 # VeloStube
 
-A personal, Zwift-like indoor cycling web app for desktop Chrome — for Mario and up to ~10 friends.
-Smart trainers over Web Bluetooth (FTMS, Tacx FE-C, Wahoo legacy), virtual shifting with the Zwift Cog
-(+ experimental Zwift Click), structured workouts and a planner, Swiss GPX routes with swisstopo elevation in a
+A personal, Zwift-like indoor cycling web app for computers, tablets and phones — for Mario and up to ~10 friends.
+Smart trainers over Web Bluetooth (FTMS, Tacx FE-C, Wahoo and older brand protocols), virtual shifting with any
+controller, the keyboard or by touch, structured workouts and a planner, Swiss GPX routes with swisstopo elevation in a
 living 3D landscape with weather, FIT export, Strava upload and group rides with drafting.
 
 `SPEC.md` is the source of truth; `docs/PROGRESS.md` has the status, decisions and open issues.
@@ -18,7 +18,8 @@ living 3D landscape with weather, FIT export, Strava upload and group rides with
 ## 1. Requirements
 
 - macOS or Linux, **Node.js ≥ 22** (24 recommended) and **pnpm** (via Corepack, version pinned in `package.json`).
-- **Desktop Chrome** (Web Bluetooth). Safari/iOS are not supported.
+- To ride: **Chrome or Edge** on a computer or Android. On **iPhone and iPad**: Safari with the free
+  [beacio](https://beacio.com/setup) extension (iOS 18+), or the free browser Bluefy. The Devices page shows the steps.
 - For deploying: a free **Cloudflare** account. For login/upload/group rides: a **Strava API application**
   (SPEC §19: needs a Strava subscription).
 

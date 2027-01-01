@@ -12,6 +12,7 @@ import { RideStage } from '@/ui/hud/RideStage';
 import { WorkoutPanel } from '@/ui/hud/WorkoutPanel';
 import { RouteMapPanel, RouteProfilePanel } from '@/ui/hud/RouteHud';
 import { FpsBadge } from '@/ui/hud/FpsBadge';
+import { TouchControls } from '@/ui/hud/TouchControls';
 import { GearHud } from '@/ui/hud/GearHud';
 import { RiderList } from '@/ui/hud/RiderList';
 import {
@@ -35,7 +36,6 @@ export function RideScreen() {
   const nav = useNavigate();
   const view = useRide((s) => s.view);
   const trainer = useDevices((s) => s.trainer);
-  const click = useDevices((s) => s.click);
   const settings = useSettings((s) => s.settings);
   const stage = useRide((s) => s.stage);
   const [menu, setMenu] = useState(false);
@@ -104,11 +104,11 @@ export function RideScreen() {
       <Celebrations />
       <div className="ride-bottom">
         {view.workout && stage === '3d' && (
-          <div style={{ flex: '0 1 760px' }}>
+          <div className="ride-workout">
             <WorkoutPanel />
           </div>
         )}
-        <div style={{ marginLeft: 'auto' }}>
+        <div className="ride-profile">
           <RouteProfilePanel />
         </div>
       </div>
@@ -132,7 +132,8 @@ export function RideScreen() {
         {view.lap > 1 && <span className="badge">{t('ride.lap', { n: view.lap })}</span>}
         <FpsBadge />
         <button className="ghost" onClick={() => setMenu(true)} data-testid="ride-menu-open">
-          {t('ride.menu')} (Esc)
+          {t('ride.menu')}
+          <span className="key-hint"> (Esc)</span>
         </button>
       </div>
       {trainer.state === 'reconnecting' && (
@@ -143,7 +144,8 @@ export function RideScreen() {
         <div className="ride-overlay" data-testid="ride-paused">
           <h1>{view.pauseReason === 'auto' ? t('ride.autoPaused') : t('ride.paused')}</h1>
           <button className="primary big" onClick={() => session?.resume()}>
-            {t('ride.resume')} (Space)
+            {t('ride.resume')}
+            <span className="key-hint"> (Space)</span>
           </button>
         </div>
       )}
@@ -163,7 +165,7 @@ export function RideScreen() {
       {menu && (
         <div className="ride-overlay" data-testid="ride-menu">
           <h1>{t('ride.menu')}</h1>
-          <div className="grid" style={{ minWidth: 360 }}>
+          <div className="grid" style={{ width: 'min(420px, 100%)' }}>
             <button className="big" onClick={() => setMenu(false)}>
               {t('ride.resume')}
             </button>
@@ -177,9 +179,7 @@ export function RideScreen() {
                 >
                   <option value="erg">{t('mode.erg')}</option>
                   <option value="sim">{t('mode.sim')}</option>
-                  <option value="vs" disabled={click.state !== 'connected'}>
-                    {t(click.state === 'connected' ? 'mode.vs' : 'mode.vsClick')}
-                  </option>
+                  <option value="vs">{t('mode.vs')}</option>
                 </select>
               </label>
             )}
@@ -224,9 +224,12 @@ export function RideScreen() {
                   ))}
                 </select>
               </label>
-              <button onClick={toggleFullscreen} data-testid="ride-fullscreen">
-                {t('ride.fullscreen')} (F)
-              </button>
+              {document.fullscreenEnabled && (
+                <button onClick={toggleFullscreen} data-testid="ride-fullscreen">
+                  {t('ride.fullscreen')}
+                  <span className="key-hint"> (F)</span>
+                </button>
+              )}
             </div>
             <button
               className="primary big"
@@ -250,7 +253,7 @@ export function RideScreen() {
                 {t('ride.discard')}
               </button>
             )}
-            <p className="dim small">
+            <p className="dim small key-hint">
               Space: {t('action.pause')} · ←/→: {t('ride.gear')} · ↑/↓: ERG ±5 W · L: {t('action.lap')} · C:{' '}
               {t('action.camera')} · F: {t('ride.fullscreen')}
               {groupActive ? ` · H: ${t('fun.cheer')}` : ''}
@@ -259,6 +262,7 @@ export function RideScreen() {
           </div>
         </div>
       )}
+      <TouchControls />
       <div className="ride-sim">
         <SimPanel compact />
       </div>

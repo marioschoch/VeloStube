@@ -1,5 +1,5 @@
 import type { GattServer } from '@/ble/types';
-import { subscribe } from '@/ble/gatt';
+import { getChar, getService, subscribe } from '@/ble/gatt';
 import { UUID } from '@/ble/uuids';
 import { BleDeviceBase } from '../bleTrainerBase';
 import { CrankCadence, parseCyclingPower } from './protocol';
@@ -11,8 +11,8 @@ export class CpsSensor extends BleDeviceBase {
   private decayTimer: ReturnType<typeof setInterval> | null = null;
 
   protected async setup(server: GattServer): Promise<void> {
-    const svc = await server.getPrimaryService(UUID.CPS);
-    const meas = await svc.getCharacteristic(UUID.CPS_MEASUREMENT);
+    const svc = await getService(server, UUID.CPS);
+    const meas = await getChar(svc, UUID.CPS_MEASUREMENT);
     this.crank.reset();
     this.unsubs.push(await subscribe(meas, (dv) => this.onMeasurement(dv)));
     this.decayTimer = setInterval(() => {

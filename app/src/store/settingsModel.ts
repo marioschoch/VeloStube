@@ -1,9 +1,11 @@
 import type { Language } from '@/ui/i18n';
 import { systemMassKg } from '@/physics/bike';
+import type { ControlPreference } from '@/trainer/ways';
 
 export type VsStrategy = 'A' | 'B';
 export type UploadPolicy = 'auto' | 'ask' | 'off';
 export type QualityPreset = 'low' | 'medium' | 'high';
+export type PowerSource = 'trainer' | 'meter';
 export type RideMode = 'erg' | 'sim' | 'vs';
 /** Weather in the 3D world; 'auto' changes on its own during the ride. */
 export type WeatherSetting = 'auto' | 'sunny' | 'clear' | 'evening' | 'cloudy' | 'rain' | 'fog' | 'snow';
@@ -38,15 +40,16 @@ export interface Settings {
   /** 0–100 % */
   trainerDifficultyPct: number;
   vsStrategy: VsStrategy;
-  /** Virtual gears ('vs') only apply while a Zwift Click is connected (ride/mode.ts). */
   freeRideMode: RideMode;
   autoPause: boolean;
   uploadPolicy: UploadPolicy;
   quality: QualityPreset;
   weather: WeatherSetting;
   language: Language;
-  /** Zwift Click module is experimental and behind this flag (SPEC §5.1). */
-  clickEnabled: boolean;
+  /** Which device the power comes from when a power meter is paired as well. */
+  powerSource: PowerSource;
+  /** How the brake is driven; anything but 'auto' is for trainers that claim more than they can do. */
+  trainerControl: ControlPreference;
   clickEncryptedHandshake: boolean;
   /** Button name (from the controller) → action. */
   buttonMapping: Record<string, ControlAction>;
@@ -58,6 +61,58 @@ export interface Settings {
 
 export const FTP_MIN = 50;
 export const FTP_MAX = 600;
+
+/** Shift buttons (and a few extras) of every controller the app knows; the rider can change them. */
+const DEFAULT_BUTTONS: Record<string, ControlAction> = {
+  'click.plus': 'shiftUp',
+  'click.minus': 'shiftDown',
+  'play.shiftR': 'shiftUp',
+  'play.shiftL': 'shiftDown',
+  'play.paddleR': 'shiftUp',
+  'play.paddleL': 'shiftDown',
+  'play.y': 'camera',
+  'play.a': 'lap',
+  'ride.shiftUpR': 'shiftUp',
+  'ride.shiftDnR': 'shiftUp',
+  'ride.shiftUpL': 'shiftDown',
+  'ride.shiftDnL': 'shiftDown',
+  'ride.up': 'ergUp',
+  'ride.down': 'ergDown',
+  'ride.y': 'camera',
+  'ride.a': 'lap',
+  'wahoo.rightShiftUp': 'shiftUp',
+  'wahoo.rightShiftDown': 'shiftUp',
+  'wahoo.leftShiftUp': 'shiftDown',
+  'wahoo.leftShiftDown': 'shiftDown',
+  'wahoo.rightUp': 'ergUp',
+  'wahoo.rightDown': 'ergDown',
+  'square.rightShift1': 'shiftUp',
+  'square.rightShift2': 'shiftUp',
+  'square.leftShift1': 'shiftDown',
+  'square.leftShift2': 'shiftDown',
+  'square.up': 'ergUp',
+  'square.down': 'ergDown',
+  'obc.shiftUp': 'shiftUp',
+  'obc.shiftDown': 'shiftDown',
+  'obc.harder': 'ergUp',
+  'obc.easier': 'ergDown',
+  'obc.skip': 'skip',
+  'obc.pause': 'pause',
+  'obc.resume': 'pause',
+  'obc.lap': 'lap',
+  'obc.camera': 'camera',
+  'cycplus.plus': 'shiftUp',
+  'cycplus.minus': 'shiftDown',
+  'thinkrider.plus': 'shiftUp',
+  'thinkrider.minus': 'shiftDown',
+  'pad.r1': 'shiftUp',
+  'pad.l1': 'shiftDown',
+  'pad.up': 'ergUp',
+  'pad.down': 'ergDown',
+  'pad.start': 'pause',
+  'pad.y': 'camera',
+  'pad.x': 'lap',
+};
 
 export const DEFAULT_SETTINGS: Settings = {
   displayName: '',
@@ -73,12 +128,10 @@ export const DEFAULT_SETTINGS: Settings = {
   quality: 'low',
   weather: 'auto',
   language: 'de',
-  clickEnabled: false,
+  powerSource: 'trainer',
+  trainerControl: 'auto',
   clickEncryptedHandshake: false,
-  buttonMapping: {
-    'click.plus': 'shiftUp',
-    'click.minus': 'shiftDown',
-  },
+  buttonMapping: DEFAULT_BUTTONS,
   vsDebugOverlay: false,
   riderColor: '#e63946',
   updatedAt: 0,
@@ -98,6 +151,7 @@ const RETIRED_KEYS = [
   'gears',
   'draft',
   'defaultFreeRideMode',
+  'clickEnabled',
 ] as const;
 
 /** Merge stored (possibly older-schema) settings over defaults. */
@@ -108,6 +162,8 @@ export function normalizeSettings(stored: Partial<Settings> | undefined): Settin
   for (const k of RETIRED_KEYS) delete (s as Record<string, unknown>)[k];
   s.buttonMapping = { ...DEFAULT_SETTINGS.buttonMapping, ...(stored?.buttonMapping ?? {}) };
   s.trainerDifficultyPct = Math.min(100, Math.max(0, s.trainerDifficultyPct));
+  if (s.powerSource !== 'meter') s.powerSource = 'trainer';
+  if (!['erg', 'sim', 'level'].includes(s.trainerControl)) s.trainerControl = 'auto';
   if (!WEATHER_SETTINGS.includes(s.weather)) s.weather = DEFAULT_SETTINGS.weather;
   if (!Number.isFinite(s.ftpSetAt) || s.ftpSetAt < 0) s.ftpSetAt = 0;
   return s;

@@ -22,6 +22,7 @@ export function RideHud() {
   const ftp = useSettings((s) => s.settings.ftp);
   const massKg = useSettings((s) => s.settings.riderWeightKg);
   const hrConnected = useDevices((s) => s.hr.state === 'connected');
+  const estimated = useDevices((s) => !!s.live.powerEstimated);
   if (!v) return null;
   const km = v.distanceM / 1000;
   const running = v.status === 'running';
@@ -48,6 +49,7 @@ export function RideHud() {
           >
             {t(`zone.${zone}` as 'zone.1')}
           </span>
+          {estimated && <span className="small dim">{t('ride.estimated')}</span>}
           {massKg > 0 && (
             <span className="wkg">
               {fmtNumber(power / massKg, 1)}

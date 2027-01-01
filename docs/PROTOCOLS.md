@@ -164,6 +164,9 @@ Bits 1, 3, 12 are flags without a field.
 Cadence = Δrevs / Δtime × 60 with uint16 wraparound on both counters; if no new crank event for 3 s,
 cadence decays to 0 (SPEC §4.5).
 
+**Cycling Speed and Cadence** (`0x1816` / `0x2A5B`): `uint8 flags`, bit0 wheel revs uint32 + last event uint16, bit1
+crank revs uint16 + last event uint16. Both times in **1/1024 s** (the wheel time in Cycling Power is 1/2048 s).
+
 ## 5. Heart Rate Measurement (`0x180D` / `0x2A37`) ✅
 
 `uint8 flags`; bit0 = 0 ⇒ HR uint8, 1 ⇒ uint16. bit3 energy expended uint16 follows; bit4 RR intervals (uint16,
@@ -191,6 +194,7 @@ Advertising: manufacturer data company id `0x094A` (Zwift, Inc. = 2378); first b
 
 1. Subscribe to `…0002` (notify) and `…0004` (indicate).
 2. Write ASCII `RideOn` (`52 69 64 65 4F 6E`, 6 bytes, no key) to `…0003`.
+   Service `0xFC82` (Ride, Click V2) 🟡: `RideOn` + `02 03`.
 3. Device replies on `…0004` with `RideOn` + 2 header bytes: `01 03` Click v1, `01 04` Play, `02 03` Click V2.
 4. From then on, messages are **unencrypted**: `type byte + protobuf`.
 
@@ -308,3 +312,33 @@ Round-trip verified with the SDK Decoder in `app/test/fit.test.ts`.
 
 _Empty until the hardware tests are run. Paste JSON exports from `/debug/ble` here (KICKR CORE service list,
 first Indoor Bike Data packets, control point responses, Click handshake bytes)._
+
+## 11. Older brand protocols 🟡
+
+From protocol descriptions in `qdomyos-zwift` and `incyclist-devices` (read as documentation, own code). **None is
+confirmed on hardware.** These trainers don't confirm commands. Power and cadence come from the standard services
+unless noted.
+
+| Brand                                 | Service / control char      | Commands                                                                                                                                                         |
+| ------------------------------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Elite (before FTMS)                   | `347b0001…` / `347b0010`    | `00` watts u16 LE · `01` level 0–200 · `02` slope: (grade + 200)·100 u16, crr/5·10⁻⁵, cw/0.01, wind km/h + 127, draft %. Start: `01 ad`, then `45 0a` on `…0018` |
+| Kinetic Smart Control                 | `e9410200…` / `…0203`       | payload XOR-ed with a running checksum seeded by the last (random) byte; `00 00` watts u16 BE · `00 02` brake u16 · `00 03` slope. Power packets on `…0201`      |
+| CycleOps / Saris (Hammer, Magnus, M2) | `c0f4013a…` / `ca31a533…`   | `00 10 01` watts u16 LE, 10 bytes, at most every 3 s. Slope mode is reported not to work                                                                         |
+| Bkool                                 | `f03eee01…` / `f03ee002…`   | bare FE-C pages (§2) without the ANT frame, second byte `0x25`                                                                                                   |
+| Echelon Connect                       | `0bf669f1…` / write `…69f2` | `f0 cmd len payload sum`; `b1` level 1–32, `a0` keep-alive every 2 s. No power sensor: power is estimated. Newer firmware only talks to Echelon's own app        |
+
+FTMS additions: opcode `0x04` target resistance is sent as sint16 (FTMS 1.0.1) and, if the bike refuses that, as
+uint8; the range comes from `0x2AD6`.
+
+## 12. Controllers 🟡
+
+From `bikecontrol` and `qdomyos-zwift` (documentation only), not confirmed on hardware.
+
+| Controller       | Service / notify char          | Format                                                                                                       |
+| ---------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| Zwift Play       | §6                             | `0x07` protobuf: field 1 = 0 for the right half; 2–7 buttons (0 = pressed); 8 paddle travel, zigzag −100…100 |
+| Elite Square     | `347b0001…` / `…0043`, `…0045` | bytes 3–6 = bit map of pressed buttons, big-endian                                                           |
+| Cycplus BC2      | Nordic UART / `6e400003…`      | bytes 6, 7 = state of + and − (1 or 4 = pressed), bytes 8, 9 = change counters                               |
+| ThinkRider VS200 | `0xFEA0` / `0xFEA1`            | `f3 05 03 01 fc` up, `f3 05 03 00 fb` down, no release                                                       |
+| OpenBikeControl  | `d273f680…` / `…f681`          | `01`, then pairs of button id and state; app information is written to `…f683`                               |
+| Wahoo KICKR BIKE | `a026ee0d…` / `a026e03c…`      | button id u16 BE, then bit 7 = pressed + counter                                                             |

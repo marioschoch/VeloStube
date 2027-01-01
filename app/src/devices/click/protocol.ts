@@ -40,6 +40,11 @@ export function buildPlainHandshake(): Uint8Array {
   return RIDE_ON.slice();
 }
 
+/** Newer controllers (service 0xFC82: Ride, Click V2) expect two more bytes before they send buttons. */
+export function buildRideHandshake(): Uint8Array {
+  return Uint8Array.from([...RIDE_ON, 0x02, 0x03]);
+}
+
 /** Encrypted handshake: "RideOn" + 01 02 + 64-byte app public key (zwiftplay / virtual-cog). */
 export function buildEncryptedHandshake(appPublicRaw64: Uint8Array): Uint8Array {
   const out = new Uint8Array(6 + 2 + 64);
@@ -135,7 +140,18 @@ export function writeVarint(v: number): number[] {
 /** Button states as a map name → pressed. */
 export type ButtonStates = Record<string, boolean>;
 
-const PLAY_FIELDS: Record<number, string> = { 1: 'pad', 2: 'y', 3: 'z', 4: 'a', 5: 'b', 6: 'shift', 7: 'on' };
+/** Zwift Play: both halves send the same fields; field 1 says which half it is. */
+const PLAY_RIGHT: Record<number, string> = { 2: 'y', 3: 'z', 4: 'a', 5: 'b', 6: 'shiftR', 7: 'onR' };
+const PLAY_LEFT: Record<number, string> = {
+  2: 'up',
+  3: 'left',
+  4: 'right',
+  5: 'down',
+  6: 'shiftL',
+  7: 'onL',
+};
+/** Paddle travel −100…100 (field 8, zigzag) from which it counts as a press. */
+const PADDLE_PRESSED = 50;
 
 export const RIDE_MASKS: Record<string, number> = {
   left: 0x1,
@@ -178,8 +194,12 @@ export function parseMessage(data: Uint8Array, prefix = 'click'): ParsedMessage 
     case MSG.PLAY_BUTTONS: {
       const f = readVarintFields(body);
       const states: ButtonStates = {};
-      for (const [field, name] of Object.entries(PLAY_FIELDS))
+      const right = f.get(1) === 0;
+      for (const [field, name] of Object.entries(right ? PLAY_RIGHT : PLAY_LEFT))
         states[`play.${name}`] = f.get(Number(field)) === 0;
+      const z = f.get(8) ?? 0;
+      const travel = z % 2 === 0 ? z / 2 : -(z + 1) / 2;
+      states[right ? 'play.paddleR' : 'play.paddleL'] = Math.abs(travel) >= PADDLE_PRESSED;
       return { type: 'buttons', states };
     }
     case MSG.RIDE_BUTTONS: {

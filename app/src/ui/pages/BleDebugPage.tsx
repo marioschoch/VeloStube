@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { BleDevice, GattCharacteristic, GattService } from '@/ble/types';
 import { fromHex, toHex } from '@/ble/bytes';
+import { writeChar } from '@/ble/gatt';
 import { requestRealDevice } from '@/ble/transport';
 import { shortName, uuid128 } from '@/ble/uuids';
 import { listSimDevices } from '@/devices/sim/simDevices';
@@ -108,7 +109,7 @@ export function BleDebugPage() {
         .map((s) => s.trim())
         .filter(Boolean)
         .map((s) => uuid128(s));
-      const d = await requestRealDevice('debug', extra);
+      const d = await requestRealDevice('debug', { services: extra });
       await connect(d);
     } catch (err) {
       add({ kind: 'error', note: String(err) });
@@ -189,8 +190,7 @@ export function BleDebugPage() {
     const hex = writeHex[key(ci)] ?? '';
     try {
       const bytes = fromHex(hex);
-      if (withResponse) await ci.char.writeValueWithResponse(bytes);
-      else await ci.char.writeValueWithoutResponse(bytes);
+      await writeChar(ci.char, bytes, withResponse);
       add({
         kind: withResponse ? 'write' : 'write-nr',
         service: ci.service.uuid,

@@ -29,12 +29,12 @@ export class FakeCharacteristic extends EventTarget implements GattCharacteristi
   readonly properties: CharProps;
   value: DataView | null = null;
   notifying = false;
-  readonly service: { uuid: string };
+  readonly service: { uuid: string; device: FakeDevice };
 
   constructor(
     uuid: string | number,
     private readonly owner: FakeDevice,
-    service: { uuid: string },
+    service: { uuid: string; device: FakeDevice },
     private readonly opts: FakeCharOptions,
   ) {
     super();
@@ -52,6 +52,7 @@ export class FakeCharacteristic extends EventTarget implements GattCharacteristi
 
   async readValue(): Promise<DataView> {
     this.assertConnected();
+    await this.owner.exclusive();
     if (!this.properties.read) throw new Error('Read not permitted');
     const bytes = this.opts.onRead
       ? this.opts.onRead()
@@ -76,6 +77,7 @@ export class FakeCharacteristic extends EventTarget implements GattCharacteristi
 
   private async write(value: BufferSource, withResponse: boolean): Promise<void> {
     this.assertConnected();
+    await this.owner.exclusive();
     if (!this.properties.write && !this.properties.writeWithoutResponse)
       throw new Error('Write not permitted');
     const bytes = new Uint8Array(asBytes(value));
@@ -86,6 +88,7 @@ export class FakeCharacteristic extends EventTarget implements GattCharacteristi
 
   async startNotifications(): Promise<this> {
     this.assertConnected();
+    await this.owner.exclusive();
     if (!this.properties.notify && !this.properties.indicate) throw new Error('Notify not permitted');
     this.notifying = true;
     return this;
@@ -120,8 +123,12 @@ export class FakeService implements GattService {
     this.uuid = uuid128(uuid);
   }
 
+  get device(): FakeDevice {
+    return this.owner;
+  }
+
   addChar(uuid: string | number, opts: FakeCharOptions): FakeCharacteristic {
-    const c = new FakeCharacteristic(uuid, this.owner, { uuid: this.uuid }, opts);
+    const c = new FakeCharacteristic(uuid, this.owner, this, opts);
     this.chars.push(c);
     return c;
   }
@@ -146,9 +153,14 @@ export class FakeGattServer implements GattServer {
   connected = false;
   constructor(private readonly owner: FakeDevice) {}
 
+  get device(): FakeDevice {
+    return this.owner;
+  }
+
   async connect(): Promise<this> {
     await new Promise((r) => setTimeout(r, this.owner.connectDelayMs));
-    if (Date.now() < this.owner.unavailableUntil) {
+    if (this.owner.failConnects > 0 || Date.now() < this.owner.unavailableUntil) {
+      if (this.owner.failConnects > 0) this.owner.failConnects--;
       const e = new Error('Connection failed for unknown reason.');
       e.name = 'NetworkError';
       throw e;
@@ -196,6 +208,11 @@ export class FakeDevice extends EventTarget implements BleDevice {
   connectDelayMs = 5;
   /** connect() fails until this timestamp (simulated outage). */
   unavailableUntil = 0;
+  /** The next n connect() calls fail (flaky first connection after the chooser). */
+  failConnects = 0;
+  /** > 0: GATT operations take this long and overlapping ones are rejected, as in Chrome. */
+  strictOpMs = 0;
+  private opRunning = false;
   onConnect?: () => void;
   onDisconnect?: () => void;
 
@@ -211,6 +228,19 @@ export class FakeDevice extends EventTarget implements BleDevice {
     const s = new FakeService(uuid, this);
     this.services.push(s);
     return s;
+  }
+
+  /** Take the device's only GATT slot for `strictOpMs`; throws like Chrome when it is taken. */
+  async exclusive(): Promise<void> {
+    if (this.strictOpMs <= 0) return;
+    if (this.opRunning) {
+      const e = new Error('GATT operation already in progress.');
+      e.name = 'NetworkError';
+      throw e;
+    }
+    this.opRunning = true;
+    await new Promise((r) => setTimeout(r, this.strictOpMs));
+    this.opRunning = false;
   }
 
   recordWrite(uuid: string, bytes: Uint8Array): void {

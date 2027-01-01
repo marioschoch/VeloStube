@@ -2,18 +2,26 @@ import { useState } from 'react';
 import { hub } from '@/devices/hub';
 import { useDevices, type HubRole } from '@/store/devices';
 import { tr, useT } from '@/ui/i18n';
-import { SIM_MODE, hasWebBluetooth } from '@/env';
+import { SIM_MODE } from '@/env';
+import { useBluetooth } from '@/ui/useBluetooth';
 
 const KIND_LABEL: Record<string, string> = {
   ftms: 'FTMS',
   fec: 'FE-C',
-  'wahoo-legacy': 'Wahoo (Legacy)',
+  'wahoo-legacy': 'Wahoo',
+  elite: 'Elite',
+  kinetic: 'Kinetic',
+  cycleops: 'CycleOps / Saris',
+  bkool: 'Bkool',
+  echelon: 'Echelon',
   power: 'Cycling Power',
 };
 
 function kindLabel(kind: string): string {
   if (kind === 'hr') return tr('devices.hr');
-  return KIND_LABEL[kind] ?? kind.toUpperCase();
+  if (kind === 'readonly') return tr('devices.kind.readonly');
+  if (kind === 'cadence' || kind === 'speed') return 'CSC';
+  return KIND_LABEL[kind] ?? kind;
 }
 
 interface Props {
@@ -27,12 +35,12 @@ export function DeviceCard({ role, title, disabled, children }: Props) {
   const t = useT();
   const status = useDevices((s) => s[role]);
   const [busy, setBusy] = useState(false);
-  const canPair = SIM_MODE || hasWebBluetooth();
+  const canPair = useBluetooth();
 
-  async function pair(sim: boolean) {
+  async function pair(sim: boolean, all = false) {
     setBusy(true);
     try {
-      await hub.pair(role, { sim });
+      await hub.pair(role, { sim, all });
     } catch (err) {
       // Chooser cancelled → NotFoundError; status shows other errors.
       if (err instanceof Error && err.name !== 'NotFoundError') console.warn(err);
@@ -40,6 +48,17 @@ export function DeviceCard({ role, title, disabled, children }: Props) {
       setBusy(false);
     }
   }
+
+  const caps = status.caps;
+  const control = caps
+    ? [
+        caps.erg && t('devices.can.erg'),
+        caps.sim && t('devices.can.sim'),
+        caps.level && t('devices.can.level'),
+      ]
+        .filter(Boolean)
+        .join(', ')
+    : '';
 
   const badge =
     status.state === 'connected' ? (
@@ -71,6 +90,12 @@ export function DeviceCard({ role, title, disabled, children }: Props) {
         </p>
       )}
       {status.state === 'error' && status.error && <p className="notice err small">{status.error}</p>}
+      {status.state === 'connected' && role === 'trainer' && caps && (
+        <p className={`small notice${control ? '' : ' warn'}`} data-testid="trainer-control">
+          {control ? t('devices.control', { list: control }) : t('devices.readonly')}
+          {status.experimental && ` ${t('devices.experimental')}`}
+        </p>
+      )}
       <div className="row">
         {status.state === 'none' || status.state === 'error' ? (
           <>
@@ -91,6 +116,17 @@ export function DeviceCard({ role, title, disabled, children }: Props) {
                 data-testid={`pair-${role}`}
               >
                 {t('devices.pair')}
+              </button>
+            )}
+            {!SIM_MODE && canPair && (
+              <button
+                className="ghost"
+                disabled={busy || disabled}
+                onClick={() => pair(false, true)}
+                title={t('devices.pairAllHint')}
+                data-testid={`pair-all-${role}`}
+              >
+                {t('devices.pairAll')}
               </button>
             )}
           </>

@@ -102,12 +102,12 @@ Run them in order; each step says what to look for and what to send back (usuall
 6. Finish, download the `.fit`: records contain developer fields `virtual_gear`, `vs_grade_sent`,
    `vs_power_required` for tuning (open in GoldenCheetah).
 
-## 8. Zwift Click (experimental) — pairing, and sniffing if it doesn't work
+## 8. Zwift Click — pairing, and sniffing if it doesn't work
 
 ### 8.1 Try the built-in module
 
-1. **Einstellungen → Experimentell → Zwift Click aktivieren** (leave "verschlüsselter Handshake" off first).
-2. **Geräte → Zwift Click → Koppeln**. Press a Click button so it wakes up and advertises; pick it in the chooser
+1. **Einstellungen → Experimentell**: leave "verschlüsselter Handshake" off first.
+2. **Geräte → Schaltung und Controller → Koppeln**. Press a Click button so it wakes up and advertises; pick it in the chooser
    (shown as "Zwift Click").
 3. Expected: **Verbunden · CLICK V1 (UNVERSCHLÜSSELT)**. Press + and −: "Zuletzt: click.plus/click.minus"
    appears under _Tastenbelegung_. Defaults: + → Hochschalten, − → Runterschalten.
@@ -119,7 +119,7 @@ Run them in order; each step says what to look for and what to send back (usuall
 
 ### 8.2 Sniff with the BLE debug page (if 8.1 fails)
 
-1. Settings: turn the Click flag **off** (so the app doesn't hold the device). Go to `/debug/ble`.
+1. Devices page: disconnect the Click (so the app doesn't hold it). Go to `/debug/ble`.
 2. Optional: enable `chrome://flags/#enable-experimental-web-platform-features` (needed for advertisements).
 3. **Gerät wählen** → pick the Click. If the flag is on, click **Advertisements beobachten** and press a Click
    button: note the line `mfr 0x094a: XX …`. First byte **09 = Click v1**, **0a/0b = Click V2**.
@@ -206,3 +206,25 @@ Update the firmware with the Tacx/Garmin app first, then close it.
 6. Deauthorize VeloStube on strava.com (_Settings → My Apps → Revoke Access_). Expected: after a reload, Einstellungen
    shows **Strava getrennt** (the webhook deleted the tokens). `pnpm wrangler tail velostube-api` shows the
    webhook `POST`.
+
+## 13. iPhone and iPad
+
+1. In Safari, without any extension, open **Geräte**. Expected: the steps for beacio and Bluefy, pairing disabled.
+2. Follow the beacio steps, reload. Expected: the help is gone, **Koppeln** works. If an error mentions
+   "Enable Web Bluetooth": page menu → beacio → Enable Web Bluetooth, pair again.
+3. Pair the KICKR, ride 5 min with **Virtuelles Schalten**. Shift with + and −, hold +, pause, open the menu, turn the
+   device. Expected: nothing overlaps, the screen stays on, the trainer follows.
+4. Note the fps value at the top right on each device and the model.
+5. Lock the screen for 20 s, unlock. Expected: the ride goes on, the trainer reconnects by itself.
+6. The same once in Bluefy.
+
+## 14. Other trainers, sensors and controllers
+
+For each device that a friend has, one line in `docs/PROTOCOLS.md` §10: model, firmware, what worked.
+
+1. Pair it. The card says how it is controlled. Doesn't it appear? **Alle Geräte zeigen**.
+2. Press **ERG 150 W setzen** and ride. Expected: 150 W ± 10 within 20 s (a spin bike with levels: ± 10 %).
+3. Ride a hill with SIM, then with virtual gears. Expected: clearly harder uphill.
+4. Wrong brake? Try **Einstellungen → Steuerung des Trainers** and note which choice helped.
+5. Open **Protokoll** on the card and copy it if anything failed, always for a trainer marked as not yet checked.
+6. Controllers: press every button once, check the names under **Tastenbelegung**.

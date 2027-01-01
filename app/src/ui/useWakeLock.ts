@@ -6,7 +6,7 @@ interface WakeLockSentinelLike {
 }
 
 /**
- * Keeps the screen on while `active` (Screen Wake Lock API, Chrome). The browser drops the lock when the tab
+ * Keeps the screen on while `active` (Screen Wake Lock API). The browser drops the lock when the tab
  * is hidden, so it is re-acquired when the tab becomes visible again. Silently does nothing if unsupported.
  */
 export function useWakeLock(active = true): void {
@@ -15,7 +15,20 @@ export function useWakeLock(active = true): void {
     const nav = navigator as Navigator & {
       wakeLock?: { request(type: 'screen'): Promise<WakeLockSentinelLike> };
     };
-    if (!nav.wakeLock) return;
+    if (!nav.wakeLock) {
+      // Bluefy (iPhone/iPad browser with Bluetooth) has a switch of its own.
+      const dim = (on: boolean) => {
+        try {
+          void (
+            navigator.bluetooth as { setScreenDimEnabled?: (on: boolean) => unknown } | undefined
+          )?.setScreenDimEnabled?.(on);
+        } catch {
+          /* not supported */
+        }
+      };
+      dim(false);
+      return () => dim(true);
+    }
     let lock: WakeLockSentinelLike | null = null;
     let disposed = false;
     const acquire = async () => {

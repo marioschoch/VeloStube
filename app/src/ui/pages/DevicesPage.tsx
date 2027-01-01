@@ -2,13 +2,13 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { hub } from '@/devices/hub';
 import { useDevices } from '@/store/devices';
-import { useSettings } from '@/store/settings';
 import { useT } from '@/ui/i18n';
 import { DeviceCard } from '@/ui/components/DeviceCard';
 import { BasicHud } from '@/ui/hud/BasicHud';
 import { SimPanel } from '@/ui/components/SimPanel';
 import { ButtonMapping } from '@/ui/components/ButtonMapping';
-import { SIM_MODE, hasWebBluetooth } from '@/env';
+import { SIM_MODE, hasWebBluetooth, platform } from '@/env';
+import { BluetoothHelp } from '@/ui/components/BluetoothHelp';
 import { canGetDevices } from '@/ble/registry';
 import { DeviceLog } from '@/ui/components/DeviceLog';
 
@@ -30,7 +30,7 @@ function ManualControl() {
           step={5}
           value={erg}
           onChange={(e) => setErg(Number(e.target.value))}
-          onMouseUp={() => hub.controller.setErg(erg)}
+          onPointerUp={() => hub.controller.setErg(erg)}
           onKeyUp={() => hub.controller.setErg(erg)}
           data-testid="manual-erg"
         />
@@ -62,7 +62,6 @@ function ManualControl() {
 
 export function DevicesPage() {
   const t = useT();
-  const clickEnabled = useSettings((s) => s.settings.clickEnabled);
   return (
     <div className="grid">
       <div className="spread">
@@ -71,8 +70,10 @@ export function DevicesPage() {
           {t('nav.debug')}
         </Link>
       </div>
-      {!SIM_MODE && !hasWebBluetooth() && <p className="notice err">{t('devices.noBluetooth')}</p>}
-      {!SIM_MODE && !canGetDevices() && <p className="notice small">{t('devices.rememberedHint')}</p>}
+      <BluetoothHelp />
+      {!SIM_MODE && hasWebBluetooth() && !canGetDevices() && platform() !== 'ios' && (
+        <p className="notice small">{t('devices.rememberedHint')}</p>
+      )}
       <BasicHud />
       <SimPanel />
       <div className="grid cols-2">
@@ -82,10 +83,18 @@ export function DevicesPage() {
         </DeviceCard>
         <DeviceCard role="hr" title={t('devices.hr')} />
         <DeviceCard role="power" title={t('devices.power')} />
-        <DeviceCard role="click" title={t('devices.click')} disabled={!clickEnabled}>
-          {!clickEnabled && <p className="notice warn small">{t('devices.clickFlagOff')}</p>}
+        <DeviceCard role="cadence" title={t('devices.cadence')} />
+        <DeviceCard role="speed" title={t('devices.speed')}>
+          <p className="dim small">{t('devices.speedHint')}</p>
+        </DeviceCard>
+        <DeviceCard role="click" title={t('devices.click')}>
+          <p className="dim small">{t('devices.clickHint')}</p>
           <ButtonMapping />
           <DeviceLog role="click" />
+        </DeviceCard>
+        <DeviceCard role="click2" title={t('devices.click2')}>
+          <p className="dim small">{t('devices.click2Hint')}</p>
+          <DeviceLog role="click2" />
         </DeviceCard>
       </div>
     </div>

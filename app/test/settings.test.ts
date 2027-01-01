@@ -6,7 +6,6 @@ import {
   resolveDisplayName,
   totalMassKg,
 } from '@/store/settingsModel';
-import { usableMode } from '@/ride/mode';
 import { BIKE } from '@/physics/bike';
 import { getSettings, useSettings } from '@/store/settings';
 import { applyTestedFtp, setInitialFtp } from '@/store/ftp';
@@ -42,11 +41,21 @@ describe('default ride mode', () => {
     expect(normalizeSettings({ freeRideMode: 'vs' }).freeRideMode).toBe('vs');
   });
 
-  it('offers virtual gears only with a connected Click', () => {
-    expect(usableMode('vs', { state: 'none' })).toBe('sim');
-    expect(usableMode('vs', { state: 'reconnecting' })).toBe('sim');
-    expect(usableMode('vs', { state: 'connected' })).toBe('vs');
-    expect(usableMode('erg', { state: 'none' })).toBe('erg');
+  it('keeps virtual gears without any controller', () => {
+    expect(normalizeSettings({ freeRideMode: 'vs' }).freeRideMode).toBe('vs');
+  });
+
+  it('retires the Click switch and repairs unknown trainer settings', () => {
+    const s = normalizeSettings({ clickEnabled: true, powerSource: 'x', trainerControl: 'y' } as never);
+    expect(s).not.toHaveProperty('clickEnabled');
+    expect(s.powerSource).toBe('trainer');
+    expect(s.trainerControl).toBe('auto');
+  });
+
+  it('knows the buttons of newer controllers even with a stored older mapping', () => {
+    const s = normalizeSettings({ buttonMapping: { 'click.plus': 'lap' } });
+    expect(s.buttonMapping['click.plus']).toBe('lap');
+    expect(s.buttonMapping['play.paddleR']).toBe('shiftUp');
   });
 });
 

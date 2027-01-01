@@ -16,7 +16,9 @@ export const FEC_PAGE = {
   TARGET_POWER: 49,
   WIND_RESISTANCE: 50,
   TRACK_RESISTANCE: 51,
+  CAPABILITIES: 54,
   USER_CONFIG: 55,
+  REQUEST: 70,
   COMMAND_STATUS: 71,
 } as const;
 
@@ -61,6 +63,22 @@ export function unframe(bytes: Uint8Array): AntMessage | null {
 function blankPage(n: number): Uint8Array {
   const p = new Uint8Array(8).fill(0xff);
   p[0] = n;
+  return p;
+}
+
+/** Page 48 — basic resistance, 0–100 % in 0.5 % steps (byte 7). */
+export function encodeBasicResistance(fraction: number): Uint8Array {
+  const p = blankPage(FEC_PAGE.BASIC_RESISTANCE);
+  p[7] = clamp(Math.round(fraction * 200), 0, 200);
+  return p;
+}
+
+/** Page 70 — ask the trainer to send a page once. */
+export function encodePageRequest(page: number): Uint8Array {
+  const p = blankPage(FEC_PAGE.REQUEST);
+  p[5] = 0x01; // send once, any reply type
+  p[6] = page;
+  p[7] = 0x01; // request a data page
   return p;
 }
 
@@ -135,7 +153,15 @@ export interface CommandStatus {
   status: number;
 }
 
-export type FecPageData = GeneralFeData | TrainerFeData | CommandStatus | { page: number };
+/** Page 54 — what the trainer's brake can do. */
+export interface FecCapabilities {
+  page: 54;
+  basicResistance: boolean;
+  targetPower: boolean;
+  simulation: boolean;
+}
+
+export type FecPageData = GeneralFeData | TrainerFeData | CommandStatus | FecCapabilities | { page: number };
 
 export function parsePage(page: Uint8Array): FecPageData {
   const n = page[0]!;
@@ -168,6 +194,13 @@ export function parsePage(page: Uint8Array): FecPageData {
       if (power !== 0xfff) out.powerW = power;
       return out;
     }
+    case FEC_PAGE.CAPABILITIES:
+      return {
+        page: 54,
+        basicResistance: (page[7]! & 1) !== 0,
+        targetPower: (page[7]! & 2) !== 0,
+        simulation: (page[7]! & 4) !== 0,
+      };
     case FEC_PAGE.COMMAND_STATUS:
       return { page: 71, lastCommandPage: page[1]!, sequence: page[2]!, status: page[3]! };
     default:

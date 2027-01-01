@@ -14,6 +14,8 @@ export interface ConnectableController extends Controller {
   readonly deviceId: string;
   readonly connected: boolean;
   batteryPct: number | null;
+  /** Start of its button names (`click` in `click.plus`), several for some models. */
+  readonly prefixes: string[];
   /** e.g. "Click v1 (plain)", "Click v1 (encrypted)", "Click V2 (locked)". */
   readonly variant: string;
   connect(): Promise<void>;

@@ -1,10 +1,10 @@
 /**
- * Zwift Click (and Play/Ride) controller over BLE (SPEC §5.1, PROTOCOLS.md §6). Experimental, behind a flag.
+ * Zwift Click (and Play/Ride) controller over BLE (SPEC §5.1, PROTOCOLS.md §6).
  * Emits raw button state changes; debounce/repeat/mapping happen in the input layer.
  */
 import { tr } from '@/ui/i18n';
 import type { BleDevice, GattCharacteristic, GattServer, GattService } from '@/ble/types';
-import { subscribe, tryGetService, writeChar } from '@/ble/gatt';
+import { connectGatt, getChar, subscribe, tryGetService, writeChar } from '@/ble/gatt';
 import { asBytes, toHex } from '@/ble/bytes';
 import { UUID } from '@/ble/uuids';
 import { Emitter } from '@/trainer/types';
@@ -21,6 +21,7 @@ import {
 import {
   buildEncryptedHandshake,
   buildPlainHandshake,
+  buildRideHandshake,
   isLockedResponse,
   isRideOn,
   parseHandshakeResponse,
@@ -36,6 +37,7 @@ export interface ZwiftClickOptions {
 
 export class ZwiftClick implements ConnectableController {
   batteryPct: number | null = null;
+  readonly prefixes = ['click', 'play', 'ride'];
   variantKind: ClickVariant = 'unknown';
   locked = false;
   private readonly buttons = new Emitter<ButtonEvent>();
@@ -47,6 +49,8 @@ export class ZwiftClick implements ConnectableController {
   private states: ButtonStates = {};
   private isConnected = false;
   private manual = false;
+  /** Service 0xFC82 (Ride, Click V2) instead of the first one (Click, Play). */
+  private newGeneration = false;
   private handshakeDone: (() => void) | null = null;
 
   constructor(
@@ -72,8 +76,8 @@ export class ZwiftClick implements ConnectableController {
     const base =
       this.variantKind === 'click-v1'
         ? 'Click v1'
-        : this.variantKind === 'click-v2'
-          ? 'Click V2'
+        : this.variantKind === 'click-v2' || this.newGeneration
+          ? 'Ride / Click V2'
           : this.variantKind === 'play'
             ? 'Play'
             : 'Zwift';
@@ -96,13 +100,13 @@ export class ZwiftClick implements ConnectableController {
 
   async connect(): Promise<void> {
     this.manual = false;
-    const gatt = this.device.gatt;
-    if (!gatt) throw new Error('Device has no GATT server');
-    const server = gatt.connected ? gatt : await gatt.connect();
+    const server = await connectGatt(this.device);
     this.cleanup();
     this.keys = null;
     this.states = {};
-    const svc = (await tryGetService(server, UUID.ZWIFT)) ?? (await tryGetService(server, UUID.ZWIFT_RIDE));
+    let svc = await tryGetService(server, UUID.ZWIFT);
+    this.newGeneration = !svc;
+    svc ??= await tryGetService(server, UUID.ZWIFT_RIDE);
     if (!svc) {
       this.locked = true;
       throw new Error(tr('click.error.noService'));
@@ -121,9 +125,9 @@ export class ZwiftClick implements ConnectableController {
   private async chars(
     svc: GattService,
   ): Promise<[GattCharacteristic, GattCharacteristic, GattCharacteristic]> {
-    const a = await svc.getCharacteristic(UUID.ZWIFT_ASYNC);
-    const rx = await svc.getCharacteristic(UUID.ZWIFT_SYNC_RX);
-    const tx = await svc.getCharacteristic(UUID.ZWIFT_SYNC_TX);
+    const a = await getChar(svc, UUID.ZWIFT_ASYNC);
+    const rx = await getChar(svc, UUID.ZWIFT_SYNC_RX);
+    const tx = await getChar(svc, UUID.ZWIFT_SYNC_TX);
     return [a, rx, tx];
   }
 
@@ -134,7 +138,7 @@ export class ZwiftClick implements ConnectableController {
       payload = buildEncryptedHandshake(this.kp.publicRaw);
     } else {
       this.kp = null;
-      payload = buildPlainHandshake();
+      payload = this.newGeneration ? buildRideHandshake() : buildPlainHandshake();
     }
     const done = new Promise<void>((resolve) => (this.handshakeDone = resolve));
     this.log(`tx ${toHex(payload)} (${this.opts.encrypted ? 'RideOn + key' : 'RideOn'})`);

@@ -37,7 +37,16 @@ import type { SimParams } from '@/trainer/types';
 import { FakeDevice, type FakeCharacteristic } from './fakeGatt';
 import { simRider, type SimRiderState } from './simRider';
 
-export type SimTrainerProtocol = 'ftms' | 'fec';
+/** FTMS (KICKR CORE), FE-C (older Tacx), or FTMS devices that only know one way of braking. */
+export type SimTrainerProtocol = 'ftms' | 'fec' | 'ftms-erg' | 'ftms-sim' | 'ftms-level' | 'ftms-none';
+export const SIM_TRAINER_PROTOCOLS: SimTrainerProtocol[] = [
+  'ftms',
+  'fec',
+  'ftms-erg',
+  'ftms-sim',
+  'ftms-level',
+  'ftms-none',
+];
 
 export interface SimTrainerConfig {
   /** Control protocol (fixed at construction): FTMS (KICKR CORE) or FE-C over BLE (older Tacx). */
@@ -77,7 +86,10 @@ export const DEFAULT_SIM_TRAINER: SimTrainerConfig = {
   requireControl: true,
 };
 
-export type SimTrainerMode = 'none' | 'erg' | 'sim';
+/** Levels 1…32 in tenths, like most spin bikes. */
+const SIM_LEVELS = { min: 10, max: 320, step: 10 };
+
+export type SimTrainerMode = 'none' | 'erg' | 'sim' | 'level';
 
 export type SimCommand =
   | ReturnType<typeof decodeControlCommand>
@@ -87,6 +99,8 @@ export class SimTrainerDevice extends FakeDevice {
   cfg: SimTrainerConfig;
   mode: SimTrainerMode = 'none';
   ergTarget = 0;
+  /** Resistance level 0…1. */
+  level = 0;
   sim: SimParams = { gradePct: 0, crr: 0.004, cwKgPerM: 0.51, windMps: 0 };
   controlled = false;
   /** Lagged measured power (W). */
@@ -137,6 +151,11 @@ export class SimTrainerDevice extends FakeDevice {
     return this.cfg.protocol === 'fec' && u ? u.riderKg + u.bikeKg : this.cfg.massKg;
   }
 
+  private can(what: 'erg' | 'sim' | 'level'): boolean {
+    const p = this.cfg.protocol;
+    return p === 'ftms' || p === 'fec' || p === `ftms-${what}`;
+  }
+
   private build(): void {
     if (this.cfg.protocol === 'fec') this.buildFec();
     else this.buildFtms();
@@ -158,7 +177,8 @@ export class SimTrainerDevice extends FakeDevice {
     const ftms = this.addService(UUID.FTMS);
     const feature = encodeFeature({
       machine: (1 << 1) | (1 << 14) | (1 << 10), // cadence, power, heart rate supported
-      target: (1 << 3) | (1 << 13) | (1 << 2), // power, simulation, resistance
+      target:
+        (this.can('erg') ? 1 << 3 : 0) | (this.can('sim') ? 1 << 13 : 0) | (this.can('level') ? 1 << 2 : 0),
     });
     ftms.addChar(UUID.FTMS_FEATURE, { props: { read: true }, onRead: () => feature });
     this.ibd = ftms.addChar(UUID.FTMS_INDOOR_BIKE_DATA, { props: { notify: true } });
@@ -166,6 +186,11 @@ export class SimTrainerDevice extends FakeDevice {
       props: { read: true },
       onRead: () => encodePowerRange(0, 2000, 1),
     });
+    if (this.can('level'))
+      ftms.addChar(UUID.FTMS_SUPPORTED_RESISTANCE_RANGE, {
+        props: { read: true },
+        onRead: () => encodePowerRange(SIM_LEVELS.min, SIM_LEVELS.max, SIM_LEVELS.step),
+      });
     this.cp = ftms.addChar(UUID.FTMS_CONTROL_POINT, {
       props: { write: true, indicate: true },
       onWrite: (bytes) => this.onControl(bytes),
@@ -193,6 +218,14 @@ export class SimTrainerDevice extends FakeDevice {
     if (!msg || !msg.checksumOk || msg.page.length !== 8) return; // a real trainer drops corrupt frames
     const page = msg.page;
     const n = page[0]!;
+    if (n === FEC_PAGE.REQUEST) {
+      // Requested page is in byte 6. Page 54: all three ways of braking.
+      if (page[6] === FEC_PAGE.CAPABILITIES) {
+        const reply = frame(Uint8Array.of(54, 0xff, 0xff, 0xff, 0xff, 200, 0, 0x07), ANT_BROADCAST);
+        setTimeout(() => this.fecRx.push(reply), 15);
+      }
+      return;
+    }
     let status: number = FEC_COMMAND_STATUS.PASS;
     switch (n) {
       case FEC_PAGE.TARGET_POWER: {
@@ -246,27 +279,38 @@ export class SimTrainerDevice extends FakeDevice {
     } else if (this.cfg.requireControl && !this.controlled) {
       result = FTMS_RESULT.CONTROL_NOT_PERMITTED;
     } else {
-      switch (cmd.op) {
-        case 'setTargetPower':
-          this.mode = 'erg';
-          this.ergTarget = Math.max(0, cmd.watts);
-          this.status.push(Uint8Array.of(0x08, cmd.watts & 0xff, (cmd.watts >> 8) & 0xff));
-          break;
-        case 'setSim':
-          this.mode = 'sim';
-          this.sim = cmd.params;
-          break;
-        case 'reset':
-          this.mode = 'none';
-          this.controlled = false;
-          break;
-        case 'startResume':
-        case 'stopPause':
-        case 'setWheelCircumference':
-          break;
-        default:
-          result = FTMS_RESULT.NOT_SUPPORTED;
-      }
+      const way = { setTargetPower: 'erg', setSim: 'sim', setLevel: 'level' } as const;
+      const needs = way[cmd.op as keyof typeof way];
+      if (needs && !this.can(needs)) result = FTMS_RESULT.NOT_SUPPORTED;
+      else
+        switch (cmd.op) {
+          case 'setLevel':
+            this.mode = 'level';
+            this.level = Math.max(
+              0,
+              Math.min(1, (cmd.raw - SIM_LEVELS.min) / (SIM_LEVELS.max - SIM_LEVELS.min)),
+            );
+            break;
+          case 'setTargetPower':
+            this.mode = 'erg';
+            this.ergTarget = Math.max(0, cmd.watts);
+            this.status.push(Uint8Array.of(0x08, cmd.watts & 0xff, (cmd.watts >> 8) & 0xff));
+            break;
+          case 'setSim':
+            this.mode = 'sim';
+            this.sim = cmd.params;
+            break;
+          case 'reset':
+            this.mode = 'none';
+            this.controlled = false;
+            break;
+          case 'startResume':
+          case 'stopPause':
+          case 'setWheelCircumference':
+            break;
+          default:
+            result = FTMS_RESULT.NOT_SUPPORTED;
+        }
     }
     const response = encodeControlResponse(op, result);
     setTimeout(() => this.cp.push(response), 15);
@@ -304,6 +348,11 @@ export class SimTrainerDevice extends FakeDevice {
         targetP = Math.max(0, Math.min(r.powerW, this.simForce(vc) * vc));
         if (cadence >= 150) targetP = Math.max(0, this.simForce(vc) * vc);
       }
+    } else if (this.mode === 'level') {
+      // A spin bike's magnet: torque grows with the level, not linearly.
+      const torque = 0.3 + 6.5 * this.level ** 1.3; // W per rpm
+      cadence = k === 'cadence' ? r.cadenceRpm : Math.min(130, r.powerW / torque);
+      targetP = torque * cadence;
     } else {
       cadence = r.cadenceRpm;
       targetP = r.powerW;

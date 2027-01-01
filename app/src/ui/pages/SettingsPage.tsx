@@ -1,9 +1,11 @@
+import type { ControlPreference } from '@/trainer/ways';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useSettings } from '@/store/settings';
 import { useAccount } from '@/store/account';
 import {
   type QualityPreset,
+  type PowerSource,
   type RideMode,
   type Settings,
   type UploadPolicy,
@@ -167,9 +169,37 @@ export function SettingsPage() {
               onChange={(e) => set({ freeRideMode: e.target.value as RideMode })}
             >
               <option value="sim">{t('mode.sim')}</option>
-              <option value="vs">{t('mode.vsClick')}</option>
+              <option value="vs">{t('mode.vs')}</option>
               <option value="erg">{t('mode.erg')}</option>
             </select>
+          </label>
+        </div>
+        <div className="two">
+          <label className="field">
+            {t('settings.powerSource')}
+            <select
+              value={s.powerSource}
+              onChange={(e) => set({ powerSource: e.target.value as PowerSource })}
+              data-testid="set-power-source"
+            >
+              <option value="trainer">{t('settings.powerSource.trainer')}</option>
+              <option value="meter">{t('settings.powerSource.meter')}</option>
+            </select>
+            <small>{t('settings.powerSourceHint')}</small>
+          </label>
+          <label className="field">
+            {t('settings.trainerControl')}
+            <select
+              value={s.trainerControl}
+              onChange={(e) => set({ trainerControl: e.target.value as ControlPreference })}
+              data-testid="set-trainer-control"
+            >
+              <option value="auto">{t('settings.trainerControl.auto')}</option>
+              <option value="erg">{t('settings.trainerControl.erg')}</option>
+              <option value="sim">{t('settings.trainerControl.sim')}</option>
+              <option value="level">{t('settings.trainerControl.level')}</option>
+            </select>
+            <small>{t('settings.trainerControlHint')}</small>
           </label>
         </div>
       </Section>
@@ -246,17 +276,7 @@ export function SettingsPage() {
         <label className="check">
           <input
             type="checkbox"
-            checked={s.clickEnabled}
-            onChange={(e) => set({ clickEnabled: e.target.checked })}
-            data-testid="set-click"
-          />
-          {t('settings.clickFlag')}
-        </label>
-        <label className="check">
-          <input
-            type="checkbox"
             checked={s.clickEncryptedHandshake}
-            disabled={!s.clickEnabled}
             onChange={(e) => set({ clickEncryptedHandshake: e.target.checked })}
             data-testid="set-click-encrypted"
           />

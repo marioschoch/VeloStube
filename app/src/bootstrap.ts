@@ -2,7 +2,7 @@ import { useSettings } from './store/settings';
 import { hub } from './devices/hub';
 import { registerRideHooks, setVsFactory } from './ride/launch';
 import { VirtualShifter } from './trainer/virtualShifting';
-import { ZwiftClick } from './devices/click/ZwiftClick';
+import { startGamepads } from './devices/controllers/gamepads';
 import { startControllerInput } from './ride/input';
 import { getSettings } from './store/settings';
 import { useAccount } from './store/account';
@@ -14,17 +14,6 @@ import { getSimTrainer } from './devices/sim/simDevices';
 import { getSession } from './ride/manager';
 
 let started = false;
-/** The Zwift Click module is experimental and only active behind its settings flag (SPEC §5.1). */
-function applyClickFlag(): void {
-  const s = getSettings();
-  if (s.clickEnabled)
-    hub.setClickFactory((device) => new ZwiftClick(device, { encrypted: s.clickEncryptedHandshake }));
-  else {
-    hub.setClickFactory(null);
-    if (hub.click) void hub.detach('click', false);
-  }
-}
-
 /** One-time app startup: load local state, reconnect remembered devices. */
 export async function bootstrap(): Promise<void> {
   if (started) return;
@@ -32,15 +21,8 @@ export async function bootstrap(): Promise<void> {
   registerRideHooks();
   await useSettings.getState().load();
   setVsFactory(() => new VirtualShifter());
-  applyClickFlag();
-  useSettings.subscribe((st, prev) => {
-    if (
-      st.settings.clickEnabled !== prev.settings.clickEnabled ||
-      st.settings.clickEncryptedHandshake !== prev.settings.clickEncryptedHandshake
-    )
-      applyClickFlag();
-  });
   startControllerInput();
+  startGamepads((e) => hub.buttons.emit(e));
   // After each saved ride: sync, and upload to Strava when the policy is "auto" (default "ask").
   onRideSaved((ride) => {
     setTimeout(() => {

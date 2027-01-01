@@ -14,10 +14,13 @@ const REPEATABLE: ControlAction[] = ['shiftUp', 'shiftDown', 'ergUp', 'ergDown']
 /** Raw button presses (for the "press a button → assign" UI). */
 export const rawButtons = new Emitter<string>();
 
+const TOUCH = 'touch:';
+
 function actionForButton(button: string): ControlAction {
   if (button.startsWith('key:')) {
     return keyToAction({ key: button.slice(4), code: button.slice(4) }) ?? 'none';
   }
+  if (button.startsWith(TOUCH)) return button.slice(TOUCH.length) as ControlAction;
   return getSettings().buttonMapping[button] ?? 'none';
 }
 
@@ -46,6 +49,14 @@ let captureActive = false;
 /** While assigning a button in the mapping UI, presses are not dispatched as actions. */
 export function setCapture(active: boolean): void {
   captureActive = active;
+}
+
+/** On-screen buttons. */
+export function pressAction(action: ControlAction): void {
+  input.set(TOUCH + action, true);
+}
+export function releaseAction(action: ControlAction): void {
+  input.set(TOUCH + action, false);
 }
 
 /** Keyboard (ride screen): Arrow keys repeat with our own timing; OS key-repeat events are ignored. */

@@ -30,11 +30,11 @@ export function FpsBadge() {
   return (
     <>
       {downgraded && (
-        <span className="badge warn" data-testid="quality-downgraded">
+        <span className="badge fps-badge warn" data-testid="quality-downgraded">
           {t('ride.qualityDowngraded', { q: t(`settings.quality.${downgraded}`) })}
         </span>
       )}
-      <span className={`badge ${s.fps < 45 ? 'warn' : ''}`} data-testid="fps-badge">
+      <span className={`badge fps-badge ${s.fps < 45 ? 'warn' : ''}`} data-testid="fps-badge">
         {Math.round(s.fps)} fps · {t(`settings.quality.${s.quality as QualityPreset}`)}
       </span>
     </>

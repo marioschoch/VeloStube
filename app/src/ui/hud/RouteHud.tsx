@@ -40,7 +40,7 @@ export function RouteProfilePanel() {
   const route = getSession()?.course.route ?? null;
   if (!route || !v) return null;
   return (
-    <div className="panel" style={{ width: 520 }}>
+    <div className="panel profile-panel">
       <ElevationProfile route={route} positionM={v.courseD} height={70} testId="ride-profile" />
     </div>
   );

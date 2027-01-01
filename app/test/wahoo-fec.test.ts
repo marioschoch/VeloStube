@@ -23,7 +23,7 @@ import {
   unframe,
   xorChecksum,
 } from '@/devices/fec/protocol';
-import { detectTrainerKind } from '@/devices/detect';
+import { trainerKinds } from '@/devices/detect';
 
 describe('Wahoo legacy trainer characteristic', () => {
   it('unlock', () => expect(toHex(encodeUnlock())).toBe('20 ee fc'));
@@ -104,11 +104,18 @@ describe('FE-C over BLE', () => {
 });
 
 describe('trainer detection order (SPEC §4.1)', () => {
-  it('prefers FTMS, then FE-C, then Wahoo legacy', () => {
-    expect(detectTrainerKind({ ftms: true, fec: true, cps: true, wahooChar: true })).toBe('ftms');
-    expect(detectTrainerKind({ ftms: false, fec: true, cps: true, wahooChar: true })).toBe('fec');
-    expect(detectTrainerKind({ ftms: false, fec: false, cps: true, wahooChar: true })).toBe('wahoo-legacy');
-    expect(detectTrainerKind({ ftms: false, fec: false, cps: true, wahooChar: false })).toBe('power-only');
-    expect(detectTrainerKind({ ftms: false, fec: false, cps: false, wahooChar: false })).toBe('none');
+  const none = { ftms: false, fec: false, cps: false, wahooChar: false };
+  it('prefers FTMS, then FE-C, then Wahoo legacy, and keeps the others as a fallback', () => {
+    expect(trainerKinds({ ftms: true, fec: true, cps: true, wahooChar: true })).toEqual([
+      'ftms',
+      'fec',
+      'wahoo-legacy',
+      'readonly',
+    ]);
+    expect(trainerKinds({ ...none, fec: true, cps: true, wahooChar: true })[0]).toBe('fec');
+    expect(trainerKinds({ ...none, cps: true, wahooChar: true })[0]).toBe('wahoo-legacy');
+    expect(trainerKinds({ ...none, cps: true })).toEqual(['readonly']);
+    expect(trainerKinds({ ...none, kinetic: true })).toEqual(['kinetic']);
+    expect(trainerKinds(none)).toEqual([]);
   });
 });

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { rawButtons, setCapture } from '@/ride/input';
 import { useSettings } from '@/store/settings';
 import { useDevices } from '@/store/devices';
@@ -22,7 +23,14 @@ export function ButtonMapping() {
   const t = useT();
   const mapping = useSettings((s) => s.settings.buttonMapping);
   const update = useSettings((s) => s.update);
-  const click = useDevices((s) => s.click);
+  // Only the buttons of controllers that are connected (or have been pressed): the full list is long.
+  const prefixes = useDevices(
+    useShallow((s) => [
+      ...(s.trainer.state !== 'none' ? (s.trainer.buttonPrefixes ?? []) : []),
+      ...(s.click.state !== 'none' ? (s.click.buttonPrefixes ?? []) : []),
+      ...(s.click2.state !== 'none' ? (s.click2.buttonPrefixes ?? []) : []),
+    ]),
+  );
   const [assigning, setAssigning] = useState<ControlAction | null>(null);
   const [seen, setSeen] = useState<string[]>([]);
   const [last, setLast] = useState<string | null>(null);
@@ -49,10 +57,12 @@ export function ButtonMapping() {
     };
   }, [assigning, mapping, update]);
 
-  const buttons = useMemo(() => [...new Set([...Object.keys(mapping), ...seen])], [mapping, seen]);
-  if (click.state === 'none' && Object.keys(mapping).length === 0) return null;
+  const buttons = useMemo(() => {
+    const known = Object.keys(mapping).filter((b) => prefixes.includes(b.split('.')[0]!));
+    return [...new Set([...known, ...seen])];
+  }, [mapping, seen, prefixes]);
   return (
-    <div className="grid" style={{ gap: 8, marginTop: 12 }} data-testid="button-mapping">
+    <div className="grid button-mapping" style={{ gap: 8, marginTop: 12 }} data-testid="button-mapping">
       <h3>{t('devices.mapping')}</h3>
       <p className="dim small">{t('devices.mappingHint')}</p>
       {last && (

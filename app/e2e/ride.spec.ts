@@ -60,7 +60,7 @@ test('crash safety: reload during a ride offers to save it', async ({ page }) =>
   await expect(page.getByTestId('summary')).toBeVisible();
 });
 
-test('without a Click: SIM by default; pictures from the ride can be added to the Strava activity', async ({
+test('SIM by default, gears without a controller; pictures from the ride can be added to the Strava activity', async ({
   page,
 }) => {
   await page.route('**/api/**', (r) => {
@@ -79,7 +79,7 @@ test('without a Click: SIM by default; pictures from the ride can be added to th
   await page.goto('/fahren');
   await page.getByTestId('setup-route').selectOption(LIGHT_ROUTE);
   await expect(page.getByTestId('setup-mode')).toHaveValue('sim');
-  await expect(page.getByTestId('setup-mode').locator('option[value="vs"]')).toHaveAttribute('disabled');
+  await expect(page.getByTestId('setup-mode').locator('option[value="vs"]')).toBeEnabled();
   await page.getByTestId('setup-start').click();
   await expect(page.getByTestId('ride-mode')).toContainText('SIM');
   // the first picture is taken after 30 s, the second after 60 s
@@ -87,9 +87,7 @@ test('without a Click: SIM by default; pictures from the ride can be added to th
     timeout: RIDE_CLOCK_TIMEOUT * 1.5,
   });
   await page.keyboard.press('Escape');
-  await expect(page.getByTestId('ride-mode-select').locator('option[value="vs"]')).toHaveAttribute(
-    'disabled',
-  );
+  await expect(page.getByTestId('ride-mode-select').locator('option[value="vs"]')).toBeEnabled();
   await page.getByTestId('ride-finish').click();
 
   const shots = page.getByTestId('ride-shots').locator('img');

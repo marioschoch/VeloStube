@@ -1,12 +1,19 @@
 import type { DeviceRole } from '@/ble/types';
 import type { FakeDevice } from './fakeGatt';
-import { SimTrainerDevice, type SimTrainerConfig, type SimTrainerProtocol } from './SimTrainerDevice';
+import {
+  SIM_TRAINER_PROTOCOLS,
+  SimTrainerDevice,
+  type SimTrainerConfig,
+  type SimTrainerProtocol,
+} from './SimTrainerDevice';
+import { SimCscDevice } from './SimCscDevice';
 import { SimHrDevice } from './SimHrDevice';
 import { SimClickDevice } from './SimClickDevice';
 
 let trainer: SimTrainerDevice | null = null;
 let hr: SimHrDevice | null = null;
 let click: SimClickDevice | null = null;
+let csc: SimCscDevice | null = null;
 const extra = new Map<string, FakeDevice>();
 
 const PROTOCOL_KEY = 'velostube.simTrainer';
@@ -15,9 +22,10 @@ const PROTOCOL_KEY = 'velostube.simTrainer';
 export function simTrainerProtocol(): SimTrainerProtocol {
   if (typeof window === 'undefined') return 'ftms';
   try {
-    const q = new URLSearchParams(window.location.search).get('simTrainer');
-    if (q === 'fec' || q === 'ftms') sessionStorage.setItem(PROTOCOL_KEY, q);
-    return sessionStorage.getItem(PROTOCOL_KEY) === 'fec' ? 'fec' : 'ftms';
+    const known = (v: string | null) => SIM_TRAINER_PROTOCOLS.find((p) => p === v);
+    const q = known(new URLSearchParams(window.location.search).get('simTrainer'));
+    if (q) sessionStorage.setItem(PROTOCOL_KEY, q);
+    return known(sessionStorage.getItem(PROTOCOL_KEY)) ?? 'ftms';
   } catch {
     return 'ftms';
   }
@@ -26,6 +34,10 @@ export function simTrainerProtocol(): SimTrainerProtocol {
 const SIM_TRAINER_NAMES: Record<SimTrainerProtocol, string> = {
   ftms: 'SIM KICKR CORE',
   fec: 'SIM Tacx Flux (FE-C)',
+  'ftms-erg': 'SIM ERG ONLY',
+  'ftms-sim': 'SIM SLOPE ONLY',
+  'ftms-level': 'SIM SPIN BIKE',
+  'ftms-none': 'SIM NO BRAKE',
 };
 
 export function getSimTrainer(cfg?: Partial<SimTrainerConfig>): SimTrainerDevice {
@@ -60,6 +72,14 @@ export function getSimClick(): SimClickDevice {
   return click;
 }
 
+export function getSimCsc(): SimCscDevice {
+  csc ??= new SimCscDevice(() => ({
+    cadenceRpm: trainer?.cadence ?? 0,
+    speedMps: trainer?.speedMps ?? 0,
+  }));
+  return csc;
+}
+
 /** Register additional sim devices (e.g. the simulated Zwift Click, P5). */
 export function registerSimDevice(role: DeviceRole, d: FakeDevice): void {
   extra.set(role, d);
@@ -73,6 +93,9 @@ export function getSimDevice(role: DeviceRole): FakeDevice {
       return getSimTrainer();
     case 'hr':
       return getSimHr();
+    case 'cadence':
+    case 'speed':
+      return getSimCsc();
     case 'click':
       return getSimClick();
     default: {
@@ -84,7 +107,7 @@ export function getSimDevice(role: DeviceRole): FakeDevice {
 }
 
 export function listSimDevices(): FakeDevice[] {
-  return [getSimTrainer(), getSimHr(), getSimClick(), ...extra.values()];
+  return [getSimTrainer(), getSimHr(), getSimClick(), getSimCsc(), ...extra.values()];
 }
 
 export function findSimDevice(id: string): FakeDevice | null {

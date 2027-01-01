@@ -348,6 +348,20 @@ Status legend: ✅ done & tested · 🟡 done, **unverified on real hardware** �
 - **No plants on pavements** (`place.paved`), covered by a unit test.
 - E2E: `site.spec.ts`.
 
+### P15 — Any trainer, any device ✅ (🟡 only tested with simulated devices)
+
+- **Connecting**: one GATT operation at a time per device, retries, fallback from one protocol to the next, chooser
+  without filters, error messages that say what to do.
+- **Trainers**: FTMS with slope, power or resistance level; FE-C with level and capabilities; Wahoo; Elite, Kinetic,
+  CycleOps, Bkool and Echelon from protocol descriptions; anything that sends power or speed as read-only.
+- **Conversion** between power, slope and level, so workouts, hills and virtual gears work on all of them.
+- **Sensors**: cadence, speed, choice of the power source, estimated power for trainers without electronics.
+- **Controllers**: Zwift Click/Click V2/Play/Ride, Elite Square, Cycplus BC2, ThinkRider VS200, OpenBikeControl, KICKR
+  BIKE, gamepads, buttons on the screen. The Click switch in the settings is gone.
+- **iPhone, iPad, Android**: instructions per platform, ride screen for phones and tablets, everything by touch.
+- Simulator: trainers that know only power, only slope, only levels, or nothing (`?simTrainer=ftms-level` etc.).
+- Tests: `trainers`, `controllers`, `hub`; E2E `touch.spec.ts` on phone and tablet sizes.
+
 ## Decisions
 
 | #   | Decision                                                                                                                                                                                                       | Why                                                                                                                                                                     |
@@ -415,6 +429,9 @@ Status legend: ✅ done & tested · 🟡 done, **unverified on real hardware** �
 | D61 | English is complete and typed as a full dictionary (replaces D6): a missing text fails the build. Built-in workouts are translated when they are read (`workouts/localize.ts`); texts outside React use `tr()` | The site offers an English switch on its landing page, so no page may fall back to German. Own workouts and routes keep the words their rider typed.                    |
 | D62 | Default mode SIM; VS only selectable with a connected Click (setting renamed to `freeRideMode`, a stored 'vs' is reset)                                                                                        | Mario's call. The old default 'vs' was saved for everyone, so it can't be told from a choice.                                                                           |
 | D63 | Ride pictures use Strava's partner photo slots when offered; otherwise the rider adds them (saved + edit page opened)                                                                                          | Strava's public API has no photo upload (checked 2026-12). Zwift's way is a partner feature that Strava enables per app; the code works without a change once it does.  |
+| D64 | Virtual gears for everyone, with any controller, keyboard or touch (replaces D62; SIM stays the default mode)                                                                                                  | Mario's call.                                                                                                                                                           |
+| D65 | No ANT+. iPhone/iPad through beacio or Bluefy instead of a native app                                                                                                                                          | Mario's call on ANT+. Apple's browsers have no Web Bluetooth; both tools give it to the unchanged web app.                                                              |
+| D66 | Brand protocols without hardware at hand are included and marked as not yet checked                                                                                                                            | Mario wants as many trainers as possible; a wrong brake command can be seen and switched off.                                                                           |
 
 ## Open issues
 
@@ -423,7 +440,9 @@ Status legend: ✅ done & tested · 🟡 done, **unverified on real hardware** �
 - Strava webhook registration in `cf:setup` is untested (needs real credentials) → HARDWARE_TESTS §12 step 6.
 - FE-C: page 71 status-code meanings come from one source (🟡); reserved bytes `0xFF` vs `0x00` (D10) 🔬 →
   HARDWARE_TESTS §11.
-- Everything touching real BLE devices is unverified (KICKR, Tacx, Click, HR) → HARDWARE_TESTS §1–8, §11.
+- Everything touching real BLE devices is unverified (KICKR, Tacx, Click, HR) → HARDWARE_TESTS §1–8, §11. The same for
+  the brand protocols and controllers of P15 (§14) and for iPhone/iPad (§13).
+- Echelon bikes with newer firmware only talk to Echelon's own app; Click V2's left half may need an unlock by Zwift.
 - The new 3D world was checked with a software renderer only: frame rates on real graphics chips are unmeasured (run
   `pnpm e2e bench` on the target computer).
 - Chasseral transmitter position is the swisstopo summit point moved off the road (OSM was unreachable at build

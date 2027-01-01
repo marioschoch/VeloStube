@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { devices, expect, test } from '@playwright/test';
+import { ONBOARDED_STATE } from './global-setup';
 
 test('pair the simulated trainer and drive ERG', async ({ page }) => {
   await page.goto('/geraete?sim=1');
@@ -63,4 +64,62 @@ test('pair a simulated Tacx over FE-C and drive ERG + SIM', async ({ page }) => 
     .toMatch(/^sim [1-6]\.\d$/);
   // The FE-C log on the Devices page shows the ANT frames that went out.
   await expect(card).toContainText('a4 09 4f 05');
+});
+
+test('a spin bike that only knows resistance levels holds a target power', async ({ page }) => {
+  await page.goto('/geraete?sim=1&simTrainer=ftms-level');
+  await page.getByTestId('pair-trainer').click();
+  await expect(page.getByTestId('trainer-control')).toContainText('Widerstandsstufe');
+  await page.getByTestId('sim-mode').selectOption('cadence');
+  await page.getByTestId('manual-erg').fill('220');
+  await page.getByTestId('manual-erg-apply').click();
+  await expect(page.getByTestId('hud-power').locator('.value')).toHaveText(/^(20\d|21\d|22\d|23\d)$/, {
+    timeout: 40_000,
+  });
+});
+
+test('speed and cadence sensor, and a second controller place', async ({ page }) => {
+  await page.goto('/geraete?sim=1');
+  await page.getByTestId('pair-trainer').click();
+  await page.getByTestId('pair-cadence').click();
+  await expect(page.getByTestId('device-cadence').getByText('Verbunden')).toBeVisible();
+  await expect(page.getByTestId('device-speed')).toBeVisible();
+  await expect(page.getByTestId('device-click2')).toBeVisible();
+});
+
+test.describe('without Bluetooth in the browser', () => {
+  const noBluetooth = () =>
+    Object.defineProperty(navigator, 'bluetooth', { value: undefined, configurable: true });
+
+  test('a desktop browser is pointed to Chrome or Edge', async ({ page }) => {
+    await page.addInitScript(noBluetooth);
+    await page.goto('/geraete?sim=0');
+    await expect(page.getByTestId('bluetooth-help')).toContainText('Chrome');
+    await expect(page.getByTestId('pair-trainer')).toBeDisabled();
+  });
+
+  test('an iPad gets the way with the Safari extension, and notices when Bluetooth appears', async ({
+    browser,
+    baseURL,
+  }) => {
+    const context = await browser.newContext({
+      ...devices['iPad Pro 11'],
+      baseURL: baseURL!,
+      storageState: ONBOARDED_STATE,
+    });
+    const page = await context.newPage();
+    await page.addInitScript(noBluetooth);
+    await page.goto('/geraete?sim=0');
+    await expect(page.getByTestId('bluetooth-help-ios')).toContainText('beacio');
+    await expect(page.getByTestId('bluetooth-help-ios')).toContainText('Bluefy');
+    await page.evaluate(() =>
+      Object.defineProperty(navigator, 'bluetooth', {
+        value: { requestDevice: () => Promise.reject(new Error('x')) },
+        configurable: true,
+      }),
+    );
+    await expect(page.getByTestId('bluetooth-help-ios')).toBeHidden();
+    await expect(page.getByTestId('pair-trainer')).toBeEnabled();
+    await context.close();
+  });
 });

@@ -1,5 +1,5 @@
 import type { GattCharacteristic, GattServer } from '@/ble/types';
-import { subscribe, writeChar } from '@/ble/gatt';
+import { getChar, getService, subscribe, writeChar } from '@/ble/gatt';
 import { UUID } from '@/ble/uuids';
 import { WriteQueue } from '@/ble/writeQueue';
 import type { AnyTrainer, SimParams } from '@/trainer/types';
@@ -20,6 +20,7 @@ import { ERG_MIN_INTERVAL_MS, SIM_MIN_INTERVAL_MS } from '../ftms/FtmsTrainer';
 /** Wahoo legacy trainer control (only when FTMS is missing). PROTOCOLS.md §3. */
 export class WahooLegacyTrainer extends BleTrainerBase implements AnyTrainer {
   readonly kind = 'wahoo-legacy' as const;
+  protected override readonly sidePower = false;
   private control: GattCharacteristic | null = null;
   private queue: WriteQueue | null = null;
   private crank = new CrankCadence();
@@ -31,10 +32,10 @@ export class WahooLegacyTrainer extends BleTrainerBase implements AnyTrainer {
   private lastWheelTime: number | null = null;
 
   protected async setup(server: GattServer): Promise<void> {
-    const cps = await server.getPrimaryService(UUID.CPS);
-    const meas = await cps.getCharacteristic(UUID.CPS_MEASUREMENT);
+    const cps = await getService(server, UUID.CPS);
+    const meas = await getChar(cps, UUID.CPS_MEASUREMENT);
     this.unsubs.push(await subscribe(meas, (dv) => this.onPower(dv)));
-    this.control = await cps.getCharacteristic(UUID.WAHOO_TRAINER);
+    this.control = await getChar(cps, UUID.WAHOO_TRAINER);
     const control = this.control;
     this.queue = new WriteQueue({
       awaitResponse: true,

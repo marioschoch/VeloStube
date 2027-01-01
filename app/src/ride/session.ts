@@ -412,7 +412,8 @@ export class RideSession {
         gradePct: roadGrade,
         altitudeM: this.sample.y,
         draft: this.draft,
-        settings: s,
+        // Trainers that take a power but no slope get the gears as a power straight away.
+        settings: c.prefersPower ? { ...s, vsStrategy: 'B' } : s,
       });
       this.lastVs = out;
       if (out.sim) c.setSim(out.sim);
