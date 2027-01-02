@@ -17,10 +17,21 @@ const APP = join(ROOT, 'app');
 const require = createRequire(join(APP, 'package.json'));
 
 const LAKE = 'route=zugersee&d=12000&others=2&x=-4.6&y=1.75&z=3.4&yaw=27&pitch=1&fov=52';
+const GROUP = 'weather=sunny&others=4&x=-3.2&y=1.7&z=6.5&yaw=15&pitch=5&fov=52';
 /** name → [query, width, height, also a small version] */
 const PICTURES = {
   zugersee: ['route=zugersee&d=15400&weather=sunny&others=5&x=-3.2&y=1.5&z=6.4&yaw=15&pitch=5&fov=50', 2200, 1238, true],
   chasseral: ['route=chasseral&d=12300&weather=sunny&others=3&x=-3.2&y=1.9&z=6.5&yaw=17&pitch=4&fov=52', 2200, 1238, true],
+  'zuerich-wm': [`route=zuerich-wm&d=745&${GROUP}`, 2200, 1238, true],
+  lavaux: ['route=lavaux&d=18125&weather=sunny&others=4&x=3.2&y=1.7&z=6.5&yaw=-12&pitch=5&fov=52', 2200, 1238, true],
+  'lugano-morcote': [`route=lugano-morcote&d=9790&${GROUP}`, 2200, 1238, true],
+  'lac-de-joux': [`route=lac-de-joux&d=11170&${GROUP}`, 2200, 1238, true],
+  'albis-buchenegg': [`route=albis-buchenegg&d=10915&${GROUP}`, 2200, 1238, true],
+  appenzell: [`route=appenzell&d=95&${GROUP}`, 2200, 1238, true],
+  bruenig: [`route=bruenig&d=17520&${GROUP}`, 2200, 1238, true],
+  oberalp: [`route=oberalp&d=10915&${GROUP}`, 2200, 1238, true],
+  'weissenstein-balmberg': [`route=weissenstein-balmberg&d=34155&${GROUP}`, 2200, 1238, true],
+  'grosse-scheidegg': [`route=grosse-scheidegg&d=13500&${GROUP}`, 2200, 1238, true],
   own: ['route=hills&d=6200&weather=sunny&others=1&x=-3.2&y=1.8&z=6.5&yaw=8&pitch=4&fov=52', 2200, 1238, true],
   group: ['route=zugersee&d=12000&weather=evening&others=6&x=-4&y=1.5&z=-22&yaw=150&pitch=-1&fov=40', 1800, 1012, false],
   'weather-sunny': [`${LAKE}&weather=sunny`, 1800, 900, false],
