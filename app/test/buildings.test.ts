@@ -70,6 +70,22 @@ describe('real buildings', () => {
     checkMesh(g);
   });
 
+  it('a long thin footprint is a low wall, not a house', () => {
+    const stats: BuildingStats = { buildings: 0, gable: 0, triangles: 0 };
+    const bent: [number, number][] = [
+      [0, 0],
+      [40, 0],
+      [40, 20],
+      [39.2, 20],
+      [39.2, 0.8],
+      [0, 0.8],
+    ];
+    const g = buildingsGeometry([building(bent, 16)], frame, 1, stats)!;
+    expect(stats.gable).toBe(0);
+    expect(bounds(g).max.y).toBeCloseTo(421.6, 1);
+    checkMesh(g);
+  });
+
   it('winding of the footprint does not matter', () => {
     const make = (pts: [number, number][]) =>
       buildingsGeometry([building(pts, 10)], frame, 1, undefined, { lod: 1, style: 'house' })!;

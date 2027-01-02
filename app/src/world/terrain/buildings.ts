@@ -542,6 +542,11 @@ class Sink {
   }
 }
 
+/** Footprints narrower (on average) and longer than this (m) are free-standing walls, not houses. */
+const WALL_MAX_WIDTH = 1.3;
+const WALL_MIN_LENGTH = 8;
+const WALL_HEIGHT = 1.6;
+
 /** Scratch polygon for `facet`: u, y, w per point; heights are textured relative to facetY. */
 const Q = new Float64Array(3 * 32);
 let facetY = 0;
@@ -764,6 +769,7 @@ class Builder {
 
     // party walls
     let shared = 0;
+    let around = 0;
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n;
       const du = pu[j]! - pu[i]!;
@@ -773,6 +779,13 @@ class Builder {
       const mw = (pw[i]! + pw[j]!) / 2 + (du / l) * 0.4;
       party[i] = this.ctx.heightAt(eOf(mu, mw), nOf(mu, mw), b);
       if (party[i]! > b.h * 0.6) shared += l;
+      around += l;
+    }
+    // Churchyard, vineyard and garden walls are mapped like houses, with an invented height.
+    const thin = (2 * area) / around < WALL_MAX_WIDTH && around > WALL_MIN_LENGTH * 2;
+    if (thin && !this.forced && b.kind === BUILDING_KIND.generic && b.minH < 0.5 && shared < around * 0.4) {
+      this.freeWall();
+      return false;
     }
 
     let h = b.h;
@@ -801,6 +814,28 @@ class Builder {
     else if (style === 'castle' || style === 'stack') this.tower(style, gMin, top, uMin, uMax, wMin, wMax);
     else this.body(b, area, top, uMin, uMax, wMin, wMax);
     return this.pitched;
+  }
+
+  /** Low stone wall on the footprint; its top follows the ground. */
+  private freeWall(): void {
+    const { out, n } = this;
+    out.use(L.stone, STONE);
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      q(0, pu[i]!, pg[i]! - 1.5, pw[i]!);
+      q(1, pu[j]!, pg[j]! - 1.5, pw[j]!);
+      q(2, pu[j]!, pg[j]! + WALL_HEIGHT, pw[j]!);
+      q(3, pu[i]!, pg[i]! + WALL_HEIGHT, pw[i]!);
+      facetY = pg[i]!;
+      out.facet(4, -(pw[j]! - pw[i]!), 0, pu[j]! - pu[i]!);
+    }
+    const contour: THREE.Vector2[] = [];
+    for (let i = 0; i < n; i++) contour.push(new THREE.Vector2(pu[i], pw[i]));
+    out.use(L.stone, STONE, 1.1);
+    for (const t of THREE.ShapeUtils.triangulateShape(contour, [])) {
+      for (let i = 0; i < 3; i++) q(i, pu[t[i]!]!, pg[t[i]!]! + WALL_HEIGHT, pw[t[i]!]!);
+      out.facet(3, 0, 1, 0);
+    }
   }
 
   // ---------------------------------------------------------------- style
