@@ -31,7 +31,7 @@ const PICTURES = {
   bruenig: [`route=bruenig&d=17520&${GROUP}`, 2200, 1238, true],
   oberalp: [`route=oberalp&d=10915&${GROUP}`, 2200, 1238, true],
   'weissenstein-balmberg': [`route=weissenstein-balmberg&d=34155&${GROUP}`, 2200, 1238, true],
-  'grosse-scheidegg': [`route=grosse-scheidegg&d=13500&${GROUP}`, 2200, 1238, true],
+  'grosse-scheidegg': [`route=grosse-scheidegg&d=17690&${GROUP}`, 2200, 1238, true],
   own: ['route=hills&d=6200&weather=sunny&others=1&x=-3.2&y=1.8&z=6.5&yaw=8&pitch=4&fov=52', 2200, 1238, true],
   group: ['route=zugersee&d=12000&weather=evening&others=6&x=-4&y=1.5&z=-22&yaw=150&pitch=-1&fov=40', 1800, 1012, false],
   'weather-sunny': [`${LAKE}&weather=sunny`, 1800, 900, false],
