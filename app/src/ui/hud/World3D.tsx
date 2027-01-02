@@ -12,7 +12,9 @@ import { builtinDef } from '@/routes/builtin/load';
 import { isPublicRouteId, publicTerrainBytes } from '@/routes/public';
 import { loadTerrain, loadTerrainBytes, type TerrainData } from '@/world/terrain/data';
 import { syntheticTerrain } from '@/world/synth';
+import { loadLandmarks, type RouteLandmark } from '@/world/landmarks';
 import { hashSeed } from '@/world/rng';
+import { useT } from '@/ui/i18n';
 import type { ProcessedRoute } from '@/routes/model';
 
 /** Real terrain: built-in file, a public route's file, or one built for an imported route; null → generated. */
@@ -72,6 +74,10 @@ function rememberLite(on: boolean): void {
 /** Slightly less than 1/60 s, so that a 60 Hz display never skips. */
 const MIN_FRAME_MS = 14.5;
 
+/** The way through the portal is shown at least this long, and until the start is built – but not for ever. */
+const PORTAL_MIN_MS = 900;
+const PORTAL_MAX_MS = 4000;
+
 /** Mounts the Three.js world and drives it from the active session (imperative, no React in the hot path). */
 export function World3D() {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -79,6 +85,8 @@ export function World3D() {
   const weather = useSettings((s) => s.settings.weather);
   const worldRef = useRef<World | null>(null);
   const [shown, setShown] = useState(false);
+  const [inPortal, setInPortal] = useState(false);
+  const t = useT();
 
   useEffect(() => {
     const canvas = ref.current;
@@ -88,9 +96,9 @@ export function World3D() {
     let teardown: (() => void) | null = null;
     const route = session.course.route;
     void (async () => {
-      const real = await terrainFor(route);
+      const [real, landmarks] = await Promise.all([terrainFor(route), loadLandmarks(route.id)]);
       const terrain = real?.routeId === route.id ? real : await syntheticTerrain(route);
-      if (!cancelled) teardown = mount(canvas, session, terrain, terrain !== real);
+      if (!cancelled) teardown = mount(canvas, session, terrain, terrain !== real, landmarks);
     })();
     return () => {
       cancelled = true;
@@ -103,6 +111,7 @@ export function World3D() {
     session: NonNullable<ReturnType<typeof getSession>>,
     terrain: TerrainData,
     synthetic: boolean,
+    landmarks: RouteLandmark[],
   ): () => void {
     // everybody on the same route on the same day rides in the same weather
     const day = new Date().toISOString().slice(0, 10);
@@ -110,6 +119,7 @@ export function World3D() {
       synthetic,
       weather: getSettings().weather,
       lite: remembersLite(),
+      landmarks,
       weatherSeed: hashSeed(`${session.course.id}:${day}`),
     });
     worldRef.current = world;
@@ -130,6 +140,7 @@ export function World3D() {
     let raf = 0;
     let shotAt = nextShotAt(session.movingSec);
     const L = session.course.length;
+    let portalSince: number | null = null;
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
       const s = getSession();
@@ -147,6 +158,20 @@ export function World3D() {
         if (delta > L / 2) delta -= L;
         if (delta < -L / 2) delta += L;
         target = renderD + delta;
+      }
+      if (s.course.portal && Math.abs(target - renderD) > L / 2) {
+        // through the portal: be there at once instead of sliding all the way back
+        renderD = target;
+        portalSince = now;
+        world.covered = true;
+        setInPortal(true);
+      } else if (portalSince !== null) {
+        const since = now - portalSince;
+        if ((since > PORTAL_MIN_MS && world.settled) || since > PORTAL_MAX_MS) {
+          portalSince = null;
+          world.covered = false;
+          setInPortal(false);
+        }
       }
       renderD += s.v * s.direction * dt;
       renderD += (target - renderD) * (1 - Math.exp(-dt * 8));
@@ -171,13 +196,18 @@ export function World3D() {
         others,
         s.movingSec,
       );
-      if (ready && s.status === 'running' && s.movingSec >= shotAt) {
+      if (ready && !world.covered && s.status === 'running' && s.movingSec >= shotAt) {
         shotAt = nextShotAt(s.movingSec);
         captureShot(canvas, s.id, s.movingSec);
       }
       // Solo rides feel the weather; in a group everybody has the same conditions.
       s.air = others.length ? { x: 0, z: 0, wet: 0 } : world.air;
-      const advice = ready ? meter.tick(dt, performance.now() - t0, world.renderScale, world.minScale) : null;
+      // pictures drawn behind the portal say nothing about the speed of this computer
+      if (world.covered) meter.reset();
+      const advice =
+        ready && !world.covered
+          ? meter.tick(dt, performance.now() - t0, world.renderScale, world.minScale)
+          : null;
       if (advice?.scale !== undefined) world.setRenderScale(advice.scale);
       if (advice?.downgrade) {
         const next = downgrade(world.quality);
@@ -229,10 +259,15 @@ export function World3D() {
   }, [weather]);
 
   return (
-    <canvas
-      ref={ref}
-      className={shown ? 'world-canvas world-ready' : 'world-canvas'}
-      data-testid="world-canvas"
-    />
+    <>
+      <canvas
+        ref={ref}
+        className={shown ? 'world-canvas world-ready' : 'world-canvas'}
+        data-testid="world-canvas"
+      />
+      <div className={inPortal ? 'portal-veil on' : 'portal-veil'} data-testid="portal-veil" role="status">
+        {inPortal && <span>{t('ride.portal')}</span>}
+      </div>
+    </>
   );
 }

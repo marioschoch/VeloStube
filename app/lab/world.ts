@@ -11,6 +11,7 @@ import { buildRoute } from '@/routes/pipeline';
 import { builtinDef, loadBuiltinRoute } from '@/routes/builtin/load';
 import type { QualityPreset, WeatherSetting } from '@/store/settingsModel';
 import { syntheticTerrain } from '@/world/synth';
+import { loadLandmarks } from '@/world/landmarks';
 import { loadTerrain } from '@/world/terrain/data';
 import { World, type RiderRender } from '@/world/World';
 
@@ -84,6 +85,7 @@ const course = new RouteCourse(route);
 const world = new World(canvas, course, (q.get('q') ?? 'low') as QualityPreset, data, {
   synthetic: !def,
   weather: (q.get('weather') ?? 'sunny') as WeatherSetting,
+  landmarks: await loadLandmarks(route.id),
 });
 world.resize(innerWidth, innerHeight);
 if (q.has('scale')) world.setRenderScale(num('scale', 1));

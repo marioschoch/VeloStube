@@ -162,9 +162,10 @@ export class CourseStrip {
       const obj = ev.make();
       const x = s.x - t.z * ev.lateral;
       const z = s.z + t.x * ev.lateral;
-      obj.position.set(x, ev.lateral ? this.place.ground(x, z) : s.y, z);
+      const lift = (obj.userData.lift as number | undefined) ?? 0;
+      obj.position.set(x, (ev.lateral ? this.place.ground(x, z) : s.y) + lift, z);
       obj.rotation.y = Math.atan2(t.x, t.z) + ev.rotate;
-      obj.castShadow = this.q.shadows;
+      obj.castShadow = this.q.shadows && !obj.userData.lift;
       piece.group.add(obj);
       piece.signs.push(obj);
       yield;

@@ -362,6 +362,18 @@ Status legend: ✅ done & tested · 🟡 done, **unverified on real hardware** �
 - Simulator: trainers that know only power, only slope, only levels, or nothing (`?simTrainer=ftms-level` etc.).
 - Tests: `trainers`, `controllers`, `hub`; E2E `touch.spec.ts` on phone and tablet sizes.
 
+### P16 — Ten more built-in routes, portal, landmarks ✅
+
+- Ten well-known Swiss road rides (23–34 km): flat (Lac de Joux), rolling (Lavaux, Lugano – Morcote, Zürich 2024
+  circuit), ≈ 600 m (Albis – Buchenegg, Appenzell, Brünig, Oberalp) and > 1000 m (Weissenstein – Balmberg, Grosse
+  Scheidegg). Tracks checked for ferries, borders, short detours, unpaved shortcuts and false ramps.
+- One-way routes of these end in a **portal** back to the start (`meta.portal`, `lapLength()`); session, 3D view, group
+  distances, FIT and summary treat it as the next lap, and the jump is not climbing.
+- `GPX/structures.json`: tunnels, galleries and bridges from OpenStreetMap, levelled when the route is built.
+- Hand-made landmarks for each of the ten (`app/src/world/landmarks/`).
+- Fixed on the way: the far terrain drew its 4 km block borders as a green wall across the road where ground tiles lay
+  on them.
+
 ## Decisions
 
 | #   | Decision                                                                                                                                                                                                       | Why                                                                                                                                                                     |
@@ -432,6 +444,9 @@ Status legend: ✅ done & tested · 🟡 done, **unverified on real hardware** �
 | D64 | Virtual gears for everyone, with any controller, keyboard or touch (replaces D62; SIM stays the default mode)                                                                                                  | Mario's call.                                                                                                                                                           |
 | D65 | No ANT+. iPhone/iPad through beacio or Bluefy instead of a native app                                                                                                                                          | Mario's call on ANT+. Apple's browsers have no Web Bluetooth; both tools give it to the unchanged web app.                                                              |
 | D66 | Brand protocols without hardware at hand are included and marked as not yet checked                                                                                                                            | Mario wants as many trainers as possible; a wrong brake command can be seen and switched off.                                                                           |
+| D67 | One-way routes end in a portal to the start instead of a finish; only built-in routes that say so                                                                                                              | Mario's idea: famous passes stay one-way without boring loops back. Imported routes keep their finish.                                                                  |
+| D68 | Portal laps keep real positions in the FIT file                                                                                                                                                                | Strava then shows a straight line from finish to start; inventing a way back would be wrong.                                                                            |
+| D69 | Landmarks are code (painted parts), loaded per route                                                                                                                                                           | Small, no licences, and one file per route; the terrain files stay pure map data.                                                                                       |
 
 ## Open issues
 

@@ -86,6 +86,15 @@ function border(V: number): number[] {
   return ring;
 }
 
+/** Cell (column, row) that the r-th piece of the skirt belongs to, in the order of `border`. */
+export function borderCell(r: number, N: number): [number, number] {
+  const k = r % N;
+  if (r < N) return [k, 0];
+  if (r < 2 * N) return [N - 1, k];
+  if (r < 3 * N) return [N - 1 - k, N - 1];
+  return [0, N - 1 - k];
+}
+
 /** Grid cells, then a skirt whose lower vertices start at V·V. */
 function gridIndex(V: number): { index: Uint32Array; skirtFrom: number } {
   const N = V - 1;
@@ -420,7 +429,13 @@ export class TerrainManager {
         for (let k = 0; k < 6; k++) out[q++] = b.full[base + k]!;
       }
     }
-    for (let k = b.skirtFrom; k < b.full.length; k++) out[q++] = b.full[k]!;
+    // The skirt too: where ground tiles lie on the border of the block it would stand across the road as a wall.
+    for (let r = 0; r < 4 * N; r++) {
+      const [i, j] = borderCell(r, N);
+      if (this.tiles.has(`${ti0 + Math.floor(i * per)},${tj0 + Math.floor(j * per)}`)) continue;
+      const base = b.skirtFrom + r * 6;
+      for (let k = 0; k < 6; k++) out[q++] = b.full[base + k]!;
+    }
     geo.index.needsUpdate = true;
     geo.setDrawRange(0, q);
   }

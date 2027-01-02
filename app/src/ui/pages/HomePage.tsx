@@ -7,6 +7,7 @@ import { getCourse, listRoutes } from '@/routes/library';
 import { useSettings } from '@/store/settings';
 import { useAccount } from '@/store/account';
 import { resolveDisplayName } from '@/store/settingsModel';
+import type { ProcessedRoute } from '@/routes/model';
 import type { RideRecord } from '@/ride/model';
 import { dateLocale, fmtDuration, fmtNumber, useLanguage, useT, type Language } from '@/ui/i18n';
 import { useAsync } from '@/ui/useAsync';
@@ -83,6 +84,13 @@ function lastRoute(): string | null {
   }
 }
 
+/** The first two built-in routes, then the rider's own and public ones, then the other built-in routes. */
+function signpost(routes: ProcessedRoute[]): ProcessedRoute[] {
+  const builtin = routes.filter((r) => r.meta.builtin);
+  const rest = routes.filter((r) => !r.meta.builtin);
+  return [...builtin.slice(0, 2), ...rest, ...builtin.slice(2)].slice(0, SIGNS);
+}
+
 export function HomePage() {
   const t = useT();
   const nav = useNavigate();
@@ -97,7 +105,7 @@ export function HomePage() {
     [],
   );
   const { data: routes } = useAsync(() => listRoutes(), []);
-  const facts = useMemo(() => (routes ?? []).slice(0, SIGNS).map(factsOf), [routes]);
+  const facts = useMemo(() => signpost(routes ?? []).map(factsOf), [routes]);
   const [chosen, setChosen] = useState(lastRoute);
   const selected = facts.find((f) => f.id === chosen) ?? facts[0];
   const week = weekTotals(rides ?? []);

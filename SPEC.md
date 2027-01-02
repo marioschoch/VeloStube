@@ -13,7 +13,7 @@ This file is the single source of truth. Claude Code: read all of it before writ
 - **Every device with a browser that can reach Bluetooth**: iPhone and iPad (Safari with the beacio extension, or Bluefy), Android, Windows, Mac, Linux (§4.7).
 - **Virtual shifting**, implemented in-app, for everyone: with a controller, the keyboard or on the screen (§5).
 - **Structured workouts**: editor, planner/calendar, ERG mode, fixed-watt or %FTP targets, built-in FTP tests, .zwo import/export.
-- **Free ride** on routes: imported **Swiss GPX** routes with swisstopo elevation, plus built-in real routes (Zugersee, Chasseral). Trainer resistance follows terrain.
+- **Free ride** on routes: imported **Swiss GPX** routes with swisstopo elevation, plus twelve built-in real routes (§8.3). Trainer resistance follows terrain.
 - **Simple 3D worlds** (Three.js) with a few procedural Swiss-style landmarks.
 - **Ride recording**, ride summary and metrics, **FIT export**, **Strava upload**.
 - **Remote group riding** with **drafting** for up to 10 riders.
@@ -387,15 +387,39 @@ Map Warmup, Cooldown, SteadyState, IntervalsT, Ramp and FreeRide. In .zwo, power
 
 - Loop routes repeat with a lap counter.
 - One-way routes end with a "finish" screen; offer "turn around".
+- Built-in one-way routes can have a **portal** (`RouteMeta.portal`): a glowing ring over the road at the finish that
+  puts the rider back at the start, at the same speed, in the next lap. No finish screen; the picture is covered while
+  the start is built (≈ 1–4 s, riding goes on). Distances in a group run on through it as on a loop. The jump counts
+  neither as climbing nor as distance (summary, FIT laps). The recorded positions do jump, so a map drawn from the FIT
+  file shows a straight line from the finish to the start.
 - Out-and-back routes (start = finish, e.g. up a pass and back down) are one-way routes that finish at the start.
   Their U-turn is ridden on the road: riders swing from their lane to the opposite lane on a rounded road end.
-- Route lists label routes as *Rundkurs*, *Hin und zurück* or *Einweg*.
+- Route lists label routes as *Rundkurs*, *Hin und zurück*, *Einweg* or *Einweg mit Portal zum Start*.
 
 ### 8.3 Built-in routes
 
 - **Real routes from `/GPX`**, all baked into the app so they work offline (the former synthetic demo loop is gone):
   *Rund um den Zugersee* (36.3 km loop from Zug, ≈ 200 m, the default route) and *Nods – Chasseral – Nods*
-  (21.4 km, ≈ 720 m, out-and-back with the U-turn at the summit). `node scripts/build-routes.mjs` samples
+  (21.4 km, ≈ 720 m, out-and-back with the U-turn at the summit), followed by ten well-known Swiss road rides:
+
+  | Route                                   | Kind   |   km | Climbing |
+  | --------------------------------------- | ------ | ---: | -------: |
+  | Zürich – WM-Runde 2024                  | loop   | 26.9 |    475 m |
+  | Lavaux – Corniche und Genfersee         | loop   | 23.3 |    315 m |
+  | Lugano – Morcote – Lugano               | loop   | 25.3 |   390 m |
+  | Rund um den Lac de Joux                 | loop   | 21.8 |    145 m |
+  | Albispass – Türlersee – Buchenegg       | loop   | 23.7 |   620 m |
+  | Appenzell – Trogen – Gais               | loop   | 31.1 |    555 m |
+  | Sarnen – Brünig – Meiringen             | portal | 30.9 |    655 m |
+  | Andermatt – Oberalp – Disentis          | portal | 32.4 |    630 m |
+  | Solothurn – Weissenstein – Balmberg     | loop   | 34.3 |   1275 m |
+  | Meiringen – Grosse Scheidegg – Grindelwald | portal | 28.5 | 1385 m |
+
+  Each of the ten has hand-made **landmarks** (`app/src/world/landmarks/<slug>.ts`): buildings and monuments the ride is
+  known for, modelled from simple painted parts at their real position; the map's generic building there is left out.
+
+  The Zürich track is the organisers' GPX; the others were planned on OpenStreetMap roads (`track: 'osm'`, credited on
+  the map). The landing page shows the first two routes. `node scripts/build-routes.mjs` samples
   swisstopo once (elevation every ≤ 10 m along the track) and builds the terrain with the same code the browser
   uses for imported routes (§8.5, detail *high*), then writes `app/src/routes/builtin/`. The 3D world for these routes
   is the **real terrain**: 400 m tiles at 10 m around the rider with the road corridor carved in, forests from the
@@ -404,6 +428,9 @@ Map Warmup, Cooldown, SteadyState, IntervalsT, Ramp and FreeRide. In .zwo, power
   terrain can be rebuilt with `--route-only` (the terrain file is kept and checked to still cover the track).
 - Where the GPX has its own elevation, short local disagreements with the swisstopo profile (> 2.5 m: underpasses
   under railway embankments, bridges) take the GPX elevation, shifted to the swisstopo level.
+- Tracks without their own elevation use `GPX/structures.json`: the tunnels, galleries and bridges under the track from
+  OpenStreetMap, where the terrain model shows the hill above or the valley below. The road runs evenly between their
+  ends; short dips (≤ 70 m, > 3 m deep, e.g. a culvert) are levelled as well.
 - **Detail *high* for every route** (built-in and imported): 10 m / 50 m elevation grids, land cover at 5 m (coarser
   only where a route is too large), and from the swisstopo base-map vector tiles the real **buildings** (swissTLM3D
   footprints with heights; window bands per floor, gable roofs on simple houses, flat roofs otherwise), **single

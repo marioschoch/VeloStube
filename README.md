@@ -85,6 +85,16 @@ generated `index.ts`); commit those files. Responses are cached in `node_modules
 route, put the GPX into `GPX/` and add an entry (slug, id, name, waypoints, optional landmarks) to `ROUTES`. The
 first entry is the default route. Data © swisstopo.
 
+- `portal: true` gives a one-way route a portal at the finish that leads back to the start.
+- `track: 'osm'` credits OpenStreetMap on the map; use it for tracks made with a planner on OpenStreetMap data.
+- If the GPX has no elevation, list its tunnels, galleries and bridges in `GPX/structures.json`
+  (slug → `[from, to]` in metres along the track), otherwise they show up as walls or holes in the profile.
+- Landmarks of a route are code: `app/src/world/landmarks/<slug>.ts` exports `LANDMARKS` (position, direction and a model
+  built from the parts in `kit.ts`). `test/landmarks.test.ts` keeps them light and off the road.
+- New routes also need an English name (`app/src/routes/builtin/names.ts`) if theirs is not just place names, a picture
+  (`PICTURES` in `scripts/build-site-pictures.mjs`, `app/src/ui/site/pictures.ts`), and a line in
+  `app/test/portal.test.ts`.
+
 The 3D models, plants, façades and skies in `app/src/world/assets/` are built by the Blender scripts in
 `tools/world-assets/`. They are committed; you only need this to change them (needs Blender's Python module `bpy`):
 

@@ -83,6 +83,26 @@ export function elevationGain(alts: number[], hysteresisM = 0.2): number {
   return gain;
 }
 
+/** A rider moves at most this far (m) between two samples; anything more is a jump (portal, resumed elsewhere). */
+const MAX_SAMPLE_STEP_M = 300;
+
+/** True if the rider did not ride from `a` to `b` but was put there: through the portal back to the start. */
+export function isJump(a: RideSample, b: RideSample): boolean {
+  const dy = (b.lat - a.lat) * 111_200;
+  const dx = (b.lon - a.lon) * 111_200 * Math.cos((a.lat * Math.PI) / 180);
+  return Math.hypot(dx, dy) > MAX_SAMPLE_STEP_M + Math.max(0, b.dist - a.dist);
+}
+
+/** Altitudes as ridden: after a jump the rest is shifted, so the jump itself is neither climb nor descent. */
+export function riddenAltitudes(samples: RideSample[]): number[] {
+  let shift = 0;
+  return samples.map((s, i) => {
+    const prev = samples[i - 1];
+    if (prev && isJump(prev, s)) shift += prev.alt - s.alt;
+    return s.alt + shift;
+  });
+}
+
 export const BEST_WINDOWS = [5, 60, 300, 1200] as const;
 
 export function summarize(samples: RideSample[], ftp: number, elapsedSec?: number): RideSummary {
@@ -98,7 +118,7 @@ export function summarize(samples: RideSample[], ftp: number, elapsedSec?: numbe
     elapsedSec: elapsedSec ?? (first && last ? Math.round((last.t - first.t) / 1000) + 1 : 0),
     // Samples carry the cumulative ride distance (starting at 0, also across resumes).
     distanceM: last?.dist ?? 0,
-    elevationGainM: elevationGain(samples.map((s) => s.alt)),
+    elevationGainM: elevationGain(riddenAltitudes(samples)),
     avgPower: mean(power),
     maxPower: power.reduce((m, p) => Math.max(m, p), 0),
     np,

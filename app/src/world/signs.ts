@@ -8,6 +8,7 @@ import type { Course } from '@/routes/course';
 import type { ProcessedRoute } from '@/routes/model';
 import { fmtNumber, tr } from '@/ui/i18n';
 import { worldMaterial } from './atmosphere';
+import { portalGate } from './portal';
 import { CHUNK_M } from './quality';
 import { canonicalD, type CourseLayout } from './retrace';
 import type { Building, TerrainData, TownSign } from './terrain/data';
@@ -294,6 +295,10 @@ export function signEvents(
   };
   const edge = ROAD_HALF;
   add(Math.min(14, L), 0, 0, startArch);
+  if (course.portal) {
+    add(0, 0, 0, () => portalGate(true));
+    add(L - 1, 0, 0, () => portalGate());
+  }
   for (let km = 1000; km < L; km += 1000)
     add(km, edge + 1.5, Math.PI, () =>
       signBoard(`${km / 1000} km`, {

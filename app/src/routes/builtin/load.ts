@@ -44,6 +44,8 @@ export function processBuiltin(data: BuiltinRouteData): ProcessedRoute {
     builtin: true,
   });
   route.meta.createdAt = 0;
+  if (data.portal && !loop) route.meta.portal = true;
+  if (data.track === 'osm') route.meta.osmTrack = true;
   route.updatedAt = 0;
   return route;
 }

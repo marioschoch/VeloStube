@@ -17,6 +17,7 @@ import { createAnimals, loadFauna, type AnimalKind } from './fauna';
 import { FeatureManager, type FeatureQuality } from './features';
 import { loadFacades } from './terrain/buildings';
 import { createPlants, createTreeImpostors, createTreeLod0, loadFlora, setFloraMsaa } from './flora';
+import { inClearing, type RouteLandmark } from './landmarks/types';
 import { Obstacles } from './obstacles';
 import { CoursePath, type PathPose } from './path';
 import { Place } from './place';
@@ -28,9 +29,9 @@ import { analyseCourse, reversalBetween, uTurnPose, type CourseLayout } from './
 import { hashSeed } from './rng';
 import { antennaTower, disposeSign, placeLandmarks } from './signs';
 import { Sky } from './sky';
-import { JobQueue } from './stream';
+import { JobQueue, type Build } from './stream';
 import { CourseStrip, type StripAssets, type StripQuality } from './strip';
-import type { TerrainData } from './terrain/data';
+import type { Building, TerrainData } from './terrain/data';
 import { TerrainManager, type TerrainQuality } from './terrain/manager';
 import { TerrainSampler } from './terrain/sampler';
 import { loadTextures } from './textures';
@@ -91,6 +92,8 @@ export interface WorldOptions {
   weather?: WeatherSetting;
   /** Decides the automatic weather. */
   weatherSeed?: number;
+  /** Hand-made landmarks of the route. */
+  landmarks?: readonly RouteLandmark[];
   /** Start in the emergency gear below "low". */
   lite?: boolean;
 }
@@ -157,8 +160,10 @@ export class World {
     this.preset = preset;
     this.isLite = !!opts.lite && preset === 'low';
     this.q = this.isLite ? lite(QUALITY[preset]) : QUALITY[preset];
-    const landmarks = placeLandmarks(source);
-    const data = landmarks.data;
+    const towers = placeLandmarks(source);
+    const landmarks = opts.landmarks ?? [];
+    const data = replaceBuildings(towers.data, landmarks);
+    const clearings = landmarks.map((l) => ({ e: l.e, n: l.n, r: l.clearM ?? l.replaceM ?? 0 }));
     this.realTerrain = !opts.synthetic;
     this.seed = hashSeed(route.id);
     this.ready = new Promise((r) => (this.markReady = r));
@@ -191,12 +196,13 @@ export class World {
       featureQuality(this.q),
       this.seed,
       this.jobs,
+      clearings,
     );
     this.place = new Place(
       this.path,
       this.layout,
       sampler,
-      new Obstacles(data.buildings),
+      new Obstacles(data.buildings, clearings),
       (e, n) => this.terrain.surface(e, n),
       originE,
       originN,
@@ -227,7 +233,7 @@ export class World {
       ((this.seed >>> 7) % 628) / 100,
     );
 
-    for (const l of landmarks.at) {
+    for (const l of towers.at) {
       const tower = antennaTower();
       const x = l.e - originE;
       const z = originN - l.n;
@@ -235,6 +241,8 @@ export class World {
       this.landmarks.push(tower);
       this.landmarkRoot.add(tower);
     }
+
+    landmarks.forEach((l, i) => this.jobs.add(`landmark:${i}`, 300 + i, this.buildLandmark(l)));
 
     this.sun.castShadow = this.q.shadowMap > 0;
     this.sun.shadow.mapSize.setScalar(this.q.shadowMap || 512);
@@ -259,6 +267,25 @@ export class World {
       this.rain.mesh,
     );
     this.load(originE, originN, data);
+  }
+
+  private *buildLandmark(l: RouteLandmark): Build {
+    const { originE, originN } = this.route.meta;
+    const o = l.build();
+    yield;
+    o.position.set(l.e - originE, this.terrain.surface(l.e, l.n) + (l.lift ?? 0), originN - l.n);
+    // the front (+z) of the model looks to `facing`: north is −z, east is +x
+    o.rotation.y = Math.PI - THREE.MathUtils.degToRad(l.facing);
+    const meshes: THREE.Mesh[] = [];
+    o.traverse((x) => {
+      if (!(x as THREE.Mesh).isMesh) return;
+      meshes.push(x as THREE.Mesh);
+      x.castShadow = x.receiveShadow = this.q.shadowMap > 0;
+    });
+    o.userData.name = l.name;
+    o.userData.dispose = () => meshes.forEach((m) => m.geometry.dispose());
+    this.landmarks.push(o);
+    this.landmarkRoot.add(o);
   }
 
   private load(originE: number, originN: number, data: TerrainData): void {
@@ -525,9 +552,12 @@ export class World {
     // Look up the road; just before a U-turn "15 m on" is already on the way back, so look straight ahead.
     const reach = 13 + self.speed * 0.8;
     const aheadD = self.d + reach * dir;
+    // Past the end of the course (the portal, or the finish) the view goes on straight.
+    const over = this.course.loop ? 0 : Math.max(0, aheadD - this.course.length, -aheadD);
+    const end = this.positionAt(aheadD, 0, dir);
     const ahead =
       reversalBetween(this.layout, self.d, aheadD) === null
-        ? this.positionAt(aheadD, 0, dir).p
+        ? end.p.addScaledVector(end.fwd, over)
         : me.p.clone().addScaledVector(me.fwd, reach);
     this.rig.update(dt, {
       p: me.p,
@@ -546,7 +576,8 @@ export class World {
     this.rain.update(dt, w.rainfall, w.snowfall, this.velocity);
 
     // Building comes last with what is left of the frame; under a loading picture it may take longer.
-    const budget = !this.isReady ? 24 : jumped || !this.terrain.complete ? 10 : this.q.buildMs;
+    const budget =
+      !this.isReady || this.covered ? 24 : jumped || !this.terrain.complete ? 10 : this.q.buildMs;
     const now = performance.now();
     this.horizon.update(
       this.route.meta.originE + this.offset.x + me.p.x,
@@ -566,6 +597,9 @@ export class World {
       this.markReady();
     }
   }
+
+  /** Something hides the picture for a moment (the way through the portal): build as fast as while loading. */
+  covered = false;
 
   /** Nothing in the immediate surroundings is missing any more. */
   get settled(): boolean {
@@ -728,6 +762,22 @@ export class World {
     // Assets are shared between rides; losing the context frees this ride's copies on the graphics card at once.
     this.renderer.forceContextLoss();
   }
+}
+
+/** The map without the buildings that hand-made landmarks take the place of. */
+export function replaceBuildings(data: TerrainData, landmarks: readonly RouteLandmark[]): TerrainData {
+  const list = landmarks.filter((l) => l.replaceM).map((l) => ({ e: l.e, n: l.n, r: l.replaceM! }));
+  if (!list.length) return data;
+  const gone = (b: Building) => {
+    let e = 0;
+    let n = 0;
+    for (let k = 0; k < b.pts.length; k += 2) {
+      e += (b.pts[k]! * 2) / b.pts.length;
+      n += (b.pts[k + 1]! * 2) / b.pts.length;
+    }
+    return inClearing(list, e, n);
+  };
+  return { ...data, buildings: data.buildings.filter((b) => !gone(b)) };
 }
 
 export { CHUNK_M };

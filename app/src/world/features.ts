@@ -3,6 +3,7 @@
  * few next to the rider are swapped for real tree meshes from a small fixed pool. Buildings are one mesh per cell,
  * detailed near the rider and simple further out.
  */
+import { inClearing, type Clearing } from './landmarks/types';
 import * as THREE from 'three';
 import { CROP, parcelAt } from './fields';
 import {
@@ -95,6 +96,7 @@ export class FeatureManager {
     private q: FeatureQuality,
     private readonly seed: number,
     private readonly jobs: JobQueue,
+    private readonly clearings: readonly Clearing[] = [],
   ) {
     floraUniforms.uTreeLodDist.value = q.treeLod;
     this.context = createBuildingContext(data.buildings);
@@ -238,6 +240,7 @@ export class FeatureManager {
     const out: TreeInstance[] = [];
     const mapped = this.data.trees.length > 0;
     const add = (kind: TreeKind, e: number, n: number, f = 1) => {
+      if (inClearing(this.clearings, e, n)) return;
       const [base, more] = HEIGHT[kind];
       out.push({
         kind,

@@ -7,7 +7,7 @@ import { hub } from '@/devices/hub';
 import { airDensity } from '@/physics/constants';
 import { BRAKE_MAX, CornerSpeed } from '@/physics/corners';
 import { stepSpeed } from '@/physics/rider';
-import type { Course, CourseSample } from '@/routes/course';
+import { lapLength, type Course, type CourseSample } from '@/routes/course';
 import { getSettings } from '@/store/settings';
 import { totalMassKg, type RideMode, type Settings } from '@/store/settingsModel';
 import { BIKE } from '@/physics/bike';
@@ -368,7 +368,8 @@ export class RideSession {
     this.courseD += ds * this.direction;
     const L = this.course.length;
     if (Number.isFinite(L)) {
-      if (this.course.loop) {
+      if (lapLength(this.course) !== null) {
+        // round the loop, or through the portal from the finish to the start
         if (this.courseD >= L) {
           this.courseD -= L;
           this.routeLap++;

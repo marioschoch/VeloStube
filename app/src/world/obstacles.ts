@@ -1,4 +1,5 @@
 /** Where buildings stand, so that nothing is ever placed inside or against a wall. */
+import { inClearing, type Clearing } from './landmarks/types';
 import type { Building } from './terrain/data';
 
 const BUCKET = 60;
@@ -6,7 +7,10 @@ const BUCKET = 60;
 export class Obstacles {
   private readonly buckets = new Map<string, Building[]>();
 
-  constructor(buildings: readonly Building[]) {
+  constructor(
+    buildings: readonly Building[],
+    private readonly clearings: readonly Clearing[] = [],
+  ) {
     for (const b of buildings) {
       let e0 = Infinity;
       let e1 = -Infinity;
@@ -30,8 +34,9 @@ export class Obstacles {
     }
   }
 
-  /** Whether (e, n) is inside a building or closer than `margin` (≤ 8 m) to one. */
+  /** Whether (e, n) is at a landmark, inside a building or closer than `margin` (≤ 8 m) to one. */
   blocked(e: number, n: number, margin: number): boolean {
+    if (inClearing(this.clearings, e, n)) return true;
     const list = this.buckets.get(`${Math.floor(e / BUCKET)},${Math.floor(n / BUCKET)}`);
     if (!list) return false;
     return list.some((b) => hits(b.pts, e, n, margin));

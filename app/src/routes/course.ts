@@ -19,8 +19,15 @@ export interface Course {
   readonly name: string;
   readonly length: number;
   readonly loop: boolean;
+  /** One way, with a portal at the finish that leads back to the start. */
+  readonly portal: boolean;
   readonly route: ProcessedRoute | null;
   sample(d: number): CourseSample;
+}
+
+/** Length of a lap (m) where the ride goes on past the finish – a loop or a portal – otherwise null. */
+export function lapLength(c: Course): number | null {
+  return (c.loop || c.portal) && Number.isFinite(c.length) ? c.length : null;
 }
 
 /** Endless flat road (used when no route is chosen, e.g. tests). */
@@ -29,6 +36,7 @@ export class FlatCourse implements Course {
   readonly name = 'Flach';
   readonly length = Number.POSITIVE_INFINITY;
   readonly loop = false;
+  readonly portal = false;
   readonly route = null;
   sample(d: number): CourseSample {
     return { d, x: d, y: 500, z: 0, gradePct: 0, lat: 46.95, lon: 7.44 + d / 76000, heading: 0 };
@@ -41,6 +49,7 @@ export class RouteCourse implements Course {
   readonly name: string;
   readonly length: number;
   readonly loop: boolean;
+  readonly portal: boolean;
   private readonly pts: RoutePoint[];
   private readonly originE: number;
   private readonly originN: number;
@@ -51,6 +60,7 @@ export class RouteCourse implements Course {
     this.pts = route.points;
     this.length = route.meta.distanceM;
     this.loop = route.meta.loop;
+    this.portal = !this.loop && !!route.meta.portal;
     this.originE = route.meta.originE;
     this.originN = route.meta.originN;
   }

@@ -20,7 +20,7 @@ import { DRAFT } from '@/physics/bike';
 import { getSession } from '@/ride/manager';
 import { getSettings } from '@/store/settings';
 import { useCelebrations } from '@/store/celebrations';
-import type { Course } from '@/routes/course';
+import { lapLength, type Course } from '@/routes/course';
 import type { RiderRender } from '@/world/World';
 import { absoluteDistance, ClockSync, estimateDistance, laneFor, RemoteTrack } from './interpolation';
 
@@ -258,7 +258,7 @@ export class MultiplayerClient {
     const session = getSession();
     const course = this.course ?? session?.course ?? null;
     if (!course) return (this.views = []);
-    const L = course.loop && Number.isFinite(course.length) ? course.length : null;
+    const L = lapLength(course);
     const myId = useRoom.getState().myId;
     const serverNow = this.clock.serverNow();
     const mySelfAbs = session ? absoluteDistance(session.routeLap, session.courseD, L) : 0;

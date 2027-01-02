@@ -8,6 +8,9 @@ export const SWISSTOPO_TILES =
 export const SWISSTOPO_ATTRIBUTION =
   '© <a href="https://www.swisstopo.admin.ch/" target="_blank" rel="noreferrer">swisstopo</a>';
 
+export const OSM_ATTRIBUTION =
+  '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>';
+
 export interface MapRider {
   id: string;
   lat: number;
@@ -58,6 +61,7 @@ export function Minimap({
       maxNativeZoom: 18,
       attribution: SWISSTOPO_ATTRIBUTION,
     }).addTo(m);
+    if (route.meta.osmTrack) m.attributionControl.addAttribution(OSM_ATTRIBUTION);
     const latlngs = route.points.map((p) => [p.lat, p.lon] as [number, number]);
     if (route.meta.loop && latlngs.length) latlngs.push(latlngs[0]!);
     const line = L.polyline(latlngs, { color: '#e2372a', weight: 4, opacity: 0.9 }).addTo(m);

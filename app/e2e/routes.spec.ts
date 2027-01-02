@@ -130,3 +130,39 @@ test('built-in Nods – Chasseral – Nods: real terrain, U-turn at the summit, 
   expect(chunks.every((k) => k <= 108)).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test('one-way route with a portal: at the finish the ride goes on at the start, in the next lap', async ({
+  page,
+}) => {
+  test.setTimeout(150_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await pairSim(page);
+  await page.getByRole('link', { name: 'Routen', exact: true }).click();
+  const row = page.getByTestId('routes-list').locator('tr', { hasText: 'Andermatt – Oberalp – Disentis' });
+  await expect(row).toContainText('Portal');
+  await row.click();
+  await expect(page.getByTestId('route-map')).toContainText('OpenStreetMap');
+
+  await page.goto('/fahren?route=builtin-oberalp');
+  await page.getByTestId('setup-mode').selectOption('sim');
+  await page.getByTestId('setup-start').click();
+  await expect(page.locator('.world-canvas.world-ready')).toBeVisible({ timeout: 90_000 });
+  const elevation = async () =>
+    Number(
+      ((await page.getByTestId('ride-elevation').locator('.value').textContent()) ?? '0').replace(/\D/g, ''),
+    );
+  await page.evaluate(() =>
+    (window as unknown as { __velostubeTeleport: (d: number) => void }).__velostubeTeleport(32_340),
+  );
+  await expect.poll(elevation).toBeLessThan(1200); // Disentis
+  await expect(page.getByTestId('portal-veil')).toHaveClass(/\bon\b/, { timeout: 40_000 });
+  await expect.poll(elevation).toBeGreaterThan(1400); // Andermatt
+  await expect(page.getByText('Runde 2')).toBeVisible();
+  await expect(page.getByTestId('portal-veil')).not.toHaveClass(/\bon\b/, { timeout: 20_000 });
+  await expect(page.getByTestId('ride-route-finished')).toHaveCount(0);
+  await expect
+    .poll(() => page.evaluate(() => window.__velostubeWorld!.chunks), { timeout: 20_000 })
+    .toContain(0);
+  expect(errors).toEqual([]);
+});

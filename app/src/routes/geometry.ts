@@ -51,11 +51,12 @@ export function closesAsLoop(pts: PlanarPoint[], thresholdM = LOOP_THRESHOLD_M):
   return out[0] * arrive[0] + out[1] * arrive[1] > -0.5;
 }
 
-export type RouteKind = 'loop' | 'outAndBack' | 'oneWay';
+export type RouteKind = 'loop' | 'portal' | 'outAndBack' | 'oneWay';
 
-/** Loop (laps), out-and-back (finishes where it started, e.g. up a pass and back down) or one-way (A → B). */
+/** Loop (laps), one-way with a portal back to the start (laps too), out-and-back (finishes where it started, e.g. up a pass and back down) or one-way (A → B). */
 export function routeKind(route: ProcessedRoute): RouteKind {
   if (route.meta.loop) return 'loop';
+  if (route.meta.portal) return 'portal';
   const a = route.points[0];
   const b = route.points[route.points.length - 1];
   return a && b && Math.hypot(a.x - b.x, a.z - b.z) <= LOOP_THRESHOLD_M ? 'outAndBack' : 'oneWay';

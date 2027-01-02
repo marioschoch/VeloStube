@@ -2,6 +2,16 @@
 import type { BuiltinRouteData, BuiltinRouteDef } from './types';
 import zugerseeTerrain from './zugersee.terrain.bin?url';
 import chasseralTerrain from './chasseral.terrain.bin?url';
+import zuerichWmTerrain from './zuerich-wm.terrain.bin?url';
+import lavauxTerrain from './lavaux.terrain.bin?url';
+import luganoMorcoteTerrain from './lugano-morcote.terrain.bin?url';
+import lacDeJouxTerrain from './lac-de-joux.terrain.bin?url';
+import albisBucheneggTerrain from './albis-buchenegg.terrain.bin?url';
+import appenzellTerrain from './appenzell.terrain.bin?url';
+import bruenigTerrain from './bruenig.terrain.bin?url';
+import oberalpTerrain from './oberalp.terrain.bin?url';
+import weissensteinBalmbergTerrain from './weissenstein-balmberg.terrain.bin?url';
+import grosseScheideggTerrain from './grosse-scheidegg.terrain.bin?url';
 
 export const BUILTIN_ROUTES: BuiltinRouteDef[] = [
   {
@@ -15,5 +25,65 @@ export const BUILTIN_ROUTES: BuiltinRouteDef[] = [
     name: 'Nods – Chasseral – Nods',
     load: () => import('./chasseral.route.json').then((m) => m.default as BuiltinRouteData),
     terrainUrl: chasseralTerrain,
+  },
+  {
+    id: 'builtin-zuerich-wm',
+    name: 'Zürich – WM-Runde 2024',
+    load: () => import('./zuerich-wm.route.json').then((m) => m.default as BuiltinRouteData),
+    terrainUrl: zuerichWmTerrain,
+  },
+  {
+    id: 'builtin-lavaux',
+    name: 'Lavaux – Corniche und Genfersee',
+    load: () => import('./lavaux.route.json').then((m) => m.default as BuiltinRouteData),
+    terrainUrl: lavauxTerrain,
+  },
+  {
+    id: 'builtin-lugano-morcote',
+    name: 'Lugano – Morcote – Lugano',
+    load: () => import('./lugano-morcote.route.json').then((m) => m.default as BuiltinRouteData),
+    terrainUrl: luganoMorcoteTerrain,
+  },
+  {
+    id: 'builtin-lac-de-joux',
+    name: 'Rund um den Lac de Joux',
+    load: () => import('./lac-de-joux.route.json').then((m) => m.default as BuiltinRouteData),
+    terrainUrl: lacDeJouxTerrain,
+  },
+  {
+    id: 'builtin-albis-buchenegg',
+    name: 'Albispass – Türlersee – Buchenegg',
+    load: () => import('./albis-buchenegg.route.json').then((m) => m.default as BuiltinRouteData),
+    terrainUrl: albisBucheneggTerrain,
+  },
+  {
+    id: 'builtin-appenzell',
+    name: 'Appenzell – Trogen – Gais',
+    load: () => import('./appenzell.route.json').then((m) => m.default as BuiltinRouteData),
+    terrainUrl: appenzellTerrain,
+  },
+  {
+    id: 'builtin-bruenig',
+    name: 'Sarnen – Brünig – Meiringen',
+    load: () => import('./bruenig.route.json').then((m) => m.default as BuiltinRouteData),
+    terrainUrl: bruenigTerrain,
+  },
+  {
+    id: 'builtin-oberalp',
+    name: 'Andermatt – Oberalp – Disentis',
+    load: () => import('./oberalp.route.json').then((m) => m.default as BuiltinRouteData),
+    terrainUrl: oberalpTerrain,
+  },
+  {
+    id: 'builtin-weissenstein-balmberg',
+    name: 'Solothurn – Weissenstein – Balmberg',
+    load: () => import('./weissenstein-balmberg.route.json').then((m) => m.default as BuiltinRouteData),
+    terrainUrl: weissensteinBalmbergTerrain,
+  },
+  {
+    id: 'builtin-grosse-scheidegg',
+    name: 'Meiringen – Grosse Scheidegg – Grindelwald',
+    load: () => import('./grosse-scheidegg.route.json').then((m) => m.default as BuiltinRouteData),
+    terrainUrl: grosseScheideggTerrain,
   },
 ];

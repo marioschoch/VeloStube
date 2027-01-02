@@ -5,6 +5,7 @@
  * record (1 Hz), lap, session (cycling / virtual_activity), activity.
  */
 import { Decoder, Encoder, Profile, Stream, type Mesg } from '@garmin/fitsdk';
+import { riddenAltitudes } from './metrics';
 import type { Lap, RideRecord, RideSample } from './model';
 
 /** The SDK types enums as numbers but accepts the profile's string names (see SDK README). */
@@ -50,7 +51,8 @@ function lapStats(samples: RideSample[]) {
   const hr = samples.map((s) => s.hr).filter((h) => h > 0);
   const cad = samples.map((s) => s.cadence).filter((c) => c > 0);
   let ascent = 0;
-  for (let i = 1; i < samples.length; i++) ascent += Math.max(0, samples[i]!.alt - samples[i - 1]!.alt);
+  const alt = riddenAltitudes(samples);
+  for (let i = 1; i < alt.length; i++) ascent += Math.max(0, alt[i]! - alt[i - 1]!);
   return {
     avgPower: Math.round(power.reduce((a, b) => a + b, 0) / n),
     maxPower: Math.round(power.reduce((a, b) => Math.max(a, b), 0)),

@@ -29,6 +29,8 @@ const PROFILE = 'https://api3.geo.admin.ch/rest/services/profile.json';
 /**
  * Built-in routes, in the order the app lists them (the first one is the default route).
  * `waypoints.at`: 'start' | 'end' | 'highest' | [lat, lon] (snapped to the closest track point).
+ * `track: 'osm'`: the track was planned on OpenStreetMap roads (credited on the map).
+ * `portal: true`: one way, and a portal at the finish leads back to the start (RouteMeta.portal).
  */
 const ROUTES = [
   {
@@ -59,7 +61,166 @@ const ROUTES = [
     // Swisscom transmitter next to the summit (swisstopo gazetteer "Hauptgipfel Chasseral").
     landmarks: [{ kind: 'antenna', name: 'Sendeturm Chasseral', e: 2571227, n: 1220302 }],
   },
+  {
+    slug: 'zuerich-wm',
+    id: 'builtin-zuerich-wm',
+    // City circuit of the 2024 Road World Championships (official GPX of the organisers).
+    gpx: 'GPX/zuerich-wm.gpx',
+    name: 'Zürich – WM-Runde 2024',
+    waypoints: [
+      { name: 'Sechseläutenplatz', at: 'start' },
+      { name: 'Witikon', at: [47.358, 8.593] },
+      { name: 'Binz', at: [47.3566, 8.6263] },
+      { name: 'Zumikon', at: [47.334, 8.6238] },
+      { name: 'Küsnacht', at: [47.318, 8.583] },
+      { name: 'Zollikon', at: [47.3403, 8.573] },
+    ],
+  },
+  {
+    slug: 'lavaux',
+    id: 'builtin-lavaux',
+    // Loop from Cully: up through the vineyards on the Corniche, back along the lake.
+    gpx: 'GPX/lavaux.gpx',
+    name: 'Lavaux – Corniche und Genfersee',
+    track: 'osm',
+    waypoints: [
+      { name: 'Cully', at: 'start' },
+      { name: 'Villette', at: [46.495, 6.7081] },
+      { name: 'Epesses', at: [46.4912, 6.7478] },
+      { name: 'Chexbres', at: [46.4818, 6.7793] },
+      { name: 'St-Saphorin', at: [46.4727, 6.797] },
+    ],
+  },
+  {
+    slug: 'lugano-morcote',
+    id: 'builtin-lugano-morcote',
+    // Loop around the Ceresio peninsula, back over the Collina d’Oro.
+    gpx: 'GPX/lugano-morcote.gpx',
+    name: 'Lugano – Morcote – Lugano',
+    track: 'osm',
+    waypoints: [
+      { name: 'Lugano', at: 'start' },
+      { name: 'Melide', at: [45.9572, 8.9474] },
+      { name: 'Morcote', at: [45.9236, 8.9149] },
+      { name: 'Figino', at: [45.9526, 8.9084] },
+      { name: 'Montagnola', at: [45.9824, 8.9147] },
+    ],
+  },
+  {
+    slug: 'lac-de-joux',
+    id: 'builtin-lac-de-joux',
+    // Loop around the lake, west shore first.
+    gpx: 'GPX/lac-de-joux.gpx',
+    name: 'Rund um den Lac de Joux',
+    track: 'osm',
+    waypoints: [
+      { name: 'Le Sentier', at: 'start' },
+      { name: 'Le Lieu', at: [46.6435, 6.2768] },
+      { name: 'Le Pont', at: [46.6666, 6.3301] },
+      { name: 'L’Abbaye', at: [46.6494, 6.3197] },
+    ],
+  },
+  {
+    slug: 'albis-buchenegg',
+    id: 'builtin-albis-buchenegg',
+    // Two passes above Zürich, from Adliswil.
+    gpx: 'GPX/albis-buchenegg.gpx',
+    name: 'Albispass – Türlersee – Buchenegg',
+    track: 'osm',
+    waypoints: [
+      { name: 'Adliswil', at: 'start' },
+      { name: 'Albispass', at: [47.276, 8.5212] },
+      { name: 'Türlersee', at: [47.2668, 8.5144] },
+      { name: 'Aeugstertal', at: [47.2839, 8.4866] },
+      { name: 'Buchenegg', at: [47.2961, 8.5078] },
+    ],
+  },
+  {
+    slug: 'appenzell',
+    id: 'builtin-appenzell',
+    // Rolling loop through the Appenzell hills.
+    gpx: 'GPX/appenzell.gpx',
+    name: 'Appenzell – Trogen – Gais',
+    track: 'osm',
+    waypoints: [
+      { name: 'Appenzell', at: 'start' },
+      { name: 'Haslen', at: [47.3702, 9.3679] },
+      { name: 'Teufen', at: [47.3894, 9.3906] },
+      { name: 'Trogen', at: [47.4071, 9.4611] },
+      { name: 'Gais', at: [47.3615, 9.4535] },
+    ],
+  },
+  {
+    slug: 'bruenig',
+    id: 'builtin-bruenig',
+    // One way over the pass; a portal at the end leads back to the start.
+    gpx: 'GPX/bruenig.gpx',
+    name: 'Sarnen – Brünig – Meiringen',
+    track: 'osm',
+    portal: true,
+    waypoints: [
+      { name: 'Sarnen', at: 'start' },
+      { name: 'Giswil', at: [46.833, 8.181] },
+      { name: 'Lungern', at: [46.786, 8.1599] },
+      { name: 'Brünigpass', at: [46.7565, 8.1366] },
+      { name: 'Meiringen', at: 'end' },
+    ],
+  },
+  {
+    slug: 'oberalp',
+    id: 'builtin-oberalp',
+    // One way over the pass, portal back to the start.
+    gpx: 'GPX/oberalp.gpx',
+    name: 'Andermatt – Oberalp – Disentis',
+    track: 'osm',
+    portal: true,
+    waypoints: [
+      { name: 'Andermatt', at: 'start' },
+      { name: 'Oberalppass', at: [46.6587, 8.6712] },
+      { name: 'Tschamut', at: [46.6557, 8.7096] },
+      { name: 'Sedrun', at: [46.68, 8.7747] },
+      { name: 'Disentis', at: 'end' },
+    ],
+  },
+  {
+    slug: 'weissenstein-balmberg',
+    id: 'builtin-weissenstein-balmberg',
+    // Two of the steepest Jura roads in one loop.
+    gpx: 'GPX/weissenstein-balmberg.gpx',
+    name: 'Solothurn – Weissenstein – Balmberg',
+    track: 'osm',
+    waypoints: [
+      { name: 'Solothurn', at: 'start' },
+      { name: 'Oberdorf', at: [47.232, 7.5009] },
+      { name: 'Weissenstein', at: [47.2552, 7.5083] },
+      { name: 'Gänsbrunnen', at: [47.262, 7.472] },
+      { name: 'Balmberg', at: [47.2638, 7.5396] },
+      { name: 'Günsberg', at: [47.262, 7.5712] },
+    ],
+  },
+  {
+    slug: 'grosse-scheidegg',
+    id: 'builtin-grosse-scheidegg',
+    // One way over the pass, portal back to the start.
+    gpx: 'GPX/grosse-scheidegg.gpx',
+    name: 'Meiringen – Grosse Scheidegg – Grindelwald',
+    track: 'osm',
+    portal: true,
+    waypoints: [
+      { name: 'Meiringen', at: 'start' },
+      { name: 'Rosenlaui', at: [46.6796, 8.1554] },
+      { name: 'Schwarzwaldalp', at: [46.6751, 8.1342] },
+      { name: 'Grosse Scheidegg', at: [46.656, 8.1019] },
+      { name: 'Grindelwald', at: 'end' },
+    ],
+  },
 ];
+
+/**
+ * Tunnels, galleries and bridges per route (slug → [from, to] in metres along the GPX track), from OpenStreetMap,
+ * for tracks without their own elevation: the terrain model shows the hill above or the valley below the road there.
+ */
+const STRUCTURES = JSON.parse(readFileSync(join(ROOT, 'GPX/structures.json'), 'utf8'));
 
 /** Distance (m) the near terrain must keep around the track (checked by --route-only). */
 const NEAR_MARGIN_M = 1600;
@@ -175,6 +336,46 @@ function repairStructures(dense) {
   return count;
 }
 
+/**
+ * The same for tracks without elevation: even slope between the two ends of every known structure, and across
+ * short dips and bumps (≤ 70 m, e.g. a culvert) that no road could follow: > 3 m off the line between their ends.
+ */
+function bridgeStructures(dense, spans) {
+  const d = [0];
+  for (let i = 1; i < dense.length; i++)
+    d.push(d[i - 1] + Math.hypot(dense[i].e - dense[i - 1].e, dense[i].n - dense[i - 1].n));
+  const changed = new Set();
+  const level = (a, b) => {
+    const from = dense[a].ele;
+    const slope = (dense[b].ele - from) / (d[b] - d[a]);
+    for (let i = a + 1; i < b; i++) {
+      dense[i].ele = from + slope * (d[i] - d[a]);
+      changed.add(i);
+    }
+  };
+  for (const [from, to] of spans) {
+    let a = d.findIndex((x) => x > from) - 1;
+    let b = d.findIndex((x) => x >= to);
+    if (b < 0) b = d.length - 1;
+    if (a < 0) a = 0;
+    if (b > a + 1) level(a, b);
+  }
+  for (let a = 0; a < dense.length - 2; a++) {
+    for (let b = a + 2; b < dense.length && d[b] - d[a] <= 70; b++) {
+      const slope = (dense[b].ele - dense[a].ele) / (d[b] - d[a]);
+      if (Math.abs(slope) > 0.12) continue;
+      let off = 0;
+      for (let i = a + 1; i < b; i++)
+        off = Math.max(off, Math.abs(dense[i].ele - dense[a].ele - slope * (d[i] - d[a])));
+      if (off > 3) {
+        level(a, b);
+        break;
+      }
+    }
+  }
+  return changed.size;
+}
+
 // ---------- terrain (shared with the browser) ----------
 
 /** Loads app/src/routes/terrain/build.ts through Vite (TypeScript, the app's '@' alias). */
@@ -206,6 +407,8 @@ function writeRoute(cfg, dense, waypoints) {
     id: cfg.id,
     name: cfg.name,
     source: 'swisstopo',
+    ...(cfg.track ? { track: cfg.track } : {}),
+    ...(cfg.portal ? { portal: true } : {}),
     points: dense.map((p) => [+p.lat.toFixed(6), +p.lon.toFixed(6), +p.ele.toFixed(1)]),
     waypoints,
   };
@@ -251,6 +454,10 @@ async function build(cfg, builder, { routeOnly = false } = {}) {
   dense.forEach((p, i) => (p.ele = ele[i]));
   const repaired = repairStructures(dense);
   if (repaired) console.log(`  ${repaired} points on bridges/underpasses taken from the GPX elevation`);
+  if (!dense.some((p) => Number.isFinite(p.gpxEle))) {
+    const levelled = bridgeStructures(dense, STRUCTURES[cfg.slug] ?? []);
+    console.log(`  ${levelled} points in tunnels, on bridges and over culverts levelled`);
+  }
 
   let hi = 0;
   dense.forEach((p, i) => {

@@ -36,6 +36,10 @@ export interface RouteMeta {
   distanceM: number;
   ascentM: number;
   loop: boolean;
+  /** One-way route with a portal at the finish that leads back to the start: ridden in laps like a loop. */
+  portal?: boolean;
+  /** The track follows OpenStreetMap roads (credited on the map). */
+  osmTrack?: boolean;
   elevationSource: ElevationSource;
   /** LV95 of the first point (world origin). */
   originE: number;
