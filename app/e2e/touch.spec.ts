@@ -52,3 +52,25 @@ for (const name of ['iPhone 15', 'iPhone 15 landscape', 'iPad Pro 11', 'iPad Pro
     await context.close();
   });
 }
+
+test('no page is wider than a small phone', async ({ browser, baseURL }) => {
+  const { defaultBrowserType: _, ...device } = devices['iPhone 15']!;
+  const context = await browser.newContext({
+    ...device,
+    viewport: { width: 360, height: 700 },
+    baseURL: baseURL!,
+    storageState: ONBOARDED_STATE,
+  });
+  const page = await context.newPage();
+  for (const [path, shown] of [
+    ['/fahren', 'setup-start'],
+    ['/routen', 'routes-list'],
+  ] as const) {
+    await page.goto(path);
+    await expect(page.getByTestId(shown)).toBeVisible();
+    // the route names arrive a moment after the page
+    await expect(page.getByText('Grosse Scheidegg').first()).toBeAttached();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(361);
+  }
+  await context.close();
+});

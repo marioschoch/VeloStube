@@ -475,7 +475,7 @@ export function RoutesPage() {
       )}
       <div className="grid cols-2" style={{ alignItems: 'start' }}>
         <div className="card">
-          <table className="list" data-testid="routes-list">
+          <table className="list routes-table" data-testid="routes-list">
             <thead>
               <tr>
                 <th>{t('common.name')}</th>

@@ -693,6 +693,9 @@ button.signpost-arm:focus-visible {
   gap: 32px 56px;
   align-items: start;
 }
+.setup > * {
+  min-width: 0;
+}
 .setup-picture {
   position: relative;
   aspect-ratio: 16 / 9;

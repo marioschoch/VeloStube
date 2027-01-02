@@ -444,6 +444,11 @@ textarea {
   color: var(--text);
   transition: border-color var(--dur-quick) var(--ease-out);
 }
+/* A long option must not make the page wider than the screen. */
+select {
+  min-width: 0;
+  max-width: 100%;
+}
 input:focus,
 select:focus,
 textarea:focus {
@@ -685,6 +690,37 @@ table.list tr.clickable td {
 table.list tr.clickable:hover td {
   background: var(--raised);
   cursor: pointer;
+}
+/* Phones: the buttons of a route stand on their own line. */
+@media (max-width: 560px) {
+  table.routes-table,
+  table.routes-table tbody {
+    display: block;
+  }
+  table.routes-table thead {
+    display: none;
+  }
+  table.routes-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    border-bottom: 1px solid var(--rule);
+  }
+  table.routes-table tr:last-child {
+    border-bottom: 0;
+  }
+  table.routes-table td {
+    border-bottom: 0;
+  }
+  table.routes-table td:nth-child(3)::before {
+    content: '↑ ';
+  }
+  table.routes-table td:nth-child(2)::after {
+    content: ' km';
+  }
+  table.routes-table td:last-child {
+    grid-column: 1 / -1;
+    padding-top: 0;
+  }
 }
 
 .zone-1 {
