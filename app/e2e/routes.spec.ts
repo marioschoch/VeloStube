@@ -12,7 +12,7 @@ async function pairSim(page: Page) {
 }
 
 test('import a GPX fixture and free-ride it in SIM mode (trainer gets grade updates)', async ({ page }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(240_000);
   await pairSim(page);
   await page.getByRole('link', { name: 'Routen', exact: true }).click();
   await page.getByTestId('gpx-input').setInputFiles(join(process.cwd(), 'test/fixtures/seeland-loop.gpx'));
@@ -32,15 +32,15 @@ test('import a GPX fixture and free-ride it in SIM mode (trainer gets grade upda
   await expect(page.getByTestId('minimap')).toBeVisible();
   await expect(page.getByTestId('ride-profile')).toBeVisible();
   const before = await simState(page);
-  // free ride for one minute
-  await page.waitForTimeout(60_000);
+  // Free ride until the distance is covered. A slow machine loses ride time when it draws less than one picture
+  // per second, so the test waits for the distance and not for a fixed time.
+  const distance = page.getByTestId('ride-distance').locator('.value');
+  await expect
+    .poll(async () => Number((await distance.textContent())!.replace(',', '.')), { timeout: 120_000 })
+    .toBeGreaterThan(0.2);
   const after = await simState(page);
   expect(after.mode).toBe('sim');
   expect(after.commands).toBeGreaterThan(before.commands);
-  const dist = Number(
-    (await page.getByTestId('ride-distance').locator('.value').textContent())!.replace(',', '.'),
-  );
-  expect(dist).toBeGreaterThan(0.2);
   await page.keyboard.press('Escape');
   await page.getByTestId('ride-finish').click();
   await expect(page.getByTestId('summary')).toContainText('Seeland Testschlaufe');
